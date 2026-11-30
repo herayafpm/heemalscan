@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HeemalScan Rule Set v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "version", "rules"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}$"
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/rule" }
+    }
+  },
+  "$defs": {
+    "code": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]{0,63}$" },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "category",
+        "severity",
+        "confidence",
+        "action",
+        "evidence"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/code" },
+        "kind": { "enum": ["sha256", "pattern", "obfuscation", "secret"] },
+        "category": {
+          "enum": ["malware", "backdoor", "diagnostic", "obfuscation", "secret"]
+        },
+        "severity": { "enum": ["low", "medium", "high", "critical"] },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "action": { "enum": ["review", "notify", "quarantine_candidate"] },
+        "evidence": { "$ref": "#/$defs/code" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["all", "php", "javascript", "typescript", "python"]
+          }
+        },
+        "all_of": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+        }
+      },
+      "if": { "properties": { "kind": { "const": "sha256" } } },
+      "then": {
+        "required": ["sha256"],
+        "not": {
+          "anyOf": [{ "required": ["languages"] }, { "required": ["all_of"] }]
+        }
+      },
+      "else": {
+        "required": ["languages", "all_of"],
+        "not": { "required": ["sha256"] }
+      }
+    }
+  }
+}

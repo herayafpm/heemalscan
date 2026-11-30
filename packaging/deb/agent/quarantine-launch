@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+
+exec /usr/bin/heemalscan-quarantine serve \
+    --socket /run/heemalscan-quarantine/helper.sock \
+    --manifest /etc/heemalscan-agent/quarantine/targets.json \
+    --peer-uid "$(id -u heemalscan-agent)" --socket-gid "$(id -g heemalscan-agent)" \
+    --vault /var/lib/heemalscan-agent/quarantine \
+    --quota-gib "${HEEMALSCAN_QUARANTINE_QUOTA_GIB:-5}" \
+    --minimum-disk-gib "${HEEMALSCAN_MINIMUM_DISK_GIB:-1}" \
+    --minimum-disk-percent "${HEEMALSCAN_MINIMUM_DISK_PERCENT:-10}"

@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+case "$1" in install|upgrade) ;; *) exit 0 ;; esac
+if [ ! -r /etc/os-release ]; then
+    echo 'HeemalScan memerlukan Ubuntu 26.04 amd64.' >&2
+    exit 1
+fi
+. /etc/os-release
+if [ "${ID:-}" != ubuntu ] || [ "${VERSION_ID:-}" != 26.04 ] || [ "$(dpkg --print-architecture)" != amd64 ]; then
+    echo 'HeemalScan memerlukan Ubuntu 26.04 amd64.' >&2
+    exit 1
+fi
+
+case "$DPKG_MAINTSCRIPT_PACKAGE" in heemalscan-server|heemalscan-agent) ;; *) exit 1 ;; esac
+state="/var/lib/$DPKG_MAINTSCRIPT_PACKAGE"
+if [ -L "$state" ]; then
+    echo "Direktori state tidak boleh berupa symlink: $state" >&2
+    exit 1
+fi
+for path in /usr /etc /var/lib "${state}"; do
+    [ -d "$path" ] || continue
+    if ! LC_ALL=C df -Pk -- "$path" | awk 'NR == 2 { ok = ($4 >= 1048576 && $4 >= $2 / 10) } END { exit !ok }'; then
+        echo "Ruang penyimpanan kurang dari 1 GiB atau 10% pada $path." >&2
+        exit 1
+    fi
+done

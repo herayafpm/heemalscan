@@ -1,0 +1,17 @@
+# Sourced by the systemd launchers. The service process already lives in controller/.
+prepare_worker_pool() {
+    local worker="$1" group parent controls
+    "$worker" --check-host || {
+        echo 'Worker memerlukan Landlock ABI 6 atau lebih baru.' >&2
+        return 1
+    }
+    group=$(sed -n 's/^0:://p' /proc/self/cgroup)
+    case "$group" in /*/controller) ;; *) echo 'Gunakan unit systemd dengan DelegateSubgroup=controller.' >&2; return 1 ;; esac
+    parent="/sys/fs/cgroup/${group#/}"
+    parent="${parent%/controller}"
+    controls='+cpu +memory +pids'
+    printf '%s\n' "$controls" > "$parent/cgroup.subtree_control"
+    worker_pool="$parent/workers"
+    mkdir -p -- "$worker_pool"
+    printf '%s\n' "$controls" > "$worker_pool/cgroup.subtree_control"
+}

@@ -1,0 +1,145 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"strconv"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"heemalscan.local/heemalscan/internal/auth"
+	"heemalscan.local/heemalscan/internal/config"
+)
+
+const configurationPath = "/api/v1/configuration/"
+const historyPath = "/api/v1/audit-events"
+
+func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, backend config.Service, admin, viewer apiFixture, session auth.Session) {
+	t.Helper()
+	admin.call("GET", configurationPath+"schema", nil, "", 200)
+	viewer.call("GET", configurationPath+"global", nil, "", 403)
+	viewer.call("GET", historyPath, nil, "", 403)
+	base := valueOf[config.Revision](t, admin.call("GET", configurationPath+"global", nil, "", 200))
+	if base.Revision != 0 || base.BackupState != "not_configured" || string(base.Effective["scan.file_worker_concurrency_per_agent"]) != "2" {
+		t.Fatal("baseline configuration not loaded")
+	}
+	payload := func(revision config.Revision, overrides map[string]any) map[string]any {
+		return map[string]any{"expected_version": revision.Version, "overrides": overrides}
+	}
+	write := func(path string, revision config.Revision, overrides map[string]any, status int) apiResult {
+		return admin.call("PUT", configurationPath+path, payload(revision, overrides), session.CSRFToken, status)
+	}
+	admin.call("PUT", configurationPath+"global", payload(base, map[string]any{"scan.max_content_file_mib": 120}), "", 403)
+	write("global", base, map[string]any{"licensing.trial_max_agents": 999}, 400)
+	write("global", base, map[string]any{"security.admin_mfa_required": false}, 400)
+	write("global", base, map[string]any{"scan.exclude_paths": []string{"../private"}}, 400)
+	write("global", base, map[string]any{"scan.archive_max_entries": 100001}, 400)
+	write("global", base, map[string]any{"quarantine.auto_enabled": true}, 400)
+	write("global", base, map[string]any{"backup.enabled": true}, 409)
+	const privatePath = "/srv/private-fixture-backup"
+	globalOverrides := map[string]any{
+		"scan.max_content_file_mib":         200,
+		"storage.quota_warning_percentages": []int{75, 92},
+		"backup.destination":                privatePath,
+	}
+	response := write("global", base, globalOverrides, 200)
+	global := valueOf[config.Revision](t, response)
+	if global.Revision != 1 || global.BackupState != "pending_verification" {
+		t.Fatal("global configuration not committed")
+	}
+	unchanged := valueOf[config.Revision](t, write("global", global, globalOverrides, 200))
+	if unchanged.Revision != global.Revision {
+		t.Fatal("identical array values created a new revision after JSONB read")
+	}
+	write("global", base, map[string]any{"scan.max_content_file_mib": 230}, 409)
+	write("global", global, map[string]any{"backup.enabled": true, "backup.destination": privatePath}, 409)
+	history := admin.call("GET", historyPath, nil, "", 200)
+	if bytes.Contains(history.body, []byte(privatePath)) {
+		t.Fatal("private backup destination was logged")
+	}
+	historyPage := valueOf[config.AuditPage](t, history)
+	if len(historyPage.Items) != 1 || historyPage.Items[0].ActorID != session.UserID ||
+		historyPage.Items[0].CorrelationID != response.headers.Get("X-Correlation-ID") {
+		t.Fatal("configuration audit provenance or revision count is wrong")
+	}
+	var redacted, numericDiff bool
+	for _, change := range historyPage.Items[0].Details.Changes {
+		if change.Field == "backup.destination" {
+			redacted = change.Redacted && change.Before == nil && change.After == nil
+		}
+		if change.Field == "scan.max_content_file_mib" {
+			numericDiff = string(change.Before) == "100" && string(change.After) == "200" && !change.BeforeOverride && change.AfterOverride
+		}
+	}
+	if !redacted || !numericDiff {
+		t.Fatal("configuration audit did not preserve safe diff")
+	}
+
+	var installation, agentID, targetID string
+	if err := db.QueryRow(ctx, `INSERT INTO heemalscan.installations(public_key)
+		VALUES (decode(repeat('fa', 32), 'hex')) RETURNING id::text`).Scan(&installation); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO heemalscan.agents(installation_id,name,version)
+		VALUES ($1,'Configuration fixture','test') RETURNING id::text`, installation).Scan(&agentID); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(ctx, `INSERT INTO heemalscan.targets(agent_id,name,kind,root_path)
+		VALUES ($1,'Configuration target','directory','/srv/config-fixture') RETURNING id::text`, agentID).Scan(&targetID); err != nil {
+		t.Fatal(err)
+	}
+	agentPath := "agent?id=" + agentID
+	targetPath := "target?id=" + targetID
+	agent := valueOf[config.Revision](t, admin.call("GET", configurationPath+agentPath, nil, "", 200))
+	target := valueOf[config.Revision](t, admin.call("GET", configurationPath+targetPath, nil, "", 200))
+	if string(target.Effective["quarantine.auto_enabled"]) != "false" {
+		t.Fatal("default target must observe")
+	}
+	agent = valueOf[config.Revision](t, write(agentPath, agent, map[string]any{
+		"agent.heartbeat_seconds": 100, "scan.max_content_file_mib": 300,
+	}, 200))
+	write(targetPath, target, map[string]any{"scan.max_content_file_mib": 400}, 409)
+	target = valueOf[config.Revision](t, admin.call("GET", configurationPath+targetPath, nil, "", 200))
+	if string(target.Effective["scan.max_content_file_mib"]) != "300" {
+		t.Fatal("target did not inherit its agent override")
+	}
+	write(targetPath, target, map[string]any{"agent.heartbeat_seconds": 20}, 400)
+	write(targetPath, target, map[string]any{"quarantine.auto_enabled": "true"}, 400)
+	target = valueOf[config.Revision](t, write(targetPath, target, map[string]any{"scan.max_content_file_mib": 400, "quarantine.auto_enabled": true}, 200))
+	limits, err := backend.WorkerLimits(ctx, agentID, targetID)
+	if err != nil || !limits.AutoQuarantine || limits.QuarantineGiB != 5 {
+		t.Fatal("target quarantine policy did not reach the agent")
+	}
+	if string(target.Effective["scan.max_content_file_mib"]) != "400" {
+		t.Fatal("target override did not win")
+	}
+	target = valueOf[config.Revision](t, write(targetPath, target, map[string]any{}, 200))
+	if string(target.Effective["scan.max_content_file_mib"]) != "300" || string(target.Effective["quarantine.auto_enabled"]) != "false" || len(target.Overrides) != 0 {
+		t.Fatal("reset did not restore inherited value")
+	}
+	write("global", global, map[string]any{"agent.stale_after_seconds": 150}, 400)
+	if after := valueOf[config.Revision](t, admin.call("GET", configurationPath+"global", nil, "", 200)); after.Version != global.Version {
+		t.Fatal("invalid descendant combination changed the active global version")
+	}
+	first := valueOf[config.AuditPage](t, admin.call("GET", historyPath+"?limit=1", nil, "", 200))
+	if len(first.Items) != 1 || first.NextCursor == "" {
+		t.Fatal("audit paging is missing next cursor")
+	}
+	next := valueOf[config.AuditPage](t, admin.call("GET", historyPath+"?limit=1&cursor="+first.NextCursor, nil, "", 200))
+	if len(next.Items) != 1 || next.Items[0].ID == first.Items[0].ID {
+		t.Fatal("audit cursor repeated an event")
+	}
+
+	results := make(chan error, 2)
+	for index := range 2 {
+		go func() {
+			values := config.Values{"scan.max_content_file_mib": []byte(strconv.Itoa(210 + index))}
+			_, err := backend.Save(ctx, session.Principal, config.Resource{Scope: config.Global}, global.Version, newCorrelationID(), values)
+			results <- err
+		}()
+	}
+	one, two := <-results, <-results
+	if !((one == nil && two == config.ErrConflict) || (two == nil && one == config.ErrConflict)) {
+		t.Fatalf("expected one concurrent write and one revision conflict, got %v and %v", one, two)
+	}
+}

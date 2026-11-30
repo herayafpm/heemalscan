@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+
+listen="${HEEMALSCAN_LISTEN:-127.0.0.1:8080}"
+agent_listen="${HEEMALSCAN_AGENT_LISTEN:-127.0.0.1:8443}"
+if [[ ${1:-} == check-listeners ]]; then
+    exec /usr/bin/heemalscan-server --check-listeners --listen "$listen" --agent-listen "$agent_listen"
+fi
+: "${HEEMALSCAN_DATABASE_URL:?Isi /etc/heemalscan-server/db.env}"
+: "${HEEMALSCAN_AUTH_KEY:?Jalankan heemalscan-server-admin init}"
+config=/etc/heemalscan-server
+lib=/usr/libexec/heemalscan-server
+# shellcheck source=../worker-pool
+source "$lib/worker-pool"
+prepare_worker_pool "$lib/worker"
+
+args=(--listen "$listen" --agent-listen "$agent_listen"
+    --maintenance-file /var/lib/heemalscan-server/.maintenance
+    --schema-plan /usr/share/heemalscan-server/migration-plan.json
+    --agent-pki-dir "$config/pki"
+    --tls-cert "$config/tls/server.crt" --tls-key "$config/tls/server.key"
+    --upload-staging-dir /var/lib/heemalscan-server/uploads
+    --upload-worker-bin "$lib/worker" --upload-worker-cgroup "$worker_pool"
+    --upload-worker-uid "$(id -u heemalscan-upload)" --upload-worker-gid "$(id -g heemalscan-upload)"
+    --upload-max-mib "${HEEMALSCAN_UPLOAD_MAX_MIB:-100}" --upload-quota-mib "${HEEMALSCAN_UPLOAD_QUOTA_MIB:-1024}"
+    "--advisory-online=${HEEMALSCAN_ADVISORY_ONLINE:-false}")
+
+if [[ -n "${HEEMALSCAN_LICENSE_ORIGIN:-}" ]]; then
+    args+=(--license-origin "$HEEMALSCAN_LICENSE_ORIGIN")
+    if [[ -f "$config/license-ca.crt" ]]; then args+=(--license-ca "$config/license-ca.crt"); fi
+fi
+if [[ -f "$config/advisory.pub.pem" ]]; then args+=(--advisory-public-key "$config/advisory.pub.pem"); fi
+shopt -s nullglob
+for key in "$config/license-trust/"*.pem; do name=${key##*/}; args+=(--license-trust "${name%.pem}=$key"); done
+for key in "$config/update-trust/"*.pem; do name=${key##*/}; args+=(--update-trust "${name%.pem}=$key"); done
+
+exec /usr/bin/heemalscan-server "${args[@]}"

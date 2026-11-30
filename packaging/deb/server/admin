@@ -1,0 +1,101 @@
+#!/bin/bash
+set -euo pipefail
+umask 0077
+
+config=/etc/heemalscan-server
+lib=/usr/libexec/heemalscan-server
+server=/usr/bin/heemalscan-server
+die() { echo "$*" >&2; exit 1; }
+
+if [[ $EUID != 0 ]]; then die 'Jalankan heemalscan-server-admin sebagai root.'; fi
+
+case "${1:-}" in
+    upgrade)
+        shift
+        exec "$lib/upgrade-control" server "$@"
+        ;;
+    backup)
+        shift
+        exec "$lib/backup-control" server "$@"
+        ;;
+    init)
+        [[ $# == 1 || ( $# == 2 && "$2" == --local-tls ) ]] || die 'Gunakan init [--local-tls].'
+        install -d -m 0700 /run/heemalscan-server-admin
+        exec 9>/run/heemalscan-server-admin/setup.lock
+        flock -x 9
+        work=$(mktemp -d "$config/.init.XXXXXX")
+        trap 'rm -rf -- "$work"' EXIT
+        if [[ ! -e "$config/auth.env" && ! -L "$config/auth.env" ]]; then
+            key=$("$server" --generate-auth-key)
+            printf 'HEEMALSCAN_AUTH_KEY=%s\n' "$key" > "$work/auth.env"
+            unset key
+            mv -T -- "$work/auth.env" "$config/auth.env"
+        fi
+        if [[ ! -e "$config/pki" && ! -L "$config/pki" ]]; then
+            "$server" --init-agent-pki "$work/pki"
+            chown heemalscan-server:heemalscan-server "$work/pki/"*
+            chmod 0400 "$work/pki/"*
+            chgrp heemalscan-server "$work/pki"
+            chmod 0750 "$work/pki"
+            mv -T -- "$work/pki" "$config/pki"
+        fi
+        tls="$config/tls"
+        if [[ ${2:-} == --local-tls && ! -e "$tls/server.crt" && ! -e "$tls/server.key" ]]; then
+            if [[ -L "$tls/server.crt" || -L "$tls/server.key" || -e "$tls/local-ca.crt" || -L "$tls/local-ca.crt" ]]; then
+                die 'TLS lokal sudah ada atau belum lengkap. Periksa direktori TLS.'
+            fi
+            openssl req -new -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -sha256 -days 365 \
+                -subj '/CN=HeemalScan Local HTTPS CA' -addext 'basicConstraints=critical,CA:TRUE,pathlen:0' \
+                -addext 'keyUsage=critical,keyCertSign' -keyout "$work/ca.key" -out "$work/ca.crt"
+            openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -subj '/CN=localhost' \
+                -keyout "$work/server.key" -out "$work/server.csr"
+            printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' \
+                'extendedKeyUsage=serverAuth' 'subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1' > "$work/extensions"
+            openssl x509 -req -in "$work/server.csr" -CA "$work/ca.crt" -CAkey "$work/ca.key" \
+                -days 365 -sha256 -extfile "$work/extensions" -out "$work/server.crt"
+            install -d -m 0750 -g heemalscan-server "$work/tls"
+            install -m 0640 -g heemalscan-server "$work/server.key" "$work/tls/server.key"
+            install -m 0644 "$work/ca.crt" "$work/tls/local-ca.crt"
+            install -m 0644 "$work/server.crt" "$work/tls/server.crt"
+            mv -T -- "$work/tls" "$tls"
+        fi
+        if [[ ${2:-} == --local-tls && ( ! -f "$tls/server.key" || ! -f "$tls/server.crt" ) ]]; then
+            die 'Pasangan TLS belum lengkap. Periksa direktori TLS.'
+        fi
+        echo 'Identitas instalasi dan kunci autentikasi tersedia.'
+        ;;
+    preflight)
+        [[ $# == 1 ]] || die 'Gunakan preflight tanpa argumen tambahan.'
+        [[ -d /run/systemd/system && -f /sys/fs/cgroup/cgroup.controllers ]] || die 'Diperlukan systemd dan cgroup v2.'
+        for controller in cpu memory pids; do
+            grep -qw "$controller" /sys/fs/cgroup/cgroup.controllers || die "Controller cgroup tidak tersedia: $controller"
+        done
+        "$lib/worker" --check-host || die 'Diperlukan Landlock ABI 6 atau lebih baru.'
+        for path in "$config/auth.env" "$config/db.env"; do
+            [[ -f "$path" && ! -L "$path" && $(stat -c '%a:%U:%G' "$path") == 600:root:root ]] || die "Siapkan file privat root mode 0600: $path"
+        done
+        for path in "$config/pki/ca.crt" "$config/pki/ca.key" "$config/pki/installation.key" "$config/tls/server.crt" "$config/tls/server.key"; do
+            runuser -u heemalscan-server -- test -r "$path" || die "Akun layanan tidak dapat membaca $path"
+        done
+        openssl x509 -in "$config/tls/server.crt" -checkend 0 -noout >/dev/null || die 'Sertifikat HTTPS tidak valid atau kedaluwarsa.'
+        if [[ $(openssl x509 -in "$config/tls/server.crt" -noout -pubkey) != "$(openssl pkey -in "$config/tls/server.key" -passin pass: -pubout)" ]]; then
+            die 'Sertifikat dan private key HTTPS berbeda.'
+        fi
+        if ! LC_ALL=C df -Pk -- /var/lib/heemalscan-server | awk 'NR == 2 { ok = ($4 >= 1048576 && $4 >= $2 / 10) } END { exit !ok }'; then
+            die 'Volume state membutuhkan 1 GiB dan 10% ruang kosong.'
+        fi
+        systemd-run --quiet --wait --pipe --collect -p User=heemalscan-server \
+            -p "EnvironmentFile=$config/service.env" "$lib/launch" check-listeners
+        echo 'Preflight pusat lulus.'
+        ;;
+    issue-bootstrap)
+        [[ $# == 1 ]] || die 'Gunakan issue-bootstrap tanpa argumen tambahan.'
+        exec systemd-run --quiet --wait --pipe --collect -p User=heemalscan-server \
+            -p "EnvironmentFile=$config/db.env" -p "EnvironmentFile=$config/auth.env" "$server" --issue-bootstrap
+        ;;
+    license-binding)
+        [[ $# == 1 ]] || die 'Gunakan license-binding tanpa argumen tambahan.'
+        exec runuser -u heemalscan-server -- "$server" --agent-pki-dir "$config/pki" --license-binding
+        ;;
+    *) die 'Penggunaan: heemalscan-server-admin {init [--local-tls]|preflight|issue-bootstrap|license-binding|backup}' ;;
+esac

@@ -1,0 +1,11 @@
+[Unit]
+Description=Encrypted HeemalScan agent and quarantine backup
+ConditionPathExists=/etc/heemalscan-agent/backup.env
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/heemalscan-agent/backup.env
+ExecStart=/usr/libexec/heemalscan-agent/backup-control agent __capture
+TimeoutStartSec=6h
+UMask=0077
+NoNewPrivileges=yes

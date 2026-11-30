@@ -1,0 +1,409 @@
+# Validasi fondasi HeemalScan
+
+Tanggal: 27 November 2026. Cakupan: HS001, versi 0.1.0-dev. Hasil ini tidak menyatakan bahwa scanner, karantina, autentikasi, database, atau lisensi telah tersedia.
+
+## Hasil yang sudah diperiksa
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| npm ci dari package-lock.json | Lulus; 164 paket diinstal, audit npm melaporkan 0 kerentanan saat pemeriksaan |
+| Build React/TypeScript/Vite | Lulus; aset statis disertakan dalam executable server Go |
+| Format source/config build | Lulus gofmt dan Prettier |
+| Lint dan tipe | Lulus go vet, ESLint, dan TypeScript |
+| Unit test Go | Lulus package server dan command |
+| Build native Windows amd64 | Enam executable berhasil dibangun |
+| Smoke test HTTP binary native | Dashboard, aset JS, API status, liveness, readiness 503, route setup, dan 404 lulus |
+| Build Linux amd64 | Enam executable berhasil dibangun dengan CGO_ENABLED=0 |
+| Eksekusi Linux terbatas | Agent/server --version berhasil pada Ubuntu 24.04.5 WSL; operasi agent yang belum tersedia ditolak dengan exit 2 |
+| Browser lokal | Ringkasan, navigasi kesiapan instalasi, dan tombol pembaruan status bekerja |
+| Viewport kecil | Halaman ringkasan/kesiapan diperiksa pada lebar 390 px; tidak ditemukan horizontal overflow |
+| Console browser | Tidak ada error/warning yang tercatat pada alur yang diperiksa |
+| Blok private key pada source | Pencarian pola tidak menemukan blok private key |
+
+Unit test memeriksa perbedaan status aktif/belum siap, penolakan binding non-loopback, aset/endpoint yang tidak ada, header keamanan, dan penolakan operasi executable yang belum diimplementasikan. Scope Go sengaja hanya cmd, internal, dan web; package Go milik dependency node_modules tidak ikut dieksekusi.
+
+Build menghasilkan SHA256SUMS serta THIRD-PARTY-NOTICES.txt. Checksum bukan tanda tangan penerbit. Dependency audit bukan bukti bahwa seluruh aplikasi bebas kerentanan.
+
+## Batas validasi
+
+- Ubuntu Server 26.04 amd64 belum tersedia sebagai lingkungan uji pada sesi ini. Cross-build dan eksekusi di Ubuntu 24.04 WSL tidak menggantikan gate Ubuntu 26.04.
+- Workflow GitHub Actions telah ditulis dengan action yang dipin ke commit, tetapi belum dijalankan melalui remote CI. Repository lokal belum memiliki remote.
+- Race detector dicantumkan pada CI Linux; belum dinyatakan lulus pada sesi Windows ini.
+- Readiness selalu 503 sampai storage/queue diimplementasikan. UI menampilkan protection=not_active dan tidak mengarang jumlah temuan atau hasil scan.
+- Konfigurasi default MVP, lisensi komersial, enrollment/mTLS, autentikasi/MFA, dan operasi file belum dijalankan oleh fondasi.
+- Belum ada benchmark scanner atau pengukuran false positive; tahap tersebut berada pada HS025 sampai HS027.
+
+## Validasi skema dan kontrak HS002
+
+Tanggal 28 November 2026. Pengujian database menggunakan PostgreSQL 16.16 pada container sementara di WSL.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| PostgreSQL kosong, migrasi bersamaan dan pengulangan | Satu migrasi diterapkan. Proses lain memverifikasi riwayat. |
+| Constraint dan retensi | Database menolak relasi lintas target, status terminal tanpa waktu selesai, dan ID duplikat. Penghapusan riwayat scan mempertahankan bukti temuan. |
+| Backup dan restore | `pg_dump` dan `pg_restore` memulihkan skema serta data fixture. Runner menerima riwayat hasil restore. |
+| Drift checksum | Runner menolak riwayat migrasi yang telah diubah pada salinan restore. |
+| OpenAPI dan build | Tipe dashboard dihasilkan dari kontrak. `npm run check` memeriksa tipe, format, lint, unit test, dan smoke test HTTP. |
+| Respons kesalahan HTTP | Metode yang salah pada endpoint aktif mendapat 405. Operasi yang masih direncanakan mendapat 404. Keduanya menyertakan ID korelasi. |
+
+## Validasi autentikasi HS003
+
+Pengujian integrasi memakai PostgreSQL 16.16 sementara dan server HTTPS dengan sertifikat fixture yang dipercaya oleh klien pengujian.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Setup admin | Token digunakan satu kali. Penerbitan bootstrap berikutnya ditolak ketika akun telah dibuat. |
+| MFA dan sesi | Kata sandi hanya membuat challenge. Cookie diterbitkan setelah MFA. TOTP dan kode pemulihan yang sudah dipakai ditolak. |
+| Transport, CSRF, dan pembatasan | HTTP, origin berbeda, mutasi tanpa CSRF, challenge yang mencapai batas, dan percobaan melebihi kuota ditolak. |
+| Hak akses | Viewer hanya membaca target yang diberikan. Operator memerlukan izin yang tepat. Pencabutan grant berlaku pada permintaan selanjutnya. |
+| Logout | Pemakaian ulang cookie yang dicabut menghasilkan 401. |
+| Database | Migrasi 0001 dan 0002, pengulangan, backup/restore, dan pemeriksaan checksum lulus. |
+
+Formulir akun menggunakan HTTPS dan PostgreSQL terkonfigurasi. Readiness pusat tetap 503 selama antrean belum tersedia. Validasi runtime Ubuntu Server 26.04 tetap berada pada gate rilis.
+
+## Validasi konfigurasi HS004
+
+Pengujian integrasi lewat HTTPS menggunakan PostgreSQL 16.16 sementara.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Pewarisan | Global, agent, target, dan pengembalian ke nilai warisan bekerja. |
+| Validasi | Batas nilai, path traversal, cakupan salah, perubahan keamanan/lisensi, dan kombinasi global yang merusak override agent ditolak. |
+| Revisi | Perubahan serentak atas versi yang sama menghasilkan satu simpan dan satu konflik. Simpan nilai yang sama mempertahankan nomor revisi. |
+| Audit | ID admin dan korelasi sesuai respons. Nilai efektif numerik tercatat, path privat disamarkan, dan cursor melanjutkan riwayat. |
+| Backup | Tujuan bisa disimpan dengan status menunggu verifikasi. Permintaan aktivasi ditolak. |
+| Migrasi | Penerapan, pengulangan, backup/restore database pengujian, dan pemeriksaan checksum mencakup migrasi 0003. |
+
+`npm run check` dan build Linux amd64 lulus. Smoke test melayani halaman pengaturan dari binary Windows. Verifikasi backup pada tabel di atas menyangkut status konfigurasi serta pemulihan database fixture. Layanan backup dan penerapan pengaturan oleh agent mengikuti tahap terkait.
+
+## Validasi identitas agent HS005
+
+Pengujian memakai executable Linux amd64, HTTPS dengan sertifikat fixture, dan PostgreSQL 16.16 sementara.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Startup pusat | Binary membuka dua listener HTTPS terpisah. Halaman dashboard tidak tersedia di listener agent dan akses agent tanpa sertifikat ditolak. |
+| Pendaftaran | CLI berhasil mendaftar dan mengirim heartbeat. Server menolak token yang terpakai atau kedaluwarsa. CSR invalid tidak menghabiskan token. |
+| Verifikasi transport | Klien tidak mengirim token saat sertifikat pusat tidak dipercaya. TLS menolak sertifikat agent yang kedaluwarsa. |
+| Hak akses dan pencabutan | Agent hanya membaca target terkait. Pencabutan menolak sertifikat lama dan baru. Pendaftaran ulang memakai identitas baru. |
+| Rotasi | Percobaan ulang setelah respons hilang memperoleh sertifikat pengganti yang sama dan mempertahankan ID serta sequence lokal. |
+| Penyimpanan dan audit | File identitas privat, lock menolak proses kedua, dan audit tidak memuat token atau CSR. |
+| Migrasi dan build | Migrasi 0004, pengulangan, backup/restore fixture, `npm run check`, dan build Linux amd64 lulus. |
+
+Antrean job dan sinkronisasi kebijakan belum berjalan. Validasi runtime Ubuntu Server 26.04 tetap berada pada gate rilis.
+
+## Validasi antrean HS006
+
+Pengujian memakai PostgreSQL 16.16 sementara, listener HTTPS, SQLite agent, dan executable Linux amd64.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Antrean dan cakupan | Permintaan ulang memakai job yang sama. Agent lain tidak bisa mengklaim atau melaporkan progres job di luar cakupannya. |
+| Pembatalan | Status tetap running ketika pembatalan diminta dan berubah setelah konfirmasi agent. |
+| Restart pusat | Proses server dihentikan paksa. Proses pengganti membaca PostgreSQL dan merekonsiliasi lease yang kedaluwarsa. |
+| Restart agent dan hasil | Setelah respons pusat hilang, proses CLI baru mengirim ulang hasil dari SQLite. Pusat mengakui hasil tanpa membuat tindakan ganda. |
+| Percobaan lama | Retry memperoleh lease baru. Event percobaan lama diakui sebagai stale dan tidak menimpa percobaan aktif. |
+| Jadwal offline | Slot tersimpan saat koneksi gagal. Simulasi kegagalan tulis pada jadwal baru tetap memungkinkan pengiriman hasil lama. |
+| Urutan hasil | Pusat menerima event di luar urutan, mengenali pengiriman ulang, dan menolak konflik payload. |
+| Migrasi dan build | Migrasi 0005, pengulangan, backup/restore fixture, `npm run check`, dan build Linux amd64 lulus. |
+
+Hasil uji memakai status `scanner_unavailable` untuk pekerjaan yang memerlukan mesin scan. Validasi runtime Ubuntu Server 26.04 berada pada gate rilis.
+
+## Validasi target, sandbox, dan pipeline HS007–HS008
+
+Uji runtime memakai Linux amd64 di Ubuntu 24.04 WSL dan PostgreSQL 16 sementara. `npm run check` dan `npm run build:linux` lulus.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Persetujuan target | Pusat menerapkan sesi dan CSRF untuk admin serta mTLS untuk agent. Agent lain dan sertifikat yang tidak dikirim ditolak. Target menunggu sampai persetujuan berhasil. |
+| Versi dan identitas | Percobaan persetujuan dengan path yang berbeda ditolak. Agent menolak direktori yang diganti pada path yang sama. Penonaktifan target menaikkan versi dan mengajukan pembatalan pekerjaan terkait. |
+| Sandbox | Worker UID terpisah dapat membuka direktori yang diizinkan. Pembacaan lewat symlink di luar cakupan, penulisan di target, dan pembuatan socket internet ditolak. |
+| Batas proses | Uji OOM, timeout, disk cadangan, dan izin direktori menghasilkan kegagalan terpisah. Controller tetap dapat menjalankan worker setelah OOM dan timeout. |
+| Helper lokal | UID yang diizinkan dapat memeriksa metadata file reguler. Peer lain, operasi pindah, target asing, traversal, symlink, hard link, FIFO, dan paket berlebih ditolak. |
+| Pipeline file | Hash PHP dan ZIP konsisten lewat CLI agent dan worker aktual. Uji stream mencakup 100 MiB kurang satu byte, tepat 100 MiB, dan 100 MiB lebih satu byte. |
+| Pipeline arsip | ZIP, TAR, dan GZIP bertingkat lulus. Uji mencakup batas ekspansi, jumlah, kedalaman, beberapa member GZIP, path berbahaya, arsip terenkripsi, entri khusus, format belum didukung, dan CRC salah. |
+| PostgreSQL | Migrasi bersamaan, pengulangan, constraint, backup/restore fixture, dan penolakan drift lulus sampai migrasi 0006. |
+
+Uji sandbox kernel diaktifkan dengan `HEEMALSCAN_TEST_CGROUP_PARENT` yang menunjuk subtree uji cgroup v2 terpisah. Uji helper memerlukan `HEEMALSCAN_TEST_PRIVILEGED_LINUX=1` dan UID root pada host uji. Untuk menguji CLI penuh bersama PostgreSQL, tambahkan `HEEMALSCAN_TEST_AGENT_BIN` dan `HEEMALSCAN_TEST_WORKER_BIN` yang menunjuk binary Linux dari build yang sama. Build worker dengan `CGO_ENABLED=0` untuk pembatasan seluruh thread Go.
+
+Uji runtime pada Ubuntu Server 26.04 amd64 masih menjadi gate rilis.
+
+## Validasi mesin aturan HS009
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Aturan bahasa | Fixture positif dan negatif lulus untuk PHP, JavaScript, TypeScript, dan Python. Satu sinyal tanpa pasangannya tidak memicu aturan pola. |
+| Kompilasi paket | Validator menerima baseline `1.0.0`. Versi skema yang salah, ID duplikat, regexp invalid, dan kebijakan karantina yang terlalu lemah ditolak. |
+| Signature dan tindakan | Hash fixture cocok dengan tepat. Signature yang diizinkan sebagai kandidat memerlukan confidence tinggi. Obfuscation menghasilkan review. |
+| Rahasia dan batas laporan | Nilai kredensial dan nama entri ZIP tidak muncul di JSON. Temuan yang lebih berat dipertahankan saat keluaran mencapai 12 temuan. |
+| Cakupan | Konten biner, bahasa yang belum didukung, dan baris panjang menghasilkan status analisis yang menjelaskan bagian yang dilewati. |
+| Jalur CLI | Worker Linux memeriksa fixture PHP dan entri ZIP di dalam sandbox. Pengulangan menghasilkan JSON identik. Integrasi mTLS dan PostgreSQL 16 lulus pada WSL. |
+| Build | `npm run check` dan `npm run build:linux` lulus. |
+
+Tolok ukur deteksi dan false positive pada corpus proyek masih menjadi gate rilis. Uji runtime Ubuntu Server 26.04 amd64 masih terbuka.
+
+## Validasi autoscan HS010
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Scan awal dan subdirektori | Agent Linux mendaftar melalui mTLS, membuka target aktif yang disetujui, dan menyimpan observasi awal. File di subdirektori baru terdeteksi. |
+| Upload bertahap | File tetap menunggu lebih lama dari jeda kestabilan saat descriptor tulis masih terbuka. Setelah ditutup, hasil memuat SHA-256 dari isi lengkap. |
+| Rename dan delete | Rename dari luar target memicu inspeksi. File terhapus ditandai `missing` dan hash sebelumnya dibuang. |
+| Perubahan saat scan dan restart | Worker fixture menahan proses selama file diganti. Controller membuang hash lama dan mengulang pembacaan file baru. Agent yang dimulai ulang menangkap perubahan dan penghapusan saat proses mati. |
+| Burst dan overflow | Event berulang untuk path yang sama digabungkan. Simulasi overflow kernel dan antrean lokal memicu penelusuran ulang. Uji pemulihan dengan worker nyata menemukan isi yang berubah saat watcher tidak menerima event. |
+| Invalidasi cache | Scan cepat menggunakan kembali hasil hash yang cocok. Penggantian binary memicu pembacaan ulang dan menghasilkan generasi cache baru. |
+| Antrean pusat dan jadwal | Ringkasan dari scan manual dan jadwal sampai ke PostgreSQL dengan jumlah file dan status parsial. Uji regresi cakupan agen, lease, serta pengiriman durable lulus. |
+| SQLite | Migrasi v2 ke v3 mempertahankan persetujuan lokal dan event yang belum dikonfirmasi. |
+| Build | `npm run check` dan `npm run build:linux` lulus. |
+
+Pengujian Linux menggunakan Ubuntu 24.04 WSL, cgroup sementara, dan PostgreSQL 16 sementara. Gate rilis Ubuntu Server 26.04 amd64 masih terbuka.
+
+## Validasi upload dashboard HS011
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Akun dan cakupan | Tanpa sesi ditolak. Viewer tidak dapat mengunggah. Mutasi tanpa CSRF ditolak. Admin dan operator menerima target tersendiri. Akun lain mendapat 404 untuk detail, preview, dan blob. |
+| Staging privat | Blob tersimpan dengan mode 0600 di direktori 0700. Rute publik, rute aset, dan path staging yang ditebak tidak menyajikan blob. |
+| Streaming | Limit diuji dengan permintaan tanpa Content-Length. File tepat pada batas diterima. Satu byte di atas batas, multipart dengan field tambahan, dan upload melebihi slot akun ditolak. |
+| Pembersihan | Koneksi yang diputus selama transfer tidak meninggalkan reservasi aktif atau file parsial. Janitor membersihkan reservasi yang terlantar dan file yang kedaluwarsa. |
+| Worker dan antrean | Worker Linux membaca descriptor privat dan mengembalikan hash yang sama. Lease pusat yang kedaluwarsa direkonsiliasi dan pekerjaan berhasil diklaim ulang. |
+| Pratinjau dan unduhan | HTML dikirim sebagai JSON yang di-escape. Unduhan pemilik memakai lampiran biner, `no-store`, dan `nosniff`. |
+| Migrasi dan regresi | Migrasi 0007, pengulangan, backup/restore fixture, dan penolakan drift lulus. Uji autentikasi dan agent tetap lulus. |
+| Build | `npm run check` dan `npm run build:linux` lulus. |
+
+Uji HTTPS dan worker memakai PostgreSQL 16 dan Ubuntu 24.04 WSL. Uji runtime pada Ubuntu Server 26.04 masih terbuka.
+
+## Validasi transaksi karantina HS012
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Kebijakan per target | Default observasi. Override boolean diterima pada target dan ditolak pada scope global. Nilai efektif dan kuota diproyeksikan ke agent. |
+| Bukti deteksi | Keputusan otomatis mensyaratkan signature SHA-256 file teratas, kategori malware/backdoor, dan confidence tinggi. Fixture parsial, lemah, diagnostik, serta entri arsip ditolak. |
+| IPC lokal | UID controller yang ditentukan dapat memindahkan fixture dan membaca status jurnal. UID lain dan operasi yang tidak dikenal ditolak. |
+| Filesystem | Uji berhasil dengan sumber dan vault pada filesystem yang sama dan pada dua filesystem berbeda, memakai tmpfs sementara sebagai vault lintas filesystem. Hash salinan diverifikasi dan jalur sumber hilang. |
+| Penolakan dan race | Hash salah, hard link, writer aktif, izin pemindahan yang kurang, kuota, dan cadangan disk tidak menghasilkan `contained`. File yang bertukar sebelum capture dikembalikan. File pengganti yang muncul setelah capture tetap ada dan status parsial. |
+| Jurnal helper | Gangguan disimulasikan pada batas penyimpanan jurnal, setelah blob dibuat, setelah rename, setelah unlink, dan setelah bukti penghapusan dipersistenkan. Recovery mempertahankan data dan hanya mengonfirmasi containment saat bukti yang dibutuhkan lengkap. |
+| Jurnal agent | Migrasi SQLite mempertahankan persetujuan dan outbox. Niat tersimpan sebelum IPC. Saat balasan pertama hilang, agent memakai pencarian status tanpa mengirim tindakan baru. |
+| Build dan regresi | `npm run check` dan `npm run build:linux` lulus. Uji PostgreSQL untuk autentikasi, agent, dan upload dashboard tetap lulus. |
+
+Fixture karantina memakai data sintetis di Ubuntu 24.04 WSL. Pengujian paket signature produksi dan Ubuntu Server 26.04 tetap berada pada gate rilis.
+
+## Validasi pemulihan dan whitelist HS013
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Pemulihan dan penghapusan | Helper mengembalikan isi dengan SHA-256 yang sama dan izin biasa. File atau symlink pada jalur asal tetap utuh ketika terjadi konflik. Penghapusan blob setelah pemulihan mempertahankan file di jalur asal. |
+| IPC dan recovery | UID yang terotorisasi dapat mengajukan pemulihan melalui socket. UID lain ditolak. Pengulangan setelah gangguan pada tahap staging, publikasi, dan penghapusan mencapai hasil yang sama. |
+| HTTPS dan mTLS | Mutasi tanpa CSRF maupun oleh viewer ditolak. Agent yang ditugaskan menerima perintah. Agent lain tidak dapat membaca kebijakan target atau memberikan hasil tindakan. Lease kedaluwarsa menghasilkan token baru dengan ID tindakan yang sama. |
+| Jembatan agent | Agent melaporkan item SQLite melalui mTLS, menerima perintah dashboard, meneruskannya ke socket helper fixture, dan mengembalikan hasil ke PostgreSQL. Helper filesystem diuji terpisah melalui socket nyata. |
+| Whitelist dan audit | Pemulihan sekali tidak menambah pengecualian. Pemulihan dengan whitelist menyimpan persetujuan untuk SHA-256 dan target yang tepat. Hash lain, target lain, pencabutan, dan kedaluwarsa diuji. Pengajuan dan hasil tindakan tercatat di audit. |
+| Peningkatan skema | Migrasi SQLite v4 ke v5 mempertahankan item lama untuk pelaporan awal. Migrasi PostgreSQL 0008 diuji bersama migrasi paralel, backup, restore, dan penolakan checksum drift. |
+| Build dan regresi | `npm run check` dan `npm run build:linux` lulus. Uji autentikasi, agent, serta upload dashboard dengan PostgreSQL 16 lulus. |
+
+Fixture helper dijalankan di Ubuntu 24.04 WSL. API diuji melalui HTTPS dan PostgreSQL 16 sementara. Validasi runtime Ubuntu Server 26.04 masih terbuka.
+
+## Validasi dashboard temuan dan kesehatan HS014
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Cakupan akun dan agent | Agent tanpa sertifikat serta agent yang belum diberi target ditolak. Viewer memperoleh metadata hanya setelah memiliki izin baca pada target. Inventaris kesehatan hanya tersedia bagi administrator. |
+| Pengiriman SQLite | Agent mengirim metadata, termasuk kategori obfuscation dan diagnostik, menerima acknowledgement, dan menandai laporan lokal sebagai terkirim. Bukti internal worker tidak keluar dari spool. |
+| Laporan ulang dan cakupan | Pengiriman ulang tidak menggandakan catatan. Laporan lama diabaikan. Cakupan parsial tanpa temuan baru mempertahankan bukti sebelumnya. Pemeriksaan lengkap tanpa temuan membersihkan hasil terbaru. |
+| Heartbeat | Persentase di luar rentang ditolak. Metrik yang valid tampil pada daftar agent. Agent yang melampaui batas lima menit ditandai terlambat. |
+| Migrasi dan regresi | PostgreSQL 0009 lulus migrasi paralel, backup dan restore. Regresi autentikasi, antrean agent, karantina, dan upload privat lulus. `npm run check` dan `npm run build:linux` lulus. |
+
+Validasi memakai PostgreSQL 16 sementara dan Ubuntu 24.04 WSL. Pengujian runtime pada Ubuntu Server 26.04 masih terbuka.
+
+## Validasi inventaris dependency dan runtime HS015
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Parser dan jenis bukti | Fixture Composer, npm v1–v3, requirements, serta metadata paket terpasang diperiksa. Perbedaan versi terpasang dan deklaratif tercatat terpisah. Dependency transitif, paket scoped npm, dan normalisasi nama Python tercakup. |
+| Sumber terbatas | Constraint dan pin wildcard, paket lokal, include, symlink, dan requirements bersyarat tidak menghasilkan versi tebakan. |
+| Agent dan worker | CLI mengumpulkan metadata melalui sandbox worker. Hook proyek pada fixture tidak dipanggil. Probe opsional mengembalikan versi Python sistem dengan jenis bukti runtime CLI host. |
+| Rekonsiliasi | Perubahan versi dependency ketika agent dihentikan ditemukan setelah restart dan muncul pada snapshot terbaru di dashboard. |
+| Publikasi snapshot | Agent lain serta pemanggil tanpa sertifikat ditolak. Viewer tanpa grant tidak bisa membaca inventaris. Laporan tersimpan secara atomik, aman terhadap replay, dan diikat ke versi target. Paginasi memakai snapshot yang sama. |
+| Freshness dan migrasi | Snapshot lama ditandai usang dan laporan terlambat tidak mengganti snapshot baru. Delapan snapshot terakhir dipertahankan. Migrasi PostgreSQL 0010, backup dan restore, serta migrasi antrean SQLite pada fixture lulus. |
+| Build dan regresi | `npm run check`, `npm run build:linux`, isolasi worker, dan uji integrasi autentikasi, agent, karantina, serta upload lulus. |
+
+Pengujian menggunakan Ubuntu 24.04 WSL dan PostgreSQL 16 sementara. Verifikasi pada Ubuntu Server 26.04 dan probe langsung untuk PHP serta Node.js masih terbuka.
+
+## Validasi pembaruan advisori HS016
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Sumber daring | Adaptor mengambil dan mengaktifkan dump OSV asli pada database PostgreSQL 16 sementara. Pengujian mencatat 7.495 rekaman Packagist dan 27.109 rekaman PyPI. |
+| Isolasi sumber dan retry | Fixture HTTP 429 pada satu sumber tidak mengubah dataset sumber lain. Permintaan berikutnya mengikuti `Retry-After`. Respons 304 mempertahankan snapshot dan memperbarui waktu pemeriksaan. |
+| Perubahan, penarikan, dan staging | Revisi dengan versi perbaikan dan waktu penarikan baru terlihat pada dataset aktif. Rekaman rusak membatalkan promosi dan menyisakan dataset terakhir yang valid. |
+| Paket offline | Kunci berbeda, perubahan isi paket, arsip rusak, path anggota di luar format, dan arsip di atas batas ditolak. Penerimaan paket memerlukan sesi admin, Origin dashboard, dan CSRF. |
+| Rollback | Dataset sebelumnya dapat diaktifkan kembali dan sumber dijeda. Pengiriman ulang paket identik tidak membatalkan rollback. Paket dengan serial yang sudah disusul ditolak. |
+| Migrasi dan regresi | Migrasi 0011 diuji bersama backup dan restore. Build Linux amd64, `npm run check`, serta regresi autentikasi, agent, dan upload lulus. |
+
+Pengujian integrasi dijalankan di Ubuntu 24.04 WSL. Validasi runtime pada Ubuntu Server 26.04 masih terbuka.
+
+## Validasi pencocokan kerentanan HS017
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Batas versi | Unit test mencakup batas inklusif dan eksklusif OSV, rentang bersebelahan, interval yang terputus, versi eksplisit, versi prerelease, serta PEP 440 epoch dan postrelease. |
+| Pencocokan ulang | Impor paket offline yang ditandatangani, penarikan advisori, dan rollback mengganti hasil pada snapshot inventaris yang sama. Paginasi dengan ID hasil lama mengembalikan HTTP 409. |
+| Isolasi dan deduplikasi | Akun tanpa izin target ditolak. Nama PyPI yang dinormalisasi dan nama alternatif PURL cocok dengan paket yang sama. Alias advisori digabung pada paket yang sama dengan bukti lockfile dan metadata terpasang tetap tersedia. Identitas temuan bertahan setelah inventaris usang dan rollback. |
+| Cakupan dan kepastian | Fixture build lokal dan repositori khusus membutuhkan verifikasi. Kecocokan dari snapshot usang diturunkan menjadi perlu verifikasi. npm muncul sebagai belum memiliki feed. Status akhir dukungan runtime tampil terpisah. |
+| Upgrade data advisori | Migrasi 0012 diuji setelah mengaktifkan 7.495 rekaman Packagist dan 27.109 rekaman PyPI pada skema 0011. Migrasi membuat 13.828 entri indeks paket Packagist dan 32.266 entri PyPI dari data yang sudah tersimpan. |
+| Build dan regresi | `npm run check`, build Linux amd64, migrasi, backup dan restore, serta uji HTTPS autentikasi, agent, dan upload lulus. |
+
+Uji integrasi menggunakan Ubuntu 24.04 WSL dan PostgreSQL 16 sementara. Verifikasi pada Ubuntu Server 26.04 dan validasi backport melalui feed vendor masih terbuka.
+
+## Validasi rencana perbaikan HS018
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Panduan dari advisori | Kandidat versi harus tercantum sebagai `fixed` dan memenuhi semua aturan pada kelompok advisori. Uji mencakup rentang dengan beberapa batas perbaikan dan rentang yang hanya memiliki `last_affected`. |
+| Akses dan retry | Uji HTTPS mencakup pemisahan target, penolakan viewer dan operator tanpa triase saat menulis, CSRF, pemilihan penanggung jawab, retry pembuatan, dan penolakan versi rencana lama. |
+| Tenggat dan risiko | Pengingat tenggat dan kedaluwarsa risiko dibuat sekali per penerima. Pengguna lain tidak dapat menandai notifikasi milik penanggung jawab. Mitigasi dan penerimaan risiko mempertahankan status advisori. |
+| Bukti verifikasi | Agent offline, snapshot parsial, versi yang hanya dideklarasikan, versi yang lebih lama, dan ketiadaan bukti perbaikan menahan verifikasi. Snapshot lengkap setelah permintaan dengan versi terpasang yang memenuhi perbaikan menyimpan waktu dan ID snapshot. Kecocokan yang teramati kembali membuka rencana. |
+| Build dan migrasi | `npm run check`, build Linux amd64, migrasi 0013, backup dan restore, serta regresi HTTPS autentikasi, agent, karantina, dan upload diuji. |
+
+Pengujian integrasi memakai Ubuntu 24.04 WSL dan PostgreSQL 16 sementara. Pengujian langsung pada Ubuntu Server 26.04 masih terbuka.
+
+## Validasi penerbitan dan verifikasi lisensi HS019
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Tanda tangan dan format | Payload berubah, penandatangan berbeda, `key_id` tak dikenal, binding berbeda, field ganda, serialisasi alternatif, dan versi format tak dikenal ditolak. |
+| Masa berlaku dan hak | Uji mencakup batas awal dan akhir berlaku, tanggal yang tidak valid, trial lebih dari 30 hari atau tiga agent, kuota, fitur, dan tanggal rilis pembaruan perpetual. |
+| Registri penerbit | Uji mencakup revisi lama, penggunaan kembali ID kunci dengan kunci berbeda, pemulihan artefak setelah penulisan gagal, rotasi trust, dan transfer perpetual setelah periode pembaruan berakhir. Perintah export memulihkan salinan byte yang sama. |
+| Eksekusi Linux | Build pelanggan dan build penerbit Linux amd64 dijalankan di Ubuntu 24.04 WSL. Alur trial, perpanjangan dengan rotasi kunci, transfer antar-identity PKI, verifikasi revokasi, dan ekspor ulang lulus. Daftar checksum pelanggan dan penerbit diverifikasi terpisah. |
+| Build dan fixture | `npm run check`, `npm run build:linux`, dan `npm run build:issuer:linux` lulus. Kunci uji dibuat sementara dan build tidak mengemas kunci penerbit. |
+
+Aktivasi, penerapan kuota pada enrollment, dan pemeriksaan revokasi terjadwal dicakup HS020. Pengujian langsung pada Ubuntu Server 26.04 masih terbuka.
+
+## Validasi aktivasi lisensi dan kuota HS020
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Aktivasi | Impor offline lulus ketika layanan penerbit tidak tersedia. Aktivasi online menggunakan challenge HTTPS. Challenge kedaluwarsa, bukti yang diputar ulang, dan kode dari instalasi lain ditolak. Pengulangan yang sah mengembalikan bukti yang sama. |
+| Kuota dan izin | Instalasi tanpa lisensi aktif ditolak saat meminta token. Dua agent yang memperebutkan slot terakhir menghasilkan satu pendaftaran berhasil. Kuota yang lebih rendah mempertahankan agent terdaftar. API dashboard diuji untuk admin, viewer, dan CSRF. |
+| Revokasi dan transfer | Transfer ditolak pada instalasi yang salah. Pemeriksaan ke penerbit mengambil bukti revokasi saat transfer. Impor revokasi dan verifikasi penugasan agent diuji. |
+| Masa berlaku dan korupsi data | Restart saat kedaluwarsa dan jam mundur mempertahankan batas hak. Data tanda tangan yang rusak membuat lisensi tidak valid. Ketika lisensi berakhir atau dicabut, gerbang pembaruan menolak hak berbayar, sedangkan pemulihan dan penjadwalan scan terotorisasi lulus. |
+| Build dan integrasi | `npm run check`, build Linux amd64 pelanggan dan penerbit, migrasi 0014, backup dan restore, serta uji HTTPS dan PostgreSQL 16 lulus di Ubuntu 24.04 WSL. Executable penerbit juga diuji dengan challenge yang diverifikasi melalui TLS. |
+
+Integrasi pemasangan paket berbayar ada pada HS021. Pengujian langsung pada Ubuntu Server 26.04 masih terbuka.
+
+## Validasi paket pembaruan HS021
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Format dan tanda tangan | Uji mencakup perubahan isi dan byte tambahan, kunci signing yang tidak dikenal, rotasi kunci, versi engine di bawah syarat, dan paket aturan bertanda tangan dengan isi yang tidak dapat dikompilasi. |
+| Hak pembaruan dan rollback | Uji HTTPS mencakup penolakan tanpa hak, paket di luar periode pembaruan, dan rilis lama yang masih dicakup lisensi perpetual. Pengiriman ulang paket yang sama mempertahankan pilihan rollback. Worker terisolasi mendeteksi fixture menggunakan aturan terpilih. |
+| Pengiriman ke agent | Uji mTLS memeriksa pemilihan aturan aktif, penolakan jika hak lokal tidak memenuhi syarat, penyimpanan paket valid di SQLite, pemilihan aturan bawaan, dan pengaktifan kembali salinan lokal yang sudah diterima. |
+| Advisori dan software | Impor advisori menyimpan metadata manifest bertanda tangan dan rollback memulihkan dataset sebelumnya. Unduhan paket software berbayar lulus untuk lisensi yang memenuhi syarat dan ditolak setelah revokasi. |
+| CLI penerbit | Binary Linux menandatangani dan memverifikasi aturan serta berkas `.deb` fixture yang dibangun dengan `dpkg-deb`. Verifikasi aturan dengan engine di bawah syarat ditolak. |
+| Build dan integrasi | `npm run check`, build Linux amd64 pelanggan dan penerbit, migrasi 0015, backup dan restore, serta regresi HTTPS autentikasi, agent, upload, dan pencocokan kerentanan lulus. |
+
+Pengujian integrasi memakai Ubuntu 24.04 WSL dan PostgreSQL 16 sementara. Validasi installer pada Ubuntu Server 26.04 tercakup di HS022.
+
+## Validasi installer Ubuntu HS022
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Build paket | Kedua `.deb` amd64 dibangun dan checksum diverifikasi. `npm run check` dan ShellCheck lulus. `preinst` menolak Ubuntu 24.04. |
+| Instalasi dan preflight | Pemasangan bersih menyediakan akun, konfigurasi privat, dan unit systemd tanpa mengaktifkannya. Kedua listener diperiksa sebelum mulai. Port yang sudah digunakan ditolak. Inisialisasi berulang mempertahankan kunci autentikasi, identitas instalasi, dan sertifikat. |
+| Pusat dan database | SQL yang disertakan menerapkan migrasi 0001–0015 pada PostgreSQL 18. Percobaan kedua memverifikasi seluruh checksum. Dashboard HTTPS menolak klien yang tidak mempercayai CA lokal. Bootstrap TOTP dan scan upload dengan worker terisolasi lulus. |
+| Agent dan helper | Lisensi trial ditandatangani dan diimpor. Agent mendaftar melalui HTTPS, mengirim heartbeat melalui mTLS, menyetujui target, dan memindai fixture menggunakan worker. Unit karantina membuka socket privat dengan UID, GID, dan mode yang sesuai. |
+| Pemasangan ulang dan penghapusan | Pemasangan ulang mempertahankan konfigurasi, PKI, dan state agent. `remove` menghentikan unit dan mempertahankan data. `purge` ditolak ketika ada bind mount di bawah state. Setelah mount dilepas, purge menghapus data lokal paket dan mempertahankan database serta file proyek. |
+
+Alur lulus pada Ubuntu 26.04 WSL dan VM KVM Ubuntu 26.04.1 amd64 dengan kernel `7.0.0-44-generic`. VM menggunakan satu host untuk pusat dan agent. [Citra Ubuntu untuk VM](https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261124/) · [Cara mengulangi uji](INSTALLATION.md#jalankan-uji-paket)
+
+## Validasi backup dan restore HS023
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Kerahasiaan dan verifikasi | Unit test mencakup isi arsip, checksum luar dan dalam, perubahan ciphertext, file symlink, benturan file/direktori, dan nama di luar cakupan. Kunci yang tidak cocok ditolak. |
+| Jadwal dan rotasi | Timer aktif setelah snapshot pertama. Snapshot selama rotasi dapat dibuka penerima baru, snapshot lama menolaknya, dan snapshot berikutnya menolak kunci lama. Unit yang sedang berjalan dimulai kembali setelah backup. |
+| Retensi dan cakupan | Retensi fixture menyisakan dua snapshot sukses. Blob karantina yang sengaja dipindah memicu status `partial`, mempertahankan snapshot dan bukti sukses terakhir, serta menandai agent tersebut pada laporan cakupan. |
+| Restore instalasi bersih | Uji menggunakan database PostgreSQL 18 baru dan memasang ulang paket sebelum restore. Login admin, lisensi aktif, identitas agent dan komunikasi mTLS, metadata karantina, kepemilikan, serta SHA-256 blob pulih. Arsip rusak, kunci yang salah, dan restore ulang ke direktori yang sudah berisi data ditolak. |
+| Restore lintas host | Arsip dari sumber Ubuntu 26.04 WSL dipindah ke VM Ubuntu 26.04.1 baru. Pusat pulih dengan database dan role PostgreSQL baru. Login dengan kode pemulihan, lisensi, heartbeat agent, metadata, kepemilikan file, dan SHA-256 blob cocok. Folder proyek lama tidak tersedia di VM tujuan. |
+| Build dan regresi | `npm run check`, build Linux amd64, pembentukan kedua `.deb`, serta validasi checksum paket dan ShellCheck lulus. |
+
+Siklus backup dan restore lulus pada Ubuntu 26.04 WSL dan VM KVM Ubuntu 26.04.1 amd64. [Cara mengulangi uji](BACKUP-RESTORE.md#uji-integrasi)
+
+## Validasi upgrade dan rollback HS024
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| Preflight dan drain | Isi paket yang berubah ditolak sebelum pemeliharaan. Batas tunggu dengan lease aktif mempertahankan daemon lama dan lease. Uji barrier memblokir klaim baru, memberi waktu pekerjaan yang sudah berjalan, dan membatasi startup kandidat pada health check. |
+| Migrasi dan downgrade | Uji checksum menolak perubahan atau pengurangan riwayat. SQL fixture yang gagal sebelum commit mengembalikan versi paket lama dengan skema semula. ID dan status pekerjaan menunggu cocok. |
+| Kelanjutan proses | Unit upgrade dihentikan ketika SQL fixture berjalan. Jurnal tetap berada pada fase `migrating` dengan marker `frozen`. `upgrade resume` menjalankan ulang migrasi, memeriksa kandidat, lalu membuka operasi. |
+| Agent dan protokol | Agent naik versi dengan identitas dan format antrean yang sama. Permintaan pekerjaan dengan versi protokol yang tidak didukung mendapat HTTP 426, sementara kebijakan target mTLS dapat dibaca. |
+| Pemulihan sesudah perubahan skema | Kandidat gagal health check setelah migrasi commit. Pusat berhenti dalam `restore_required` dan paket lama tidak dipasang pada skema baru. Snapshot pra-upgrade dan paket sebelumnya memulihkan pusat pada instalasi bersih dengan role serta database PostgreSQL baru. ID dan status pekerjaan menunggu tetap cocok. |
+
+Seluruh alur paket lulus pada Ubuntu 26.04 WSL dan VM KVM Ubuntu 26.04.1 amd64 dengan systemd dan PostgreSQL 18. Regresi instalasi, backup terjadwal, restore, `npm run check`, pemeriksaan statis Go untuk Linux, dan checksum paket juga lulus. Pengujian memakai rilis yang ditandatangani oleh kunci fixture sementara. [Panduan dan cara mengulang uji](UPGRADE.md)
+
+## Validasi corpus deteksi HS025
+
+Baseline `1.0.0` diuji pada 22 fixture evaluasi sintetis yang terpisah dari 4 fixture tuning dan 4 fixture kebijakan karantina. Cakupan mencakup PHP, JavaScript, TypeScript, Python, placeholder kredensial, bentuk obfuscation, signature diagnostik, ZIP, TAR, perbedaan antara ekstensi dan tipe konten, serta batas entri arsip. [Provenance dan cara mengulang uji](../tests/corpus/README.md)
+
+| Metrik evaluasi | Hasil |
+| --- | --- |
+| Cakupan | 18 lengkap, 2 parsial, 2 tidak didukung. |
+| True positive | 10 fixture dengan indikator yang memunculkan temuan. |
+| True negative | 6 fixture bersih dengan analisis lengkap tanpa temuan. Empat fixture bersih tanpa cakupan lengkap tetap tercatat pada cakupan. |
+| False positive | 1. `benign-base64-asset` ditandai untuk tinjauan oleh `generic.encoded-literal`. |
+| False negative | 1. `javascript-split-lines` melewatkan dua token pada baris berbeda karena aturan baseline mencocokkan pola per baris. |
+| Precision dan recall | Masing-masing 10/11 (90,9%). |
+| Kelayakan karantina | 0 dari 11 fixture bersih evaluasi memenuhi syarat. Signature test mengizinkan hash persis pada file utama dengan inspeksi lengkap. Hash berbeda, temuan pada anggota arsip, dan hash persis pada arsip parsial tidak memenuhi syarat. |
+
+Angka ini berlaku untuk indikator sintetis pada fixture, termasuk hash diagnostik. Uji karantina mengukur keputusan kelayakan agent. Percobaan pemindahan dan pemulihan file dicatat pada tahap karantina dan restore.
+
+Ketiga jalur inspeksi menghasilkan keluaran yang sama pada Ubuntu 26.04 WSL dan VM KVM Ubuntu 26.04.1 amd64 dengan kernel `7.0.0-44-generic`. Skrip sandbox menempatkan fixture di `/var/tmp` agar batas cadangan disk diukur pada penyimpanan VM. `npm run check`, ShellCheck, serta `go vet` untuk agent dan worker Linux lulus. Seluruh uji paket agent lulus di Ubuntu WSL setelah fixture migrasi antrean SQLite versi 2 dan 4 dikoreksi agar sesuai dengan skema lama.
+
+## Validasi kegagalan dan keamanan HS026
+
+| Skenario | Bukti |
+| --- | --- |
+| RBAC, CSRF, dan sesi | Akses lintas target dan lintas pemilik upload ditolak. Mutasi memerlukan wewenang dan token CSRF. Cookie sesi dilindungi dan replay setelah logout ditolak. |
+| mTLS dan pencabutan | Agent tanpa sertifikat, sertifikat kedaluwarsa, serta sertifikat lama dan baru dari agent yang dicabut ditolak. Retry rotasi setelah balasan hilang mempertahankan identitas agent. |
+| Isolasi path, race, dan arsip | Worker menolak baca dan tulis di luar batas yang diuji serta koneksi jaringan. Penggantian file saat scan membuang hasil lama dan memicu inspeksi ulang. Arsip rusak, format di luar cakupan, dan batas arsip menghasilkan status yang sesuai. |
+| Kuota dan cadangan disk | Slot dan ukuran upload, kuota lisensi, kuota karantina, dan cadangan disk diuji. Worker kembali menerima pekerjaan setelah OOM dan timeout. Sumber tetap dapat dibaca saat kuota karantina atau cadangan disk terlampaui. |
+| Overflow, offline, dan retry | Overflow memicu rekonsiliasi filesystem. Perubahan selama agent berhenti ditemukan saat mulai kembali. Event dari antrean SQLite dikirim ulang setelah respons hilang. Percobaan lama tidak menimpa hasil terbaru, dan perintah karantina yang diputar ulang mempertahankan hasilnya. |
+| Masking dan kunci | Nilai kredensial fixture dan nama anggota arsip tidak muncul pada hasil scan. Token enrollment tidak masuk audit. Kunci CA dan instalasi dengan mode baca grup ditolak. Verifikasi backup, tanda tangan update, dan rotasi kunci lisensi lulus. |
+| Karantina dan pemulihan | Pemulihan lintas filesystem mempertahankan hash. File yang muncul di jalur tujuan dipertahankan saat terjadi benturan. Inode, mode, dan isi file lain yang berdekatan tetap sama sepanjang karantina, restore, dan penghapusan salinan vault. |
+
+Kelima suite HTTPS dan sepuluh suite Linux/Go yang diwajibkan runner lulus di Ubuntu 26.04 WSL dan VM KVM Ubuntu 26.04.1 amd64 dengan kernel `7.0.0-44-generic`. Keduanya memakai cluster PostgreSQL 18 sementara dan data fixture. `npm run check`, ShellCheck, serta `go vet` untuk paket server dan IPC karantina Linux juga lulus. Pengujian paket yang menghentikan layanan di tengah upgrade dan memulihkan snapshot tercatat pada [HS024](#validasi-upgrade-dan-rollback-hs024). [Cara mengulang HS026](../tests/security/README.md)
+
+## Validasi benchmark dan gate rilis HS027
+
+Enam VM Ubuntu 26.04.1 amd64 menjalankan paket pusat dan agent dengan PostgreSQL 18, lisensi lima agent, mTLS, serta pembaruan aturan bertanda tangan. Uji lima agent menghasilkan 50.000 hash. Uji satu agent menghasilkan 100.000 hash dalam 34 menit 33 detik. Target p95 karantina lokal terpenuhi untuk fixture 41 B dan 1 MiB dengan antrean kosong. Seluruh 100 file burst dikarantina dan diterima pusat.
+
+Benchmark menemukan dan memverifikasi dua koreksi. Launcher agent menyiapkan file sementara verifikasi paket pada direktori privat, dan pergantian path cgroup systemd mempertahankan cache ketika kebijakan sama. Uji cache pada paket hasil koreksi menghasilkan 1.000 hit dari 1.000 file. Seluruh suite HS026 di Ubuntu WSL, `npm run check`, build Linux amd64, serta pemeriksaan checksum paket lulus kembali. [Metrik, profil, dan batas dukungan](BENCHMARK.md)
+
+## Validasi arsip image Docker HS028
+
+Percobaan di Ubuntu 26.04.1 WSL memakai TAR keluaran Docker Engine 29.1.3 dari image fixture lokal. Ekspor tersebut berisi `manifest.json`, layout OCI, dan blob SHA-256. Upload privat melalui HTTPS dan `inspect-file` pada agent mTLS memeriksa digest, mencatat tag, `linux/amd64`, serta jumlah layer, dan menghasilkan temuan kredensial tersamarkan dari isi layer. Uji memastikan akun lain mendapat HTTP 404 saat membuka hasil upload.
+
+Fixture terprogram mencakup TAR lama, layer GZIP, symlink dan whiteout, manifest ganda, digest konfigurasi atau blob yang berubah, dan batas kedalaman. TAR biasa tetap memakai pipeline arsip umum. `npm run check`, suite regresi Linux, build Linux amd64, dan checksum `.deb` lulus. [Cakupan dan penggunaan](TARGET-SANDBOX.md#arsip-image-docker)
+
+## Validasi arsip image OCI HS029
+
+Arsip OCI untuk uji integrasi dibuat dari keluaran Docker Engine 29.1.3 dengan menghapus `manifest.json` Docker. `oci-layout`, `index.json`, dan blob SHA-256 dipertahankan. Upload privat melalui HTTPS dengan PostgreSQL 18 dan `inspect-file` pada agent mTLS memverifikasi format `oci_layout`, digest manifest, identitas `linux/amd64`, serta temuan kredensial yang disamarkan. Akun lain mendapat HTTP 404 saat membuka laporan upload.
+
+Fixture terprogram mencakup indeks bertingkat untuk `linux/amd64` dan `linux/arm64/v8`, pemindaian sekali untuk layer yang dipakai bersama, blob hilang, ukuran atau digest berbeda, media yang belum didukung, dan batas descriptor serta kedalaman indeks. Uji memastikan blob dengan digest salah ditolak sebelum dekompresi, serta temuan yang sudah diperoleh tetap tersedia saat cakupan parsial. [Cakupan dan penggunaan](TARGET-SANDBOX.md#arsip-image-oci)
+
+Seluruh rangkaian regresi keamanan lulus di Ubuntu 26.04.1 WSL dengan arsip hasil ekspor dan dengan fixture bawaan. Uji isolasi Linux mencakup penerimaan laporan inspeksi 9 KiB dan penolakan keluaran yang melampaui 16 KiB pada kedua mode inspeksi. `npm run check`, build Linux amd64, dan checksum kedua paket `.deb` lulus.
+
+## Validasi paket dan advisori image HS030
+
+Fixture multi-layer memeriksa penggantian metadata Composer, penghapusan paket npm, whiteout opaque pada direktori Python, serta penolakan tautan dan pengabaian deklarasi tanpa bukti instalasi. Verifikasi mencakup paket dari blob OCI yang dipakai bersama oleh dua platform, serta arsip dengan digest layer salah yang menyisakan inventaris parsial tanpa daftar paket. Laporan diuji agar tidak memuat jalur internal atau isi metadata mentah.
+
+Uji integrasi upload memasang dataset PyPI sintetis bertanda tangan dan memeriksa CVE, severity kritis, versi terpasang, serta saran versi perbaikan. Uji mencakup katalog kosong, katalog kedaluwarsa yang menyembunyikan versi perbaikan, dan ekosistem npm tanpa katalog yang ditandai belum tersedia. Laporan arsip disimpan dan diuji melalui HTTPS dengan PostgreSQL 18. Akun lain menerima HTTP 404 saat meminta hasil. Inventaris juga diperiksa melalui CLI agent. [Cakupan dan penggunaan](TARGET-SANDBOX.md#paket-dan-advisori-image)
+
+Seluruh rangkaian regresi keamanan lulus di Ubuntu 26.04.1 WSL dengan fixture bawaan dan pengulangan yang menyertakan ekspor Docker serta arsip OCI pada HS028 dan HS029. `npm run check`, `go vet` untuk paket yang berubah di Linux, build Linux amd64, dan checksum kedua paket `.deb` lulus.
+
+## Validasi katalog advisori npm HS031
+
+Pembaruan langsung melalui HTTPS dari OSV mengaktifkan 233.234 rekaman npm pada PostgreSQL 18 sementara. Dump bertanggal 30 November 2026 berukuran 222.710.659 byte dan promosi daring selesai dalam 62 detik pada Ubuntu 26.04.1 WSL. CLI juga berhasil memvalidasi seluruh dump dan menandatanganinya sebagai `.hsadv` dengan kunci uji sementara. [Dump resmi OSV](https://google.github.io/osv.dev/data/#per-ecosystem-downloads)
+
+Uji HTTPS mencakup promosi paket npm bertanda tangan, rollback melalui API, dan pencocokan paket scoped pada target dan arsip OCI. Aktivasi sumber memicu pencocokan ulang atas snapshot target yang sama. Versi tepat pada batas SemVer `fixed` menghapus kecocokan setelah snapshot baru diterima. Uji pembaruan memastikan kegagalan pada satu sumber tidak menghalangi npm. Migrasi 0016 diterapkan pada database versi 0015 dan dijalankan ulang, dengan status dataset PyPI aktif yang dijeda tetap tersimpan.
+
+Seluruh suite regresi keamanan, `npm run check`, pemeriksaan tipe API, `go vet` Linux, ShellCheck, build Linux amd64, dan checksum kedua paket `.deb` lulus. [Cara mengulang uji pembaruan daring](../tests/security/README.md)

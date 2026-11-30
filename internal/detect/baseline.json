@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0",
+  "rules": [
+    {
+      "id": "php.dynamic-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "dynamic_execution_and_request_on_same_line",
+      "all_of": [
+        "(?i)\\b(?:eval|assert)\\s*\\(",
+        "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
+      ]
+    },
+    {
+      "id": "javascript.dynamic-input",
+      "kind": "pattern",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "dynamic_execution_and_input_on_same_line",
+      "all_of": [
+        "\\b(?:eval|Function)\\s*\\(",
+        "\\b(?:req(?:uest)?\\.(?:query|body|params)|process\\.argv)\\b"
+      ]
+    },
+    {
+      "id": "python.dynamic-input",
+      "kind": "pattern",
+      "languages": ["python"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "dynamic_execution_and_input_on_same_line",
+      "all_of": [
+        "\\b(?:exec|eval)\\s*\\(",
+        "\\b(?:input\\s*\\(|sys\\.argv\\b|request\\.(?:args|form|data)\\b)"
+      ]
+    },
+    {
+      "id": "generic.encoded-literal",
+      "kind": "obfuscation",
+      "languages": ["all"],
+      "category": "obfuscation",
+      "severity": "low",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "long_encoded_literal",
+      "all_of": ["[\"'][A-Za-z0-9+/]{160,}={0,2}[\"']"]
+    },
+    {
+      "id": "generic.escaped-bytes",
+      "kind": "obfuscation",
+      "languages": ["all"],
+      "category": "obfuscation",
+      "severity": "low",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "repeated_hex_escapes",
+      "all_of": ["(?:\\\\x[0-9a-fA-F]{2}){12,}"]
+    },
+    {
+      "id": "secret.literal-credential",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "notify",
+      "evidence": "credential_literal_redacted",
+      "all_of": [
+        "(?i)\\b(?:[a-z0-9]+_)*(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|passwd)\\b[\"']?\\s*[:=]\\s*(?:\"[a-z0-9_./+@%=-]{16,}\"|'[a-z0-9_./+@%=-]{16,}'|[a-z0-9_./+@%=-]{20,}(?:\\s|$))"
+      ]
+    },
+    {
+      "id": "secret.private-key-header",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "notify",
+      "evidence": "private_key_header_redacted",
+      "all_of": ["-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----"]
+    },
+    {
+      "id": "diagnostic.fixture-hash",
+      "kind": "sha256",
+      "category": "diagnostic",
+      "severity": "low",
+      "confidence": "high",
+      "action": "review",
+      "evidence": "diagnostic_hash_match",
+      "sha256": "2c70d79454d508248ec17d63c86a2bfb78d3e2a039992b72af8651c42fe56dd8"
+    }
+  ]
+}

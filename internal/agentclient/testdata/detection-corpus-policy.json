@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "version": "0.0.25",
+  "rules": [
+    {
+      "id": "fixture.hs025.exact",
+      "kind": "sha256",
+      "category": "malware",
+      "severity": "critical",
+      "confidence": "high",
+      "action": "quarantine_candidate",
+      "evidence": "synthetic_corpus_hash_match",
+      "sha256": "23297fefa2794c3bd56fae97756ed7f72a79fa1be745ddd570becbd247e81a74"
+    },
+    {
+      "id": "fixture.hs025.incomplete",
+      "kind": "sha256",
+      "category": "malware",
+      "severity": "high",
+      "confidence": "high",
+      "action": "quarantine_candidate",
+      "evidence": "synthetic_corpus_hash_match",
+      "sha256": "5fb2afe7a8c945812af91178c4127d2d777822a22916aabb809a53a4c1bc9a24"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+
+package="$DPKG_MAINTSCRIPT_PACKAGE"
+case "$package" in heemalscan-server|heemalscan-agent) ;; *) exit 1 ;; esac
+if [ "$1" = purge ]; then
+    config="/etc/$package"
+    state="/var/lib/$package"
+    for path in "$config" "$state"; do
+        if [ -L "$path" ]; then
+            echo "Purge ditolak pada direktori symlink: $path" >&2
+            exit 1
+        fi
+        if [ -e "$path" ]; then
+            mounts=$(findmnt --noheadings --raw --output TARGET)
+            if printf '%s\n' "$mounts" | awk -v root="$path" '$0 == root || index($0, root "/") == 1 { found=1 } END {exit !found}'; then
+                echo "Lepas mount eksternal sebelum purge: $path" >&2
+                exit 1
+            fi
+        fi
+    done
+    rm -rf --one-file-system -- "$config" "$state"
+fi
+case "$1" in
+    remove|purge)
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload
+        fi
+        ;;
+esac

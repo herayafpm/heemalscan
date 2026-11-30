@@ -1,0 +1,14 @@
+[Unit]
+Description=Encrypted HeemalScan server backup
+Wants=network-online.target
+After=network-online.target postgresql.service
+ConditionPathExists=/etc/heemalscan-server/backup.env
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/heemalscan-server/backup.env
+EnvironmentFile=/etc/heemalscan-server/db.env
+ExecStart=/usr/libexec/heemalscan-server/backup-control server __capture
+TimeoutStartSec=6h
+UMask=0077
+NoNewPrivileges=yes

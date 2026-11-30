@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+
+lib=/usr/libexec/heemalscan-agent
+mode=$1
+shift
+state=/var/lib/heemalscan-agent/identity
+# The controller verifies signed updates under ProtectSystem=strict.
+export TMPDIR="$state"
+args=(--state-dir "$state")
+if [[ "$mode" == run ]]; then
+    args+=(--maintenance-file /var/lib/heemalscan-agent/.maintenance --maintenance-ready-file /run/heemalscan-agent/maintenance-ready)
+fi
+case "$mode" in
+    run|sync|approve-target|inspect-file|inventory)
+        # shellcheck source=../worker-pool
+        source "$lib/worker-pool"
+        prepare_worker_pool "$lib/worker"
+        args+=(--worker-bin "$lib/worker" --worker-cgroup "$worker_pool"
+            --worker-uid "$(id -u heemalscan-worker)" --worker-gid "$(id -g heemalscan-worker)"
+            --worker-cpu-percent "${HEEMALSCAN_WORKER_CPU_PERCENT:-50}"
+            --worker-memory-mib "${HEEMALSCAN_WORKER_MEMORY_MIB:-512}"
+            --worker-timeout "${HEEMALSCAN_WORKER_TIMEOUT:-60s}"
+            --minimum-disk-gib "${HEEMALSCAN_MINIMUM_DISK_GIB:-1}"
+            --minimum-disk-percent "${HEEMALSCAN_MINIMUM_DISK_PERCENT:-10}")
+        ;;
+esac
+case "$mode" in
+    run|sync|inventory)
+        args+=(--inventory-host-runtimes "${HEEMALSCAN_INVENTORY_HOST_RUNTIMES:-}"
+            --inventory-python-env "${HEEMALSCAN_INVENTORY_PYTHON_ENV:-}")
+        ;;
+esac
+socket=/run/heemalscan-quarantine/helper.sock
+if [[ "$mode" == run || "$mode" == sync ]]; then
+    if [[ -S "$socket" ]] || systemctl is-active --quiet heemalscan-quarantine.service; then
+        args+=(--quarantine-socket "$socket")
+    fi
+fi
+exec /usr/bin/heemalscan-agent "$mode" "$@" "${args[@]}"

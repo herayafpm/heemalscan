@@ -1,0 +1,98 @@
+# Instalasi native HeemalScan
+
+Paket pusat dan agent ditujukan untuk Ubuntu Server 26.04 LTS amd64 dengan systemd, cgroup v2 (`cpu`, `memory`, `pids`) dan Landlock ABI 6. Pusat membutuhkan PostgreSQL 15 atau lebih baru. Setiap volume paket dan state memerlukan setidaknya 1 GiB dan 10% ruang kosong. Rencanakan ruang terpisah untuk PostgreSQL, upload, dan karantina sesuai kuota. [Rilis Ubuntu 26.04](https://documentation.ubuntu.com/release-notes/26.04/)
+
+## Siapkan paket
+
+Gunakan artefak dari kanal distribusi tepercaya. Cocokkan `SHA256SUMS` yang diterima melalui kanal itu. Untuk build internal, jalankan `npm run build:linux` lalu `npm run package:deb` pada Linux dengan Node.js dan `dpkg-deb`. Hasil ada di `dist/deb`. Nomor prerelease aplikasi `0.1.0-dev` menjadi versi Debian `0.1.0~dev`.
+
+```sh
+sha256sum -c --strict SHA256SUMS
+sudo apt install ./heemalscan-server_0.1.0~dev_amd64.deb
+```
+
+Pemasangan menyediakan binary, akun layanan, direktori privat, dan unit systemd. Admin memulai layanan setelah penyiapan. Paket pusat memakai database yang dipilih admin.
+
+## Pusat standalone
+
+Untuk PostgreSQL lokal baru, pasang `postgresql` dari repositori Ubuntu. Gunakan perintah berikut untuk membuat role biasa dan database khusus. Pilih kata sandi acak yang panjang. Jika instance atau database aplikasi sudah ada, gunakan koneksi yang sudah ditetapkan dan ikuti prosedur migrasi untuk instalasi tersebut.
+
+```sh
+sudo apt install postgresql
+sudo -u postgres createuser --pwprompt heemalscan
+sudo -u postgres createdb --owner=heemalscan heemalscan
+PGHOST=127.0.0.1 PGUSER=heemalscan PGDATABASE=heemalscan PGSSLMODE=disable \
+  psql -X -W -v ON_ERROR_STOP=1 -f /usr/share/heemalscan-server/migrate.sql
+sudo heemalscan-server-admin init --local-tls
+sudo sh -c 'umask 077; set -C; > /etc/heemalscan-server/db.env'
+sudoedit /etc/heemalscan-server/db.env
+```
+
+Isi `db.env` dengan satu baris `HEEMALSCAN_DATABASE_URL=postgresql://heemalscan:KATA_SANDI@127.0.0.1:5432/heemalscan?sslmode=disable`. Encode karakter khusus kata sandi sebagai komponen URL. Simpan `db.env` serta `auth.env` dengan mode `0600 root:root`. `init` membuat kunci autentikasi dan PKI instalasi sekali. Untuk HTTPS lokal, `init --local-tls` juga membuat sertifikat untuk `localhost`, `127.0.0.1`, dan `::1`. Salin hanya `local-ca.crt` ke perangkat admin melalui kanal tepercaya dan percayai CA itu untuk HeemalScan. Kunci CA HTTPS sementara dibuang setelah penerbitan. Untuk mengganti sertifikat lokal sebelum masa berlaku satu tahun, siapkan pasangan TLS baru dan distribusikan CA yang menandatanganinya jika berubah.
+
+```sh
+sudo heemalscan-server-admin preflight
+sudo systemctl enable --now heemalscan-server.service
+sudo curl --fail --cacert /etc/heemalscan-server/tls/local-ca.crt https://127.0.0.1:8080/health/ready
+sudo heemalscan-server-admin issue-bootstrap
+```
+
+Buka `https://127.0.0.1:8080/siapkan`, masukkan token sekali pakai, buat kata sandi, atur TOTP, lalu simpan kode pemulihan. Untuk akses admin jarak jauh gunakan tunnel `ssh -N -L 8080:127.0.0.1:8080 operator@pusat`. `preflight` memeriksa ketersediaan alamat dashboard dan agent saat pusat berhenti, ruang disk, dukungan cgroup dan Landlock, serta akses akun layanan terhadap TLS dan PKI. Setelah pusat berjalan, periksa `/health/ready` dan `journalctl -u heemalscan-server`.
+
+## Pusat untuk beberapa VPS
+
+1. Jalankan `sudo heemalscan-server-admin init`. Pasang sertifikat HTTPS atau rantai sertifikat sebagai `/etc/heemalscan-server/tls/server.crt`. Pasang private key sebagai `server.key` dengan mode `0640` dan pemilik `root:heemalscan-server`. Sertifikat harus mencakup nama DNS atau IP listener agent dan alamat yang dipakai admin untuk dashboard.
+2. Ubah `/etc/heemalscan-server/service.env`. Gunakan `HEEMALSCAN_AGENT_LISTEN=10.0.0.5:8443` dengan IP privat milik pusat. Batasi port agent ke jaringan privat atau alamat VPS yang dikelola. Listener dashboard memakai IP loopback.
+3. Untuk PostgreSQL di host lain, gunakan `sslmode=verify-full` pada URL dan beri akun pusat akses baca ke CA PostgreSQL. Pakai konfigurasi TLS yang sama saat menjalankan `psql` dari akun operator. Gunakan `db.env` yang menunjuk ke database yang sama dengan migrasi.
+4. Pasang kunci publik penerbit yang diterima melalui kanal tepercaya sebagai `/etc/heemalscan-server/license-trust/ID.pem`. Pasang kunci terpisah untuk paket pembaruan sebagai `/etc/heemalscan-server/update-trust/ID.pem`. File harus dapat dibaca oleh akun pusat dan hanya dapat diubah oleh root. Jika memakai layanan aktivasi HTTPS, isi `HEEMALSCAN_LICENSE_ORIGIN`. Gunakan `license-ca.crt` jika penerbit memakai CA privat. Jalankan preflight saat pusat berhenti, lalu mulai layanan dan aktifkan lisensi. `sudo heemalscan-server-admin license-binding` menampilkan identitas publik yang dibutuhkan penerbit.
+
+`HEEMALSCAN_UPLOAD_MAX_MIB` dan `HEEMALSCAN_UPLOAD_QUOTA_MIB` mengatur batas upload pusat dengan default 100 MiB per file dan 1024 MiB total. Untuk mengambil advisori OSV otomatis, tetapkan `HEEMALSCAN_ADVISORY_ONLINE=true`. Terapkan perubahan dengan restart unit pusat. [Aktivasi lisensi](DATABASE-API.md#aktivasi-lisensi-dan-kuota-agent) · [Pembaruan bertanda tangan](DATABASE-API.md#paket-pembaruan-bertanda-tangan)
+
+## Pasang agent
+
+Gunakan prosedur yang sama pada host pusat untuk standalone. Dalam mode multi-VPS, jalankan langkah berikut pada masing-masing VPS.
+
+```sh
+sudo apt install ./heemalscan-agent_0.1.0~dev_amd64.deb
+sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
+sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
+```
+
+Perintah CA diperlukan ketika sertifikat HTTPS pusat memakai CA privat. Pada host standalone dengan TLS lokal, ambil `local-ca.crt` dari direktori TLS pusat. Dari dashboard, aktifkan lisensi lalu buat token sekali pakai di **Server & agent**. Jalankan perintah dalam Bash dan autentikasi `sudo` sebelum memasukkan token. Buang variabel setelah pendaftaran.
+
+```bash
+sudo -v
+read -rsp 'Token enrollment: ' enrollment_token
+printf '\n'
+printf '%s\n' "$enrollment_token" | sudo heemalscan-agent-admin enroll \
+  --server https://pusat.example.internal:8443 \
+  --server-ca /etc/heemalscan-agent/ca-https-pusat.crt \
+  --license-trust penerbit=/etc/heemalscan-agent/penerbit.pem
+unset enrollment_token
+sudo systemctl enable --now heemalscan-agent.service
+```
+
+Untuk pusat dengan CA publik, hilangkan `--server-ca`. Gunakan `https://127.0.0.1:8443` bila agent standalone berjalan satu host dengan pusat. Sertakan `--update-trust ID=/path/pembaruan.pem` saat enrollment atau jalankan `sync` dengan opsi itu setelah agent dihentikan. `heemalscan-agent-admin` menjalankan subperintah dengan akun dan state yang sama seperti layanan. Pengaturan worker agent berada di `/etc/heemalscan-agent/service.env`.
+
+Beri akun `heemalscan-agent` izin baca dan masuk pada folder target serta transit ke path induk. Beri akun `heemalscan-worker` izin masuk pada direktori dan baca pada file yang dipindai. Gunakan ACL yang juga berlaku untuk file baru bila autoscan dibutuhkan. Setelah membuat proposal target di dashboard, hentikan agent dan gunakan `sudo heemalscan-agent-admin approve-target --target UUID --root /srv/proyek`, lalu mulai lagi. Controller diberi kapabilitas penggantian UID dan GID untuk menjalankan worker terisolasi. Akun helper karantina terpisah dan memerlukan izin file serta direktori sesuai target yang disetujui.
+
+Untuk mengaktifkan karantina pada agent, pasang manifest yang divalidasi operator pada `/etc/heemalscan-agent/quarantine/targets.json` dengan kepemilikan `root:heemalscan-quarantine` dan mode `0640`. Jalankan `sudo systemctl start heemalscan-quarantine` dan restart agent. Tinjau kebutuhan izin tulis dan hold directory pada filesystem target sebelum mengaktifkan kebijakan karantina. [Target, ACL dan helper karantina](TARGET-SANDBOX.md)
+
+## Pemasangan ulang, remove, dan purge
+
+- Pemasangan ulang versi yang sama mempertahankan konfigurasi, kunci, database, dan state agent. `apt install --reinstall ./PAKET.deb` menghentikan layanan paket sebelum mengganti binary. Hidupkan kembali unit yang dibutuhkan dan periksa kesehatan setelah selesai. Migrasi SQL dijalankan dengan perintah eksplisit.
+- `sudo apt remove heemalscan-agent` atau `sudo apt remove heemalscan-server` menghentikan dan menonaktifkan unit paket. Konfigurasi dan state tetap berada pada `/etc/heemalscan-{server,agent}` dan `/var/lib/heemalscan-{server,agent}` sesuai paket yang dihapus.
+- `sudo apt purge heemalscan-agent` atau `sudo apt purge heemalscan-server` menghapus direktori konfigurasi dan state lokal paket tersebut. Ini termasuk identitas, kunci, dan blob karantina pada paket terkait. Paket meminta mount pada atau di dalam direktori itu dilepas lebih dahulu. Backup data yang dibutuhkan dan selesaikan penahanan file pada filesystem proyek sebelum purge. Database, role PostgreSQL, akun layanan yang dirujuk ACL, serta file proyek ditangani terpisah oleh admin.
+
+Jika backup terjadwal sudah aktif, mulai kembali timer setelah pemasangan ulang. Panduan backup mencakup pengujian restore ke host bersih dan pemulihan state karantina. Gunakan prosedur upgrade untuk mengganti versi aplikasi. [Backup dan restore](BACKUP-RESTORE.md) · [Upgrade bertanda tangan](UPGRADE.md)
+
+## Jalankan uji paket
+
+Siapkan VM Ubuntu 26.04 amd64 baru dengan PostgreSQL, Python 3, dan curl. Salin kedua `.deb`, binary Linux `heemalscan-license-issuer`, dan isi `tests/packaging/` ke VM. Uji membuat database fixture, menerbitkan lisensi trial sementara, menjalankan systemd, dan mencoba remove serta purge. Gunakan VM yang memang disiapkan untuk dibuang.
+
+```sh
+sudo bash lifecycle.sh --disposable-vm \
+  heemalscan-server_0.1.0~dev_amd64.deb \
+  heemalscan-agent_0.1.0~dev_amd64.deb \
+  heemalscan-license-issuer
+```

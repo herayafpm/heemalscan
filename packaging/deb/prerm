@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+case "$DPKG_MAINTSCRIPT_PACKAGE" in
+    heemalscan-server) set -- "$1" heemalscan-server.service ;;
+    heemalscan-agent) set -- "$1" heemalscan-agent.service heemalscan-quarantine.service ;;
+    *) exit 1 ;;
+esac
+action="$1"
+shift
+case "$action" in remove|upgrade) ;; *) exit 0 ;; esac
+backup_unit="$DPKG_MAINTSCRIPT_PACKAGE-backup"
+if [ -d /run/systemd/system ]; then
+    systemctl stop "$backup_unit.timer"
+    systemctl stop "$backup_unit.service"
+    systemctl stop "$@"
+fi
+if [ "$action" = remove ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl disable "$@" "$backup_unit.timer"
+    else
+        systemctl --root=/ disable "$@" "$backup_unit.timer"
+    fi
+fi

@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+
+if [[ $EUID != 0 ]]; then echo 'Jalankan heemalscan-agent-admin sebagai root.' >&2; exit 1; fi
+
+case "${1:-}" in
+    upgrade)
+        shift
+        exec /usr/libexec/heemalscan-agent/upgrade-control agent "$@"
+        ;;
+    backup)
+        shift
+        exec /usr/libexec/heemalscan-agent/backup-control agent "$@"
+        ;;
+    approve-target|inspect-file|inventory|sync)
+        exec systemd-run --quiet --wait --pipe --collect -p User=heemalscan-agent \
+            -p EnvironmentFile=/etc/heemalscan-agent/service.env -p 'Delegate=cpu memory pids' \
+            -p DelegateSubgroup=controller -p 'AmbientCapabilities=CAP_SETUID CAP_SETGID' \
+            -p 'CapabilityBoundingSet=CAP_SETUID CAP_SETGID' -p 'SecureBits=noroot noroot-locked' \
+            -p NoNewPrivileges=yes -p ProtectSystem=strict -p ReadWritePaths=/var/lib/heemalscan-agent/identity \
+            /usr/libexec/heemalscan-agent/launch "$@"
+        ;;
+    enroll|heartbeat|renew|schedule|scan-status|quarantine-status)
+        exec runuser -u heemalscan-agent -- /usr/libexec/heemalscan-agent/launch "$@"
+        ;;
+    *)
+        echo 'Penggunaan: heemalscan-agent-admin {enroll|heartbeat|renew|schedule|sync|approve-target|inspect-file|inventory|scan-status|quarantine-status|backup} [opsi]' >&2
+        exit 1
+        ;;
+esac

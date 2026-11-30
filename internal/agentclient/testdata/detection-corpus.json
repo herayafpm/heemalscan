@@ -1,0 +1,258 @@
+{
+  "tuning": [
+    {
+      "id": "php-template",
+      "name": "template.php",
+      "label": "clean",
+      "text": "<?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8');\n"
+    },
+    {
+      "id": "python-reference",
+      "name": "training.py",
+      "label": "signal",
+      "text": "marker = 'Static token reference: exec( and request.form'\n",
+      "findings": ["python.dynamic-input/review"]
+    },
+    {
+      "id": "dummy-password",
+      "name": ".env.training",
+      "label": "signal",
+      "text": "password=\"HS025DummyOnlyTraining42\"\n",
+      "findings": ["secret.literal-credential/notify"]
+    },
+    {
+      "id": "encoded-shape",
+      "name": "padding.txt",
+      "label": "signal",
+      "text": "\"",
+      "repeat": { "text": "AA", "count": 80 },
+      "suffix": "\"\n",
+      "findings": ["generic.encoded-literal/review"]
+    }
+  ],
+  "evaluation": [
+    {
+      "id": "php-reference",
+      "name": "markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: assert( and $_REQUEST';\n",
+      "findings": ["php.dynamic-request/review"]
+    },
+    {
+      "id": "javascript-reference",
+      "name": "markers.mjs",
+      "label": "signal",
+      "text": "const marker = 'Static token reference: Function( and req.params';\n",
+      "findings": ["javascript.dynamic-input/review"]
+    },
+    {
+      "id": "typescript-reference",
+      "name": "markers.tsx",
+      "label": "signal",
+      "text": "export const tokens: string = 'Static token reference: eval( and process.argv';\n",
+      "findings": ["javascript.dynamic-input/review"]
+    },
+    {
+      "id": "python-shebang-reference",
+      "name": "python-markers",
+      "label": "signal",
+      "text": "#!/usr/bin/env python3\nmarker = 'Static token reference: eval( and sys.argv'\n",
+      "findings": ["python.dynamic-input/review"]
+    },
+    {
+      "id": "dummy-service-token",
+      "name": "local.json",
+      "label": "signal",
+      "text": "{\"service_access_token\":\"HS025DummyOnlyEvaluation73\"}\n",
+      "findings": ["secret.literal-credential/notify"]
+    },
+    {
+      "id": "dummy-key-header",
+      "name": "key-example.txt",
+      "label": "signal",
+      "text": "-----BEGIN PRIVATE KEY-----\nHS025 placeholder without key material\n",
+      "findings": ["secret.private-key-header/notify"]
+    },
+    {
+      "id": "escaped-shape",
+      "name": "bytes-example.txt",
+      "label": "signal",
+      "text": "Escaped token reference: ",
+      "repeat": { "text": "\\x42", "count": 12 },
+      "suffix": "\n",
+      "findings": ["generic.escaped-bytes/review"]
+    },
+    {
+      "id": "encoded-shape-evaluation",
+      "name": "literal.txt",
+      "label": "signal",
+      "text": "Encoded token reference: '",
+      "repeat": { "text": "abc0", "count": 43 },
+      "suffix": "X'\n",
+      "findings": ["generic.encoded-literal/review"]
+    },
+    {
+      "id": "diagnostic-baseline-hash",
+      "name": "self-test.txt",
+      "label": "signal",
+      "text": "heemalscan-rule-self-test-v1",
+      "findings": ["diagnostic.fixture-hash/review"]
+    },
+    {
+      "id": "zip-member-signal",
+      "name": "website.zip",
+      "label": "signal",
+      "members": [
+        { "name": "about.txt", "text": "An ordinary archive member.\n" },
+        {
+          "name": "src/example.phtml",
+          "text": "<?php $marker = 'Archived token reference: eval( and $_COOKIE';\n"
+        }
+      ],
+      "finding_member": 2,
+      "findings": ["php.dynamic-request/review"]
+    },
+    {
+      "id": "javascript-split-lines",
+      "name": "separate.mjs",
+      "label": "signal",
+      "note": "Sinyal lintas baris yang tidak dicakup aturan per baris baseline.",
+      "text": "const marker = `Static token reference: Function(\nand request.body`;\n"
+    },
+    {
+      "id": "benign-base64-asset",
+      "name": "image-placeholder.js",
+      "label": "clean",
+      "note": "Placeholder aset Base64 yang sah untuk pengujian; literal dibaca aturan obfuscation.",
+      "text": "const colorTableBase64 = '",
+      "repeat": { "text": "QkJC", "count": 45 },
+      "suffix": "';\n",
+      "findings": ["generic.encoded-literal/review"]
+    },
+    {
+      "id": "php-request-routing",
+      "name": "routes.php",
+      "label": "clean",
+      "text": "<?php $section = $_GET['section'] ?? 'home';\n"
+    },
+    {
+      "id": "javascript-comment",
+      "name": "routing.cjs",
+      "label": "clean",
+      "text": "// Documented tokens: eval( and req.query\nconst getView = (req) => req.query.view;\n"
+    },
+    {
+      "id": "typescript-parser",
+      "name": "parse.mts",
+      "label": "clean",
+      "text": "export const parse = (value: string): unknown => JSON.parse(value);\n"
+    },
+    {
+      "id": "python-cli",
+      "name": "cli.py",
+      "label": "clean",
+      "text": "import sys\nname = sys.argv[1] if len(sys.argv) > 1 else 'home'\n"
+    },
+    {
+      "id": "yaml-secret-reference",
+      "name": "local.yaml",
+      "label": "clean",
+      "text": "access_token: ${APP_ACCESS_TOKEN}\n"
+    },
+    {
+      "id": "tar-clean",
+      "name": "assets.tar",
+      "label": "clean",
+      "members": [
+        {
+          "name": "src/format.py",
+          "text": "def format_title(title):\n    return title.strip().title()\n"
+        }
+      ]
+    },
+    {
+      "id": "png-magic",
+      "name": "image-named-as-script.js",
+      "label": "clean",
+      "prefix_hex": "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c49444154789c63606060000000040001f61738550000000049454e44ae426082",
+      "media_type": "image/png",
+      "analysis_status": "unsupported",
+      "analysis_reason": "format_unsupported"
+    },
+    {
+      "id": "unknown-text-language",
+      "name": "stylesheet.css",
+      "label": "clean",
+      "text": "main { color: #222; }\n",
+      "analysis_status": "partial",
+      "analysis_reason": "language_unsupported"
+    },
+    {
+      "id": "unsupported-archive",
+      "name": "archive-named-as-text.txt",
+      "label": "clean",
+      "prefix_hex": "377abcaf271c",
+      "text": "HS025 synthetic format marker\n",
+      "media_type": "application/x-7z-compressed",
+      "status": "unsupported",
+      "reason": "archive_unsupported",
+      "analysis_status": "partial",
+      "analysis_reason": "inspection_incomplete"
+    },
+    {
+      "id": "archive-entry-limit",
+      "name": "project.zip",
+      "label": "clean",
+      "members": [
+        { "name": "one.txt", "text": "Archive limit fixture entry one.\n" },
+        { "name": "two.txt", "text": "Archive limit fixture entry two.\n" }
+      ],
+      "entries_limit": 1,
+      "status": "partial",
+      "reason": "archive_entry_limit",
+      "analysis_status": "partial",
+      "analysis_reason": "inspection_incomplete"
+    }
+  ],
+  "policy": [
+    {
+      "id": "exact-hash",
+      "name": "marker.txt",
+      "label": "signal",
+      "text": "HeemalScan synthetic quarantine marker 025\n",
+      "findings": ["fixture.hs025.exact/quarantine_candidate"],
+      "quarantine": "fixture.hs025.exact"
+    },
+    {
+      "id": "different-hash",
+      "name": "marker-edited.txt",
+      "label": "clean",
+      "text": "HeemalScan synthetic quarantine marker 026\n"
+    },
+    {
+      "id": "archive-member-hash",
+      "name": "marker.tar",
+      "label": "signal",
+      "members": [
+        {
+          "name": "marker.txt",
+          "text": "HeemalScan synthetic quarantine marker 025\n"
+        }
+      ],
+      "finding_member": 1,
+      "findings": ["fixture.hs025.exact/quarantine_candidate"]
+    },
+    {
+      "id": "partial-matching-hash",
+      "name": "incomplete.zip",
+      "label": "signal",
+      "prefix_hex": "504b0304",
+      "text": "HS025 incomplete archive marker\n",
+      "findings": ["fixture.hs025.incomplete/quarantine_candidate"],
+      "status": "partial",
+      "reason": "archive_invalid",
+      "analysis_status": "partial",
+      "analysis_reason": "inspection_incomplete"
+    }
+  ]
+}

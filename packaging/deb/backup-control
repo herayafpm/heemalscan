@@ -1,0 +1,101 @@
+#!/bin/bash
+set -euo pipefail
+umask 0077
+
+die() { echo "$*" >&2; exit 1; }
+[[ $EUID == 0 ]] || die 'Jalankan operasi backup paket sebagai root.'
+role=$1
+shift
+case "$role" in server|agent) ;; *) exit 1 ;; esac
+name="heemalscan-$role"
+config="/etc/$name"
+state="/var/lib/$name"
+bin="/usr/libexec/$name/backup"
+backup_unit="$name-backup"
+units=("$name.service")
+if [[ "$role" == agent ]]; then units+=(heemalscan-quarantine.service); fi
+
+private_file() {
+    [[ -f "$1" && ! -L "$1" && $(stat -c '%a:%U:%G' -- "$1") == 600:root:root ]]
+}
+
+maintenance_lock() {
+    install -d -m 0700 "/run/$name-admin"
+    exec 9>"/run/$name-admin/setup.lock"
+    flock -n -x 9 || die 'Operasi administrasi lain sedang berjalan.'
+}
+
+case "${1:-}" in
+    setup|run)
+        [[ $# == 1 ]] || die 'Gunakan backup setup atau backup run tanpa argumen tambahan.'
+        private_file "$config/backup.env" || die "Siapkan $config/backup.env milik root dengan mode 0600."
+        systemctl start "$backup_unit.service"
+        if [[ "$1" == setup ]]; then systemctl enable --now "$backup_unit.timer"; fi
+        cat -- "$state/.backup-last.json"
+        ;;
+    status)
+        case "$*" in
+            status) cat -- "$state/.backup-last.json" ;;
+            'status --last-success') cat -- "$state/.backup-last-success.json" ;;
+            *) die 'Gunakan backup status [--last-success].' ;;
+        esac
+        ;;
+    __capture)
+        maintenance_lock
+        [[ ! -e "$state/.maintenance" ]] || die 'Selesaikan pemeliharaan sebelum backup terjadwal.'
+        private_file "$config/backup.env" || die 'Konfigurasi backup harus privat.'
+        [[ -n ${HEEMALSCAN_BACKUP_DIR:-} && -n ${HEEMALSCAN_BACKUP_RECIPIENTS:-} ]] || die 'Isi direktori dan penerima backup.'
+        keys=()
+        read -ra recipients <<< "$HEEMALSCAN_BACKUP_RECIPIENTS"
+        for key in "${recipients[@]}"; do keys+=(--recipient "$key"); done
+        resume=()
+        tmp=$(mktemp "$state/.backup-status.XXXXXX")
+        finish() {
+            local status=$?
+            if (( ${#resume[@]} )) && ! { systemctl reset-failed "${resume[@]}" && systemctl start "${resume[@]}"; }; then
+                echo 'Unit gagal dimulai kembali sesudah backup.' >&2
+                status=1
+            fi
+            if [[ -s "$tmp" ]]; then
+                if grep -q '^{"status":"complete",' "$tmp"; then
+                    install -m 0600 "$tmp" "$tmp.success"
+                    mv -T -- "$tmp.success" "$state/.backup-last-success.json"
+                fi
+                cat -- "$tmp"
+                mv -T -- "$tmp" "$state/.backup-last.json"
+            else
+                printf '{"status":"failed","role":"%s","reason":"backup_interrupted"}\n' "$role" > "$tmp"
+                mv -T -- "$tmp" "$state/.backup-last.json"
+            fi
+            exit "$status"
+        }
+        trap finish EXIT
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        for unit in "${units[@]}"; do
+            case $(systemctl show --property=ActiveState --value "$unit") in
+                active) resume+=("$unit") ;;
+                inactive|failed) ;;
+                *) die "Tunggu sampai $unit stabil sebelum backup." ;;
+            esac
+        done
+        systemctl stop "${units[@]}"
+        "$bin" create --role "$role" --repository "$HEEMALSCAN_BACKUP_DIR" --keep "${HEEMALSCAN_BACKUP_KEEP:-7}" "${keys[@]}" > "$tmp"
+        ;;
+    restore)
+        shift
+        maintenance_lock
+        if [[ "$role" == server ]]; then
+            private_file "${1:-}" || die 'Gunakan backup restore FILE_DB_ENV --archive FILE --identity FILE --sha256 HASH.'
+            db=$1
+            shift
+            exec systemd-run --quiet --wait --pipe --collect -p "EnvironmentFile=$db" \
+                "$bin" restore "$@" --role server --database-env "$db"
+        fi
+        exec "$bin" restore "$@" --role agent
+        ;;
+    keygen|verify|unpack|coverage)
+        exec "$bin" "$@"
+        ;;
+    *) die 'Gunakan backup {setup|run|status|keygen|verify|unpack|coverage|restore}.' ;;
+esac

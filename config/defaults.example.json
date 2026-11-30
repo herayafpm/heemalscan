@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "purpose": "specification_example_not_runtime_config",
+  "platform": {
+    "distribution": "ubuntu",
+    "release": "26.04",
+    "architecture": "amd64"
+  },
+  "deployment": {
+    "mode": "standalone",
+    "organization_scope": "single_organization"
+  },
+  "ui": {
+    "locale": "id-ID",
+    "timezone": "Asia/Jakarta"
+  },
+  "security": {
+    "agent_mtls_required": true,
+    "admin_mfa_required": true,
+    "enrollment_token_single_use": true,
+    "enrollment_token_ttl_minutes": 15,
+    "external_telemetry_enabled": false
+  },
+  "scan": {
+    "initial_mode": "observe",
+    "full_scan_concurrency_per_agent": 1,
+    "file_worker_concurrency_per_agent": 2,
+    "worker_cpu_percent_of_one_core": 50,
+    "worker_memory_total_mib": 512,
+    "max_content_file_mib": 100,
+    "archive_total_expanded_mib": 500,
+    "archive_max_entries": 10000,
+    "archive_max_depth": 5,
+    "per_file_timeout_seconds": 60,
+    "file_stability_seconds": 2,
+    "reconciliation_interval_hours": 24,
+    "follow_symlinks": false,
+    "execute_target_code": false,
+    "uploads_priority": "high",
+    "exclude_paths": []
+  },
+  "agent": {
+    "heartbeat_seconds": 60,
+    "stale_after_seconds": 300,
+    "offline_spool_quota_mib": 512,
+    "offline_scanning_enabled": true,
+    "retry_max_attempts": 5,
+    "retry_initial_seconds": 5,
+    "retry_max_seconds": 300,
+    "retry_jitter_enabled": true
+  },
+  "updates": {
+    "advisory_check_interval_hours": 1,
+    "advisory_stale_after_hours": 24,
+    "schedule_jitter_enabled": true,
+    "automatic_application_upgrade": false,
+    "automatic_project_upgrade": false,
+    "retain_last_valid_dataset": true,
+    "offline_package_signature_required": true
+  },
+  "quarantine": {
+    "auto_enabled": false,
+    "quota_gib_per_agent": 5,
+    "auto_delete_enabled": false,
+    "auto_restore_on_full": false,
+    "restore_overwrite_existing": false,
+    "preserve_privileged_metadata_automatically": false
+  },
+  "whitelist": {
+    "hash_algorithm": "sha256",
+    "default_scope": "target",
+    "reason_required": true,
+    "expires_at": null,
+    "path_only_entries_allowed": false
+  },
+  "storage": {
+    "quota_warning_percentages": [80, 95],
+    "minimum_disk_headroom_gib": 1,
+    "minimum_disk_headroom_percent": 10,
+    "disk_headroom_combination": "maximum",
+    "scan_detail_retention_days": 90,
+    "operational_log_retention_days": 14,
+    "audit_retention_days": 365,
+    "retain_open_finding_evidence": true
+  },
+  "backup": {
+    "enabled": false,
+    "destination": null,
+    "interval_hours_after_setup": 24,
+    "retain_successful_snapshots": 7,
+    "encryption_required": true,
+    "verify_before_enable": true
+  },
+  "licensing": {
+    "signature_algorithm": "Ed25519",
+    "trial_duration_days": 30,
+    "trial_max_agents": 3,
+    "online_status_interval_hours": 24,
+    "expiry_reminder_days": [30, 7, 1],
+    "allow_offline_activation": true,
+    "continue_authorized_local_scans_after_expiry": true,
+    "allow_quarantine_recovery_after_expiry": true,
+    "allow_new_agents_after_expiry": false,
+    "customer_can_edit_entitlements": false
+  }
+}

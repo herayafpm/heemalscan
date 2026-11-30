@@ -1,0 +1,74 @@
+#!/bin/sh
+set -eu
+
+[ "$1" = configure ] || exit 0
+package="$DPKG_MAINTSCRIPT_PACKAGE"
+config="/etc/$package"
+state="/var/lib/$package"
+
+account() {
+    if ! getent passwd "$1" >/dev/null; then
+        adduser --quiet --system --group --no-create-home --home /nonexistent "$1"
+    fi
+    shell=$(getent passwd "$1" | cut -d: -f7)
+    if [ "$(id -u "$1")" -eq 0 ] || [ "$(id -gn "$1")" != "$1" ] || [ "$shell" != /usr/sbin/nologin ]; then
+        echo "Akun layanan $1 tidak sesuai." >&2
+        exit 1
+    fi
+}
+
+directory() {
+    if [ -L "$1" ]; then
+        echo "Direktori paket tidak boleh berupa symlink: $1" >&2
+        exit 1
+    fi
+    [ -d "$1" ] || install -d -m "$2" -o "$3" -g "$4" -- "$1"
+    if [ "$(stat -c '%a:%U:%G' -- "$1")" != "${2#0}:$3:$4" ]; then
+        echo "Kepemilikan atau mode direktori tidak sesuai: $1" >&2
+        exit 1
+    fi
+}
+
+case "$package" in
+    heemalscan-server)
+        account heemalscan-server
+        account heemalscan-upload
+        directory "$config" 0750 root heemalscan-server
+        directory "$config/tls" 0750 root heemalscan-server
+        directory "$config/license-trust" 0750 root heemalscan-server
+        directory "$config/update-trust" 0750 root heemalscan-server
+        directory "$state" 0751 root root
+        directory "$state/uploads" 0700 heemalscan-server heemalscan-server
+        ;;
+    heemalscan-agent)
+        account heemalscan-agent
+        account heemalscan-worker
+        account heemalscan-quarantine
+        directory "$config" 0750 root heemalscan-agent
+        directory "$config/quarantine" 0750 root heemalscan-quarantine
+        directory "$state" 0751 root root
+        directory "$state/identity" 0700 heemalscan-agent heemalscan-agent
+        directory "$state/quarantine" 0700 heemalscan-quarantine heemalscan-quarantine
+        ;;
+    *) exit 1 ;;
+esac
+
+settings="$config/service.env"
+if [ -L "$settings" ] || { [ -e "$settings" ] && [ ! -f "$settings" ]; }; then
+    echo "Konfigurasi layanan harus berupa file biasa: $settings" >&2
+    exit 1
+fi
+if [ ! -e "$settings" ]; then
+    temporary=$(mktemp "$config/.service.XXXXXX")
+    trap 'rm -f -- "$temporary"' EXIT
+    install -m 0640 -o root -g "$package" "/usr/share/$package/service.env" "$temporary"
+    mv -T -- "$temporary" "$settings"
+fi
+if [ "$(stat -c '%a:%U:%G' -- "$settings")" != "640:root:$package" ]; then
+    echo "Mode konfigurasi layanan harus 0640, dimiliki root:$package: $settings" >&2
+    exit 1
+fi
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+fi

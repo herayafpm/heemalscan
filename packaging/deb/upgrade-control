@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+
+role=$1
+shift
+case "$role" in server|agent) ;; *) exit 1 ;; esac
+name="heemalscan-$role"
+config="/etc/$name"
+binary="/usr/libexec/$name/upgrade"
+case "${1:-}" in
+    status) exec "$binary" "$role" "$@" ;;
+    apply|resume|rollback) ;;
+    *) echo 'Gunakan upgrade {apply|resume|rollback|status}.' >&2; exit 2 ;;
+esac
+[[ $EUID == 0 ]] || exit 1
+properties=(-p "EnvironmentFile=$config/service.env" -p "EnvironmentFile=-$config/backup.env")
+if [[ "$role" == server ]]; then
+    properties+=(-p "EnvironmentFile=$config/db.env")
+fi
+if [[ ${1:-} == apply && ( ! -f "$config/backup.env" || -L "$config/backup.env" || $(stat -c '%a:%U:%G' "$config/backup.env") != 600:root:root ) ]]; then
+    echo 'Siapkan konfigurasi backup privat sebelum upgrade.' >&2
+    exit 1
+fi
+exec systemd-run --quiet --wait --pipe --collect --unit="$name-upgrade" -p UMask=0077 -p TimeoutStartSec=6h \
+    "${properties[@]}" "$binary" "$role" "$@"

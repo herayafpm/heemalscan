@@ -1,0 +1,35 @@
+[Unit]
+Description=HeemalScan server and private upload scanner
+Wants=network-online.target
+After=network-online.target postgresql.service
+ConditionPathExists=!/var/lib/heemalscan-server/.upgrade-blocked
+
+[Service]
+User=heemalscan-server
+Group=heemalscan-server
+EnvironmentFile=/etc/heemalscan-server/service.env
+EnvironmentFile=/etc/heemalscan-server/db.env
+EnvironmentFile=/etc/heemalscan-server/auth.env
+ExecStart=/usr/libexec/heemalscan-server/launch
+Delegate=cpu memory pids
+DelegateSubgroup=controller
+AmbientCapabilities=CAP_SETUID CAP_SETGID
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID
+SecureBits=noroot-locked noroot
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/heemalscan-server/uploads
+UMask=0077
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+[Install]
+WantedBy=multi-user.target

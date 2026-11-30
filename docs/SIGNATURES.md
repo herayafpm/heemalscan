@@ -29,7 +29,11 @@ HSSIG1 2026.11.30
 Batas: 250.000 entri dan 24 MiB per katalog, hash tidak boleh ganda, kode keluarga memakai pola kode aturan (`^[a-z][a-z0-9_.-]{0,63}$`). Versi pada baris pertama harus sama dengan versi manifest. Hash yang cocok menghasilkan temuan `signature.exact-hash` dengan keyakinan `high` dan aksi `quarantine_candidate`; kode keluarga menjadi kode bukti. Parse 250.000 entri membutuhkan sekitar 0,4 detik dan alokasi sementara sekitar 130 MB pada laptop pengembangan.
 
 ```sh
-heemalscan-update-package pack --kind signatures --channel malware-hashes   --version "$CATALOG_VERSION" --serial "$RELEASE_SERIAL"   --released-at "$RELEASED_AT_UTC" --minimum-engine "$MINIMUM_ENGINE"   --provenance "$RELEASE_SOURCE" --key-id update-1   --private-key "$UPDATE_SIGNING_KEY" --payload catalog.txt --out signatures.hsupdate
+heemalscan-update-package pack --kind signatures --channel malware-hashes \
+  --version "$CATALOG_VERSION" --serial "$RELEASE_SERIAL" \
+  --released-at "$RELEASED_AT_UTC" --minimum-engine "$MINIMUM_ENGINE" \
+  --provenance "$RELEASE_SOURCE" --key-id update-1 \
+  --private-key "$UPDATE_SIGNING_KEY" --payload catalog.txt --out signatures.hsupdate
 ```
 
 Status: paket dapat dikemas dan diverifikasi offline, dan pencocokan tersedia sebagai fungsi `detect.SignatureSet`. Impor ke pusat (HTTP 501 `update_unsupported`), penyimpanan, distribusi ke agent, serta pemanggilan setelah inspeksi pada agent dan upload belum tersambung. Sambungan itu adalah langkah berikutnya sebelum katalog berpengaruh pada pemindaian.

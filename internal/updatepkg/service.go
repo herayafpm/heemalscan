@@ -25,6 +25,7 @@ var (
 	ErrConflict    = errors.New("rilis atau versi aktif paket sudah berubah")
 	ErrNotFound    = errors.New("paket pembaruan tidak tersedia")
 	ErrUnavailable = errors.New("paket aturan aktif tidak dapat diverifikasi")
+	ErrUnsupported = errors.New("jenis paket belum dapat diimpor ke pusat")
 )
 
 type Service struct {
@@ -82,6 +83,11 @@ func (s *Service) Import(ctx context.Context, actor auth.Principal, correlation 
 	m := p.Manifest
 	if err = s.license.AuthorizeUpdate(ctx, m.Feature(), m.Release()); err != nil {
 		return m, err
+	}
+	if m.Kind == "signatures" {
+		// Katalog signature baru dapat dikemas dan diverifikasi offline; penyimpanan di pusat
+		// dan distribusi ke agent belum tersedia, sehingga impor ditolak daripada diterima diam-diam.
+		return m, ErrUnsupported
 	}
 	if m.Kind == "advisory" {
 		if s.advisories == nil {

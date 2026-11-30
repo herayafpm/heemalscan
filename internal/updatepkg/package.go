@@ -53,7 +53,7 @@ type Manifest struct {
 
 func (m Manifest) Feature() string {
 	switch m.Kind {
-	case "rules":
+	case "rules", "signatures":
 		return "paid_rules"
 	case "advisory":
 		return "paid_advisories"
@@ -77,6 +77,9 @@ func (m Manifest) DataTime() time.Time {
 func (m Manifest) capacity() int64 {
 	if m.Kind == "rules" {
 		return detect.MaxRuleSetBytes
+	}
+	if m.Kind == "signatures" {
+		return detect.MaxSignatureBytes
 	}
 	if m.Kind == "advisory" {
 		if source, ok := advisories.Lookup(m.Channel); ok {
@@ -110,6 +113,10 @@ func (m Manifest) validate(now time.Time) error {
 	switch m.Kind {
 	case "rules":
 		if m.Channel != "baseline" || m.DataAt != "" {
+			return ErrInvalid
+		}
+	case "signatures":
+		if m.Channel != "malware-hashes" || m.DataAt != "" {
 			return ErrInvalid
 		}
 	case "software":
@@ -282,6 +289,11 @@ func validatePayload(m Manifest, payload io.ReaderAt) error {
 		}
 		engine, err := detect.Compile(raw)
 		if err != nil || engine.Version() != m.Version {
+			return ErrInvalid
+		}
+	case "signatures":
+		set, err := detect.ParseSignatures(io.NewSectionReader(payload, 0, m.Bytes))
+		if err != nil || set.Version() != m.Version {
 			return ErrInvalid
 		}
 	case "advisory":

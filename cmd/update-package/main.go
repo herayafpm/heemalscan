@@ -38,7 +38,7 @@ func run(args []string) error {
 	switch args[0] {
 	case "pack":
 		var m updatepkg.Manifest
-		flags.StringVar(&m.Kind, "kind", "", "rules, advisory, atau software")
+		flags.StringVar(&m.Kind, "kind", "", "rules, signatures, advisory, atau software")
 		flags.StringVar(&m.Channel, "channel", "", "Kanal paket")
 		flags.StringVar(&m.Version, "version", "", "Versi rilis SemVer")
 		flags.Int64Var(&m.Serial, "serial", 0, "Nomor rilis yang meningkat pada kanal")

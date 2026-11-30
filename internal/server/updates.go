@@ -143,6 +143,8 @@ func writeUpdateError(w http.ResponseWriter, err error) {
 		writeError(w, 409, "update_conflict", "Versi aktif berubah atau revisi rilis sudah disusul.")
 	case errors.Is(err, updatepkg.ErrNotFound):
 		writeError(w, 404, "update_not_found", "Paket tidak tersedia.")
+	case errors.Is(err, updatepkg.ErrUnsupported):
+		writeError(w, 501, "update_unsupported", "Jenis paket ini belum dapat diimpor ke pusat.")
 	case errors.Is(err, updatepkg.ErrInvalid), errors.Is(err, advisories.ErrInvalid):
 		writeError(w, 400, "invalid_update", "Format atau isi paket tidak valid.")
 	default:

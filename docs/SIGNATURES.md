@@ -15,6 +15,25 @@ Validator menolak paket yang melanggar batas berikut, sehingga paket tidak dapat
 
 Satu paket memuat hingga 128 aturan dan 256 KiB. Satu aturan teks memakai hingga empat ekspresi reguler RE2 (maks 512 karakter, tidak boleh cocok dengan string kosong) dan satu sampai empat bahasa dari `php`, `javascript`, `typescript`, `python`, atau `all`. Semua sinyal harus cocok pada baris yang sama; baris komentar dilewati oleh aturan `pattern`.
 
+## Katalog hash (`signatures`)
+
+Paket aturan dibatasi 128 aturan dan dikirim ke worker pada setiap pemeriksaan, jadi tidak cocok untuk ribuan hash. Katalog hash memakai jenis paket tersendiri, `signatures` pada kanal `malware-hashes`, dengan fitur lisensi `paid_rules`. Katalog dicocokkan oleh sisi tepercaya (agent dan pusat) terhadap SHA-256 yang dikembalikan worker, sehingga ukurannya tidak menambah biaya per file.
+
+Format teks, satu entri per baris, pemisah satu spasi dan akhir baris LF (CRLF, tab, dan baris kosong ditolak):
+
+```text
+HSSIG1 2026.11.30
+<sha256 huruf kecil> <malware|backdoor> <high|critical> <kode-keluarga>
+```
+
+Batas: 250.000 entri dan 24 MiB per katalog, hash tidak boleh ganda, kode keluarga memakai pola kode aturan (`^[a-z][a-z0-9_.-]{0,63}$`). Versi pada baris pertama harus sama dengan versi manifest. Hash yang cocok menghasilkan temuan `signature.exact-hash` dengan keyakinan `high` dan aksi `quarantine_candidate`; kode keluarga menjadi kode bukti. Parse 250.000 entri membutuhkan sekitar 0,4 detik dan alokasi sementara sekitar 130 MB pada laptop pengembangan.
+
+```sh
+heemalscan-update-package pack --kind signatures --channel malware-hashes   --version "$CATALOG_VERSION" --serial "$RELEASE_SERIAL"   --released-at "$RELEASED_AT_UTC" --minimum-engine "$MINIMUM_ENGINE"   --provenance "$RELEASE_SOURCE" --key-id update-1   --private-key "$UPDATE_SIGNING_KEY" --payload catalog.txt --out signatures.hsupdate
+```
+
+Status: paket dapat dikemas dan diverifikasi offline, dan pencocokan tersedia sebagai fungsi `detect.SignatureSet`. Impor ke pusat (HTTP 501 `update_unsupported`), penyimpanan, distribusi ke agent, serta pemanggilan setelah inspeksi pada agent dan upload belum tersambung. Sambungan itu adalah langkah berikutnya sebelum katalog berpengaruh pada pemindaian.
+
 ## Menyusun signature hash
 
 1. Kumpulkan sampel dari sumber yang lisensinya jelas dan simpan provenance (asal, tanggal, hak penggunaan). Jangan menyalin signature dari sumber berlisensi yang melarang redistribusi.

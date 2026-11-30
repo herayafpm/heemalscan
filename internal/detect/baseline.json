@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "rules": [
     {
       "id": "php.dynamic-request",
@@ -52,8 +52,11 @@
       "severity": "low",
       "confidence": "low",
       "action": "review",
-      "evidence": "long_encoded_literal",
-      "all_of": ["[\"'][A-Za-z0-9+/]{160,}={0,2}[\"']"]
+      "evidence": "encoded_literal_with_decoder",
+      "all_of": [
+        "[\"'][A-Za-z0-9+/]{160,}={0,2}[\"']",
+        "(?i)\\b(?:base64_decode|atob|b64decode|frombase64string|gzinflate|gzuncompress|eval|exec)\\s*\\(|\\bBuffer\\.from\\s*\\("
+      ]
     },
     {
       "id": "generic.escaped-bytes",
@@ -89,6 +92,495 @@
       "action": "notify",
       "evidence": "private_key_header_redacted",
       "all_of": ["-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----"]
+    },
+    {
+      "id": "php.system-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "shell_command_and_request_on_same_line",
+      "all_of": [
+        "(?:^|[^\\w$>:])(?:system|shell_exec|passthru|exec|popen|proc_open|pcntl_exec)\\s*\\(",
+        "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
+      ]
+    },
+    {
+      "id": "php.backtick-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "shell_backtick_with_request",
+      "all_of": [
+        "`\\s*(?:[a-z/]*/)?(?:sh|bash|ls|cat|id|uname|whoami|wget|curl|nc|ncat|ps|rm|chmod|python3?|perl|php)\\b[^`]*\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
+      ]
+    },
+    {
+      "id": "php.preg-replace-eval",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "preg_replace_with_eval_modifier",
+      "all_of": [
+        "\\bpreg_replace\\s*\\(\\s*(?:\"[^\"]*/[a-z]*e[a-z]*\"|'[^']*/[a-z]*e[a-z]*')\\s*,"
+      ]
+    },
+    {
+      "id": "php.create-function-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "dynamic_function_and_request_on_same_line",
+      "all_of": [
+        "\\bcreate_function\\s*\\(",
+        "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
+      ]
+    },
+    {
+      "id": "php.decode-execute",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "decoder_executed_on_same_line",
+      "all_of": [
+        "(?:^|[^\\w$>:])(?:eval|assert)\\s*\\(",
+        "\\b(?:base64_decode|gzinflate|gzuncompress|gzdecode|str_rot13|hex2bin|convert_uudecode)\\s*\\("
+      ]
+    },
+    {
+      "id": "php.request-callable",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "request_value_called_as_function",
+      "all_of": ["\\$_(?:GET|POST|REQUEST|COOKIE)\\s*\\[[^\\]]*\\]\\s*\\("]
+    },
+    {
+      "id": "php.callback-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "request_value_used_as_callback",
+      "all_of": [
+        "\\b(?:call_user_func(?:_array)?|register_shutdown_function|array_map)\\s*\\(\\s*\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
+      ]
+    },
+    {
+      "id": "php.include-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "medium",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "include_path_from_request",
+      "all_of": [
+        "\\b(?:include|require)(?:_once)?\\b[^;]*\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
+      ]
+    },
+    {
+      "id": "php.write-php-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "medium",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "request_written_to_php_file",
+      "all_of": [
+        "\\b(?:file_put_contents|fwrite|fputs)\\s*\\(",
+        "\\$_(?:GET|POST|REQUEST|COOKIE)\\b",
+        "(?i)\\.(?:php|phtml|phar)\\b"
+      ]
+    },
+    {
+      "id": "php.upload-to-php",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "medium",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "upload_moved_to_php_file",
+      "all_of": ["\\bmove_uploaded_file\\s*\\(", "(?i)\\.(?:php|phtml|phar)\\b"]
+    },
+    {
+      "id": "php.reverse-shell",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "high",
+      "action": "review",
+      "evidence": "socket_and_shell_on_same_line",
+      "all_of": [
+        "\\b(?:fsockopen|pfsockopen|stream_socket_client)\\s*\\(",
+        "/bin/(?:ba)?sh\\b"
+      ]
+    },
+    {
+      "id": "php.chr-chain",
+      "kind": "obfuscation",
+      "languages": ["php"],
+      "category": "obfuscation",
+      "severity": "low",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "repeated_chr_concatenation",
+      "all_of": ["(?:\\bchr\\s*\\(\\s*\\d{1,3}\\s*\\)\\s*\\.\\s*){6,}"]
+    },
+    {
+      "id": "javascript.child-process-input",
+      "kind": "pattern",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "child_process_and_input_on_same_line",
+      "all_of": [
+        "\\b(?:execSync|spawnSync|execFileSync|execFile)\\s*\\(|\\b(?:child_?process|cp)\\.(?:exec|spawn)\\s*\\(|(?:^|[^\\w$.])exec\\s*\\(\\s*(?:req(?:uest)?\\.|process\\.argv)",
+        "\\b(?:req(?:uest)?\\.(?:query|body|params|headers|cookies)|ctx\\.(?:query|request\\.body)|process\\.argv)\\b"
+      ]
+    },
+    {
+      "id": "javascript.decode-execute",
+      "kind": "pattern",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "decoder_executed_on_same_line",
+      "all_of": [
+        "\\b(?:eval|Function)\\s*\\(",
+        "\\batob\\s*\\(|\\bBuffer\\.from\\s*\\([^)]*[\"']base64[\"']"
+      ]
+    },
+    {
+      "id": "javascript.vm-input",
+      "kind": "pattern",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "vm_execution_and_input_on_same_line",
+      "all_of": [
+        "\\bvm\\.(?:runIn(?:New|This)?Context|compileFunction)\\s*\\(|\\bnew\\s+vm\\.Script\\s*\\(",
+        "\\b(?:req(?:uest)?\\.(?:query|body|params|headers|cookies)|ctx\\.(?:query|request\\.body)|process\\.argv)\\b"
+      ]
+    },
+    {
+      "id": "javascript.require-input",
+      "kind": "pattern",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "medium",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "module_path_from_input",
+      "all_of": [
+        "\\brequire\\s*\\(\\s*(?:req(?:uest)?\\.(?:query|body|params)|process\\.argv)"
+      ]
+    },
+    {
+      "id": "javascript.reverse-shell",
+      "kind": "pattern",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "high",
+      "action": "review",
+      "evidence": "socket_and_shell_on_same_line",
+      "all_of": [
+        "\\b(?:spawn|exec)\\s*\\(\\s*[\"'](?:/bin/)?(?:ba)?sh[\"']",
+        "\\bnet\\.(?:Socket|connect|createConnection)\\b"
+      ]
+    },
+    {
+      "id": "javascript.eval-unescape",
+      "kind": "pattern",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "eval_of_decoded_string",
+      "all_of": [
+        "\\beval\\s*\\(\\s*(?:unescape|decodeURIComponent|String\\.fromCharCode)\\s*\\("
+      ]
+    },
+    {
+      "id": "javascript.fromcharcode-chain",
+      "kind": "obfuscation",
+      "languages": ["javascript", "typescript"],
+      "category": "obfuscation",
+      "severity": "low",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "long_charcode_sequence",
+      "all_of": [
+        "String\\.fromCharCode\\s*\\(\\s*(?:0x[0-9a-fA-F]+|\\d+)(?:\\s*,\\s*(?:0x[0-9a-fA-F]+|\\d+)){15,}\\s*\\)"
+      ]
+    },
+    {
+      "id": "javascript.packer-signature",
+      "kind": "obfuscation",
+      "languages": ["javascript", "typescript"],
+      "category": "obfuscation",
+      "severity": "low",
+      "confidence": "low",
+      "action": "review",
+      "evidence": "packed_script_signature",
+      "all_of": [
+        "\\bfunction\\s*\\(\\s*p\\s*,\\s*a\\s*,\\s*c\\s*,\\s*k\\s*,\\s*e\\s*,\\s*[dr]\\s*\\)"
+      ]
+    },
+    {
+      "id": "python.os-shell-input",
+      "kind": "pattern",
+      "languages": ["python"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "shell_command_and_request_on_same_line",
+      "all_of": [
+        "\\bos\\.(?:system|popen)\\s*\\(",
+        "\\brequest\\.(?:args|form|data|values|json|GET|POST|cookies)\\b"
+      ]
+    },
+    {
+      "id": "python.subprocess-shell-input",
+      "kind": "pattern",
+      "languages": ["python"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "shell_subprocess_and_request_on_same_line",
+      "all_of": [
+        "\\bsubprocess\\.(?:call|run|Popen|check_output|check_call|getoutput|getstatusoutput)\\s*\\(",
+        "\\bshell\\s*=\\s*True\\b",
+        "\\brequest\\.(?:args|form|data|values|json|GET|POST|cookies)\\b"
+      ]
+    },
+    {
+      "id": "python.decode-execute",
+      "kind": "pattern",
+      "languages": ["python"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "decoder_executed_on_same_line",
+      "all_of": [
+        "\\b(?:exec|eval)\\s*\\(",
+        "\\b(?:base64\\.b64decode|b64decode|zlib\\.decompress|codecs\\.decode|marshal\\.loads|binascii\\.unhexlify|bytes\\.fromhex)\\s*\\("
+      ]
+    },
+    {
+      "id": "python.reverse-shell",
+      "kind": "pattern",
+      "languages": ["python"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "high",
+      "action": "review",
+      "evidence": "socket_and_descriptor_redirect_on_same_line",
+      "all_of": [
+        "\\bsocket\\.socket\\s*\\(",
+        "\\.connect\\s*\\(",
+        "\\b(?:os\\.dup2|pty\\.spawn)\\s*\\("
+      ]
+    },
+    {
+      "id": "python.import-shell",
+      "kind": "pattern",
+      "languages": ["python"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "dynamic_import_with_shell_call",
+      "all_of": [
+        "__import__\\s*\\(\\s*[\"'](?:os|subprocess|socket|pty)[\"']\\s*\\)\\s*\\.\\s*(?:system|popen|Popen|call|run|check_output|dup2|spawn)\\b"
+      ]
+    },
+    {
+      "id": "generic.reverse-shell-bash",
+      "kind": "pattern",
+      "languages": ["all"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "high",
+      "action": "review",
+      "evidence": "interactive_shell_and_network_device",
+      "all_of": ["\\b(?:ba|z|da)?sh\\s+-i\\b", "/dev/(?:tcp|udp)/"]
+    },
+    {
+      "id": "generic.netcat-exec",
+      "kind": "pattern",
+      "languages": ["all"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "netcat_with_exec_option",
+      "all_of": [
+        "\\b(?:nc|ncat|netcat)\\b[^|;&]*\\s-[A-Za-z]*e\\s+\\S*\\b(?:ba|z|da)?sh\\b"
+      ]
+    },
+    {
+      "id": "generic.download-execute",
+      "kind": "pattern",
+      "languages": ["php", "javascript", "typescript", "python"],
+      "category": "backdoor",
+      "severity": "medium",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "download_piped_to_shell",
+      "all_of": [
+        "\\b(?:curl|wget)\\b[^|;]*\\|\\s*(?:sudo\\s+)?(?:ba|z|da)?sh\\b",
+        "\\b(?:system|shell_exec|passthru|exec|popen|proc_open|spawn|spawnSync|execSync|os\\.system|subprocess\\.\\w+)\\s*\\("
+      ]
+    },
+    {
+      "id": "secret.aws-access-key-id",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "notify",
+      "evidence": "aws_access_key_redacted",
+      "all_of": ["\\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA)[A-Z0-9]{16}\\b"]
+    },
+    {
+      "id": "secret.github-token",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "notify",
+      "evidence": "github_token_redacted",
+      "all_of": [
+        "\\b(?:gh[pousr]_[A-Za-z0-9]{36,255}|github_pat_[A-Za-z0-9_]{50,255})\\b"
+      ]
+    },
+    {
+      "id": "secret.slack-token",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "notify",
+      "evidence": "slack_token_redacted",
+      "all_of": ["\\bxox[abposr]-[A-Za-z0-9-]{10,72}\\b"]
+    },
+    {
+      "id": "secret.stripe-live-key",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "notify",
+      "evidence": "stripe_live_key_redacted",
+      "all_of": ["\\b[rs]k_live_[A-Za-z0-9]{16,99}\\b"]
+    },
+    {
+      "id": "secret.google-api-key",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "medium",
+      "confidence": "medium",
+      "action": "notify",
+      "evidence": "google_api_key_redacted",
+      "all_of": ["\\bAIza[0-9A-Za-z_-]{35}"]
+    },
+    {
+      "id": "secret.sendgrid-key",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "notify",
+      "evidence": "sendgrid_key_redacted",
+      "all_of": ["\\bSG\\.[A-Za-z0-9_-]{22}\\.[A-Za-z0-9_-]{43}"]
+    },
+    {
+      "id": "secret.npm-token",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "notify",
+      "evidence": "npm_token_redacted",
+      "all_of": ["\\bnpm_[A-Za-z0-9]{36}\\b"]
+    },
+    {
+      "id": "secret.jwt-token",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "medium",
+      "confidence": "medium",
+      "action": "notify",
+      "evidence": "jwt_redacted",
+      "all_of": [
+        "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
+      ]
+    },
+    {
+      "id": "secret.database-url-password",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "medium",
+      "confidence": "low",
+      "action": "notify",
+      "evidence": "database_url_password_redacted",
+      "all_of": [
+        "\\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\\+srv)?|redis|amqps?)://[^\\s:/@'\"]*:[^\\s@'\"/${}]{6,}@"
+      ]
+    },
+    {
+      "id": "secret.pgp-private-key",
+      "kind": "secret",
+      "languages": ["all"],
+      "category": "secret",
+      "severity": "high",
+      "confidence": "high",
+      "action": "notify",
+      "evidence": "pgp_private_key_header_redacted",
+      "all_of": ["-----BEGIN PGP PRIVATE KEY BLOCK-----"]
     },
     {
       "id": "diagnostic.fixture-hash",

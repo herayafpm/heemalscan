@@ -27,7 +27,8 @@ func TestBaselineSignalsAndCoverage(t *testing.T) {
 		{".env", "API_KEY=\"fixture-value-for-redaction\"\n", "text/plain", "analyzed", []string{"secret.literal-credential"}},
 		{"config.json", "{\"password\":\"fixture-value-for-redaction\"}", "application/json", "analyzed", []string{"secret.literal-credential"}},
 		{"generic.pem", "-----BEGIN " + "PRIVATE KEY-----\nnot-a-real-key\n", "text/plain", "partial", []string{"secret.private-key-header"}},
-		{"encoded.js", "const fixture = \"" + strings.Repeat("abcd", 40) + "\"", "text/plain", "analyzed", []string{"generic.encoded-literal"}},
+		{"encoded.js", "eval(atob(\"" + strings.Repeat("abcd", 40) + "\"))", "text/plain", "analyzed", []string{"javascript.decode-execute", "generic.encoded-literal"}},
+		{"asset.js", "const fixture = \"" + strings.Repeat("abcd", 40) + "\"", "text/plain", "analyzed", nil},
 		{"main.py", "escaped = \"" + strings.Repeat("\\x41", 12) + "\"", "text/plain", "analyzed", []string{"generic.escaped-bytes"}},
 		{"test.txt", "heemalscan-rule-self-test-v1", "text/plain", "analyzed", []string{"diagnostic.fixture-hash"}},
 		{"module.rb", "puts 'hello world'\n", "text/plain", "partial", nil},
@@ -49,7 +50,7 @@ func TestBaselineSignalsAndCoverage(t *testing.T) {
 			if err != nil || strings.Contains(string(raw), "fixture-value-for-redaction") || strings.Contains(string(raw), "not-a-real-key") {
 				t.Fatal("report leaked source content")
 			}
-			if result.Status != test.status || result.RuleSetVersion != "1.0.0" || !slices.Equal(ids, test.want) {
+			if result.Status != test.status || result.RuleSetVersion != "1.1.0" || !slices.Equal(ids, test.want) {
 				t.Fatalf("unexpected result %+v", result)
 			}
 		})
@@ -63,7 +64,7 @@ func TestFindingCapPreservesStrongEvidence(t *testing.T) {
 	}
 	run := engine.NewRun()
 	for member := 1; member <= MaxFindings+2; member++ {
-		encoded := "\"" + strings.Repeat("abcd", 40) + "\""
+		encoded := "b64decode(\"" + strings.Repeat("abcd", 40) + "\")"
 		if err := run.Scan(bufio.NewReader(strings.NewReader(encoded)), "script.js", "text/plain", member); err != nil {
 			t.Fatal(err)
 		}

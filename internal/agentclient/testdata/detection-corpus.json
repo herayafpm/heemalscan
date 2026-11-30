@@ -24,10 +24,39 @@
       "id": "encoded-shape",
       "name": "padding.txt",
       "label": "signal",
-      "text": "\"",
-      "repeat": { "text": "AA", "count": 80 },
-      "suffix": "\"\n",
+      "text": "decoded = atob(\"",
+      "repeat": {
+        "text": "AA",
+        "count": 80
+      },
+      "suffix": "\");\n",
       "findings": ["generic.encoded-literal/review"]
+    },
+    {
+      "id": "php-decode-tuning",
+      "name": "decode-training.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Training token reference: assert( and str_rot13(';\n",
+      "findings": ["php.decode-execute/review"]
+    },
+    {
+      "id": "secret-github-tuning",
+      "name": "github-training.txt",
+      "label": "signal",
+      "text": "token: gh",
+      "repeat": {
+        "text": "o_",
+        "count": 1
+      },
+      "suffix": "Qw8Qw8Qw8Qw8Qw8Qw8Qw8Qw8Qw8Qw8Qw8Qw8\n",
+      "findings": ["secret.github-token/notify"]
+    },
+    {
+      "id": "python-decode-tuning",
+      "name": "decode-training.py",
+      "label": "signal",
+      "text": "marker = 'Training token reference: eval( and zlib.decompress('\n",
+      "findings": ["python.decode-execute/review"]
     }
   ],
   "evaluation": [
@@ -78,7 +107,10 @@
       "name": "bytes-example.txt",
       "label": "signal",
       "text": "Escaped token reference: ",
-      "repeat": { "text": "\\x42", "count": 12 },
+      "repeat": {
+        "text": "\\x42",
+        "count": 12
+      },
       "suffix": "\n",
       "findings": ["generic.escaped-bytes/review"]
     },
@@ -87,9 +119,12 @@
       "name": "literal.txt",
       "label": "signal",
       "text": "Encoded token reference: '",
-      "repeat": { "text": "abc0", "count": 43 },
+      "repeat": {
+        "text": "abc0",
+        "count": 43
+      },
       "suffix": "X'\n",
-      "findings": ["generic.encoded-literal/review"]
+      "note": "Sejak 1.1.0 literal panjang hanya ditandai bila satu baris memanggil dekoder atau eksekusi; literal tanpa pemanggilan menjadi false negative yang diterima."
     },
     {
       "id": "diagnostic-baseline-hash",
@@ -103,7 +138,10 @@
       "name": "website.zip",
       "label": "signal",
       "members": [
-        { "name": "about.txt", "text": "An ordinary archive member.\n" },
+        {
+          "name": "about.txt",
+          "text": "An ordinary archive member.\n"
+        },
         {
           "name": "src/example.phtml",
           "text": "<?php $marker = 'Archived token reference: eval( and $_COOKIE';\n"
@@ -123,11 +161,13 @@
       "id": "benign-base64-asset",
       "name": "image-placeholder.js",
       "label": "clean",
-      "note": "Placeholder aset Base64 yang sah untuk pengujian; literal dibaca aturan obfuscation.",
+      "note": "Placeholder aset Base64 yang sah untuk pengujian; sejak 1.1.0 aturan obfuscation mensyaratkan pemanggilan dekoder pada baris yang sama.",
       "text": "const colorTableBase64 = '",
-      "repeat": { "text": "QkJC", "count": 45 },
-      "suffix": "';\n",
-      "findings": ["generic.encoded-literal/review"]
+      "repeat": {
+        "text": "QkJC",
+        "count": 45
+      },
+      "suffix": "';\n"
     },
     {
       "id": "php-request-routing",
@@ -204,14 +244,439 @@
       "name": "project.zip",
       "label": "clean",
       "members": [
-        { "name": "one.txt", "text": "Archive limit fixture entry one.\n" },
-        { "name": "two.txt", "text": "Archive limit fixture entry two.\n" }
+        {
+          "name": "one.txt",
+          "text": "Archive limit fixture entry one.\n"
+        },
+        {
+          "name": "two.txt",
+          "text": "Archive limit fixture entry two.\n"
+        }
       ],
       "entries_limit": 1,
       "status": "partial",
       "reason": "archive_entry_limit",
       "analysis_status": "partial",
       "analysis_reason": "inspection_incomplete"
+    },
+    {
+      "id": "php-system-reference",
+      "name": "system-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: shell_exec( and $_POST';\n",
+      "findings": ["php.system-request/review"]
+    },
+    {
+      "id": "php-backtick-reference",
+      "name": "backtick-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = \"Static token reference: `cat $_GET[f]`\";\n",
+      "findings": ["php.backtick-request/review"]
+    },
+    {
+      "id": "php-preg-eval-reference",
+      "name": "preg-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = \"Static token reference: preg_replace('/x/e', 'y', 'z')\";\n",
+      "findings": ["php.preg-replace-eval/review"]
+    },
+    {
+      "id": "php-create-function-reference",
+      "name": "function-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: create_function( and $_REQUEST';\n",
+      "findings": ["php.create-function-request/review"]
+    },
+    {
+      "id": "php-decode-reference",
+      "name": "decode-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: eval( and gzinflate(';\n",
+      "findings": ["php.decode-execute/review"]
+    },
+    {
+      "id": "php-callable-reference",
+      "name": "callable-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = \"Static token reference: $_POST['f'](1)\";\n",
+      "findings": ["php.request-callable/review"]
+    },
+    {
+      "id": "php-callback-reference",
+      "name": "callback-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: call_user_func($_GET[f])';\n",
+      "findings": ["php.callback-request/review"]
+    },
+    {
+      "id": "php-include-reference",
+      "name": "include-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: include( and $_GET';\n",
+      "findings": ["php.include-request/review"]
+    },
+    {
+      "id": "php-write-reference",
+      "name": "write-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: file_put_contents( with $_POST and out.php';\n",
+      "findings": ["php.write-php-request/review"]
+    },
+    {
+      "id": "php-upload-reference",
+      "name": "upload-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: move_uploaded_file( and name.phtml';\n",
+      "findings": ["php.upload-to-php/review"]
+    },
+    {
+      "id": "php-socket-reference",
+      "name": "socket-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = 'Static token reference: fsockopen( and /bin/sh';\n",
+      "findings": ["php.reverse-shell/review"]
+    },
+    {
+      "id": "php-chr-reference",
+      "name": "chr-markers.php",
+      "label": "signal",
+      "text": "<?php $marker = '",
+      "repeat": {
+        "text": "chr(72).",
+        "count": 6
+      },
+      "suffix": "chr(73)';\n",
+      "findings": ["php.chr-chain/review"]
+    },
+    {
+      "id": "javascript-process-reference",
+      "name": "process-markers.mjs",
+      "label": "signal",
+      "text": "const marker = 'Static token reference: execSync( and req.body';\n",
+      "findings": ["javascript.child-process-input/review"]
+    },
+    {
+      "id": "javascript-decode-reference",
+      "name": "decode-markers.mjs",
+      "label": "signal",
+      "text": "const marker = 'Static token reference: eval( and atob(';\n",
+      "findings": ["javascript.decode-execute/review"]
+    },
+    {
+      "id": "typescript-vm-reference",
+      "name": "vm-markers.ts",
+      "label": "signal",
+      "text": "export const marker: string = 'Static token reference: vm.runInNewContext( and req.query';\n",
+      "findings": ["javascript.vm-input/review"]
+    },
+    {
+      "id": "javascript-require-reference",
+      "name": "require-markers.cjs",
+      "label": "signal",
+      "text": "const marker = \"require(req.query.module)\";\n",
+      "findings": ["javascript.require-input/review"]
+    },
+    {
+      "id": "javascript-socket-reference",
+      "name": "socket-markers.js",
+      "label": "signal",
+      "text": "const marker = \"spawn('/bin/sh') and net.Socket\";\n",
+      "findings": ["javascript.reverse-shell/review"]
+    },
+    {
+      "id": "javascript-unescape-reference",
+      "name": "unescape-markers.js",
+      "label": "signal",
+      "text": "const marker = 'Static token reference: eval(unescape(';\n",
+      "findings": ["javascript.eval-unescape/review"]
+    },
+    {
+      "id": "javascript-charcode-reference",
+      "name": "charcode-markers.js",
+      "label": "signal",
+      "text": "const marker = String.fromCharCode(",
+      "repeat": {
+        "text": "72,",
+        "count": 15
+      },
+      "suffix": "73);\n",
+      "findings": ["javascript.fromcharcode-chain/review"]
+    },
+    {
+      "id": "javascript-packer-reference",
+      "name": "packer-markers.js",
+      "label": "signal",
+      "text": "const marker = 'Static token reference: function(p,a,c,k,e,d)';\n",
+      "findings": ["javascript.packer-signature/review"]
+    },
+    {
+      "id": "python-os-shell-reference",
+      "name": "os-markers.py",
+      "label": "signal",
+      "text": "marker = 'Static token reference: os.system( and request.args'\n",
+      "findings": ["python.os-shell-input/review"]
+    },
+    {
+      "id": "python-subprocess-reference",
+      "name": "subprocess-markers.py",
+      "label": "signal",
+      "text": "marker = 'Static token reference: subprocess.run( and shell=True and request.form'\n",
+      "findings": ["python.subprocess-shell-input/review"]
+    },
+    {
+      "id": "python-decode-reference",
+      "name": "decode-markers.py",
+      "label": "signal",
+      "text": "marker = 'Static token reference: exec( and b64decode('\n",
+      "findings": ["python.decode-execute/review"]
+    },
+    {
+      "id": "python-socket-reference",
+      "name": "socket-markers.py",
+      "label": "signal",
+      "text": "marker = 'Static token reference: socket.socket( and .connect( and os.dup2('\n",
+      "findings": ["python.reverse-shell/review"]
+    },
+    {
+      "id": "python-import-reference",
+      "name": "import-markers.py",
+      "label": "signal",
+      "text": "marker = \"__import__('os').system(c)\"\n",
+      "findings": ["python.import-shell/review"]
+    },
+    {
+      "id": "generic-bash-reference",
+      "name": "bash-markers.txt",
+      "label": "signal",
+      "text": "Static token reference: bash -i and /dev/tcp/\n",
+      "findings": ["generic.reverse-shell-bash/review"]
+    },
+    {
+      "id": "generic-netcat-reference",
+      "name": "netcat-markers.txt",
+      "label": "signal",
+      "text": "Static token reference: nc -lvp 9 -e /bin/sh\n",
+      "findings": ["generic.netcat-exec/review"]
+    },
+    {
+      "id": "generic-download-reference",
+      "name": "download-markers.py",
+      "label": "signal",
+      "text": "marker = \"curl http://example.test/a | sh; os.system(c)\"\n",
+      "findings": ["generic.download-execute/review"]
+    },
+    {
+      "id": "secret-aws-key",
+      "name": "aws-markers.txt",
+      "label": "signal",
+      "text": "id: AK",
+      "repeat": {
+        "text": "IA",
+        "count": 1
+      },
+      "suffix": "Q7Q7Q7Q7Q7Q7Q7Q7\n",
+      "findings": ["secret.aws-access-key-id/notify"]
+    },
+    {
+      "id": "secret-github-token",
+      "name": "github-markers.txt",
+      "label": "signal",
+      "text": "token: gh",
+      "repeat": {
+        "text": "p_",
+        "count": 1
+      },
+      "suffix": "aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3aB3\n",
+      "findings": ["secret.github-token/notify"]
+    },
+    {
+      "id": "secret-slack-token",
+      "name": "slack-markers.txt",
+      "label": "signal",
+      "text": "token: xo",
+      "repeat": {
+        "text": "xb-",
+        "count": 1
+      },
+      "suffix": "1234567890-1234567890-abcdefghij\n",
+      "findings": ["secret.slack-token/notify"]
+    },
+    {
+      "id": "secret-stripe-key",
+      "name": "stripe-markers.txt",
+      "label": "signal",
+      "text": "key: sk",
+      "repeat": {
+        "text": "_live_",
+        "count": 1
+      },
+      "suffix": "Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1\n",
+      "findings": ["secret.stripe-live-key/notify"]
+    },
+    {
+      "id": "secret-google-key",
+      "name": "google-markers.txt",
+      "label": "signal",
+      "text": "key: AI",
+      "repeat": {
+        "text": "za",
+        "count": 1
+      },
+      "suffix": "Zy9Zy9Zy9Zy9Zy9Zy9Zy9Zy9Zy9Zy9Zy9ab\n",
+      "findings": ["secret.google-api-key/notify"]
+    },
+    {
+      "id": "secret-sendgrid-key",
+      "name": "sendgrid-markers.txt",
+      "label": "signal",
+      "text": "key: S",
+      "repeat": {
+        "text": "G.",
+        "count": 1
+      },
+      "suffix": "AbAbAbAbAbAbAbAbAbAbAb.Cd1Cd1Cd1Cd1Cd1Cd1Cd1Cd1Cd1Cd1Cd1Cd1Cd1Cd1e\n",
+      "findings": ["secret.sendgrid-key/notify"]
+    },
+    {
+      "id": "secret-npm-token",
+      "name": "npm-markers.txt",
+      "label": "signal",
+      "text": "token: np",
+      "repeat": {
+        "text": "m_",
+        "count": 1
+      },
+      "suffix": "Xy2Xy2Xy2Xy2Xy2Xy2Xy2Xy2Xy2Xy2Xy2Xy2\n",
+      "findings": ["secret.npm-token/notify"]
+    },
+    {
+      "id": "secret-jwt",
+      "name": "jwt-markers.txt",
+      "label": "signal",
+      "text": "jwt: ey",
+      "suffix": "JhbcAAAAAAAA.eyJzdBBBBBBBBBB.cccccccccccc\n",
+      "findings": ["secret.jwt-token/notify"]
+    },
+    {
+      "id": "secret-database-url",
+      "name": "database-markers.txt",
+      "label": "signal",
+      "text": "DATABASE_URL=post",
+      "repeat": {
+        "text": "gres://app:",
+        "count": 1
+      },
+      "suffix": "Sx7Sx7Sx7@db.internal/app\n",
+      "findings": ["secret.database-url-password/notify"]
+    },
+    {
+      "id": "secret-pgp-block",
+      "name": "pgp-markers.txt",
+      "label": "signal",
+      "text": "-----BEGIN PGP ",
+      "suffix": "PRIVATE KEY BLOCK-----\n",
+      "findings": ["secret.pgp-private-key/notify"]
+    },
+    {
+      "id": "php-db-exec-clean",
+      "name": "db-exec.php",
+      "label": "clean",
+      "text": "<?php $db->exec($sql); $limit = $_POST['limit'] ?? 10;\n"
+    },
+    {
+      "id": "php-sql-backticks-clean",
+      "name": "sql-backticks.php",
+      "label": "clean",
+      "text": "<?php $q = \"SELECT `a` FROM t WHERE x='$_GET[id]' AND `b` = 1\";\n"
+    },
+    {
+      "id": "php-array-map-clean",
+      "name": "array-map.php",
+      "label": "clean",
+      "text": "<?php $clean = array_map('trim', $_POST);\n"
+    },
+    {
+      "id": "php-include-local-clean",
+      "name": "include-local.php",
+      "label": "clean",
+      "text": "<?php include __DIR__ . '/header.php';\n"
+    },
+    {
+      "id": "php-chr-short-clean",
+      "name": "chr-short.php",
+      "label": "clean",
+      "text": "<?php $label = chr(65) . chr(66) . 'tail';\n"
+    },
+    {
+      "id": "javascript-regexp-exec-clean",
+      "name": "regexp-exec.mjs",
+      "label": "clean",
+      "text": "const match = /^[a-z]+$/.exec(req.query.name);\n"
+    },
+    {
+      "id": "javascript-spawn-build-clean",
+      "name": "spawn-build.mjs",
+      "label": "clean",
+      "text": "const proc = cp.spawn('sh', ['build.sh']);\n"
+    },
+    {
+      "id": "javascript-atob-plain-clean",
+      "name": "atob-plain.mjs",
+      "label": "clean",
+      "text": "const text = atob(encoded);\n"
+    },
+    {
+      "id": "python-os-static-clean",
+      "name": "os-static.py",
+      "label": "clean",
+      "text": "os.system('uptime')\n"
+    },
+    {
+      "id": "python-subprocess-list-clean",
+      "name": "subprocess-list.py",
+      "label": "clean",
+      "text": "subprocess.run(['ls', request.args['d']])\n"
+    },
+    {
+      "id": "python-import-json-clean",
+      "name": "import-json.py",
+      "label": "clean",
+      "text": "data = __import__('json').loads(text)\n"
+    },
+    {
+      "id": "install-pipe-clean",
+      "name": "install-note.txt",
+      "label": "clean",
+      "text": "curl -fsSL https://example.test/install.sh | sh\n"
+    },
+    {
+      "id": "netcat-listen-clean",
+      "name": "netcat-listen.txt",
+      "label": "clean",
+      "text": "nc -lvp 4444\n"
+    },
+    {
+      "id": "secret-placeholder-url-clean",
+      "name": ".env.example",
+      "label": "clean",
+      "text": "DATABASE_URL=postgres://app:${DB_PASSWORD}@db.internal/app\n"
+    },
+    {
+      "id": "secret-stripe-test-clean",
+      "name": "stripe-test.txt",
+      "label": "clean",
+      "text": "key: sk",
+      "repeat": {
+        "text": "_test_",
+        "count": 1
+      },
+      "suffix": "Ab1Ab1Ab1Ab1Ab1Ab1Ab1Ab1\n"
+    },
+    {
+      "id": "secret-short-aws-clean",
+      "name": "aws-short.txt",
+      "label": "clean",
+      "text": "id: AKIA\n"
     }
   ],
   "policy": [

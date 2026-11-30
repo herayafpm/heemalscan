@@ -708,7 +708,7 @@ func checkInspection(t *testing.T, root, id string, run func(string, ...string) 
 			continue
 		}
 		analysis := result.Analysis
-		if analysis == nil || analysis.Status != "analyzed" || analysis.RuleSetVersion != "1.0.0" ||
+		if analysis == nil || analysis.Status != "analyzed" || analysis.RuleSetVersion != "1.1.0" ||
 			len(analysis.Findings) != 2 {
 			t.Fatalf("inspection %s: missing rule analysis", test.path)
 		}

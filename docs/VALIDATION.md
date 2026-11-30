@@ -412,3 +412,21 @@ Seluruh suite regresi keamanan, `npm run check`, pemeriksaan tipe API, `go vet` 
 ## Validasi paket sistem Ubuntu image HS032
 
 Impor `ubuntu-2604-oci` dari OVAL Canonical resmi (`oci.com.ubuntu.resolute.usn.oval.xml.bz2`) mengaktifkan 558 rekaman pada PostgreSQL sementara, dan paket `.hsadv` bertanda tangan kunci uji sementara diterima. Image dasar Ubuntu 26.04 dalam format OCI menghasilkan inventaris dpkg lengkap berisi 87 paket; 40 di antaranya cocok dengan USN dengan versi perbaikan vendor dan referensi CVE. Uji integrasi upload mencakup OCI layout dan `docker save`, distro selain Ubuntu yang tidak dicocokkan, versi tepat pada batas perbaikan yang tidak lagi cocok, serta urutan versi `dpkg`. Migrasi 0017 diterapkan dua kali pada database versi 0016 dengan status dataset npm yang dijeda tetap tersimpan. Pengujian berjalan pada Ubuntu 26.04.1 WSL; log tersimpan di `.cache/hs032`. [Cakupan dan penggunaan](TARGET-SANDBOX.md#paket-sistem-ubuntu-2604)
+
+## Validasi aturan deteksi baseline 1.1.0 HS033
+
+Baseline `1.1.0` memuat 46 aturan. Uji unit memeriksa setiap aturan dengan satu sampel yang harus cocok dan kontrol sah yang tidak boleh cocok, seperti `->exec(` PDO, `RegExp.exec`, `array_map('trim', ...)`, backtick pada SQL, dan URL database berisi placeholder. Nilai mirip token dirakit dari potongan agar repository tidak memuat string berbentuk rahasia. Seluruh aturan diperiksa mematuhi batas aksi: pola dan obfuscation hanya `review`, rahasia hanya `notify`.
+
+Corpus kini terdiri atas 76 fixture evaluasi, 7 tuning, dan 4 kebijakan karantina. Hasil evaluasi pada Ubuntu 26.04 WSL, baik lewat stream maupun worker bersandbox:
+
+| Metrik evaluasi | Baseline 1.0.0 (22 fixture) | Baseline 1.1.0 (76 fixture) |
+| --- | --- | --- |
+| True positive | 10 | 47 |
+| True negative | 6 | 23 |
+| False positive | 1 | 0 |
+| False negative | 1 | 2 |
+| Precision dan recall | 90,9% dan 90,9% | 100% dan 95,9% |
+
+Dua false negative yang diterima: `javascript-split-lines` (dua token pada baris berbeda, batas aturan per baris) dan `encoded-shape-evaluation` (literal Base64 tanpa pemanggilan dekoder, akibat penyempitan `generic.encoded-literal`). False positive `benign-base64-asset` hilang karena penyempitan yang sama, jadi perbaikan itu dibuat setelah melihat fixture tersebut. Angka 100% precision pada fixture sintetis menunjukkan aturan tidak memicu pada kontrol yang dirancang, bukan tingkat false positive pada kode nyata; pengukuran pada basis kode nyata belum dilakukan. Fixture lama tetap dipertahankan, sedangkan ekspektasi dua fixture di atas dan isi fixture tuning `encoded-shape` disesuaikan dengan catatan.
+
+Suite regresi keamanan HS026 lulus penuh di Ubuntu 26.04 WSL dengan baseline baru, begitu pula `npm run check`. [Corpus dan cara mengulang](../tests/corpus/README.md)

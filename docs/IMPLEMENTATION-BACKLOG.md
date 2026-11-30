@@ -308,6 +308,10 @@ Status selesai. Sumber `osv-npm` mendukung pembaruan daring, impor arsip bertand
 
 Status selesai. Inventaris dpkg dari layer akhir Docker dan OCI, pembaruan OVAL Canonical khusus image, serta laporan USN dengan CVE terkait dan versi perbaikan vendor. [Panduan paket sistem Ubuntu](TARGET-SANDBOX.md#paket-sistem-ubuntu-2604) · [Hasil uji](VALIDATION.md#validasi-paket-sistem-ubuntu-image-hs032)
 
+### HS033 Perluasan aturan deteksi baseline 1.1.0
+
+Status selesai. Baseline tumbuh dari 8 menjadi 46 aturan: heuristik backdoor, reverse shell, obfuscation, dan token rahasia dengan format jelas. Aturan `generic.encoded-literal` dipersempit agar tidak menandai aset Base64 yang sah. Corpus bertambah menjadi 76 fixture evaluasi dan 7 fixture tuning. Signature malware nyata belum termasuk dan dipasang melalui paket pembaruan. [Hasil uji](VALIDATION.md#validasi-aturan-deteksi-baseline-110-hs033)
+
 ## Di luar gate MVP
 
 Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, installer ARM64, integrasi Git, email/webhook, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan.

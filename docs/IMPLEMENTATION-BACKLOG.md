@@ -290,7 +290,7 @@ Urutan utama: HS001 sampai HS018, lalu HS019 sampai HS027. Definisikan interface
 
 ### HS028 Inspeksi arsip image Docker
 
-Status tersedia untuk TAR ekspor `docker image save` dengan `manifest.json`, termasuk ekspor yang memakai blob SHA-256. Upload privat dan inspeksi file agent menampilkan identitas image serta menerapkan aturan yang sudah ada pada isi layer. [Panduan arsip Docker](TARGET-SANDBOX.md#arsip-image-docker) · [Hasil uji](VALIDATION.md#validasi-arsip-image-docker-hs028)
+Status selesai untuk TAR ekspor `docker image save` dengan `manifest.json`, termasuk ekspor yang memakai blob SHA-256. Upload privat dan inspeksi file agent menampilkan identitas image serta menerapkan aturan yang sudah ada pada isi layer. [Panduan arsip Docker](TARGET-SANDBOX.md#arsip-image-docker) · [Hasil uji](VALIDATION.md#validasi-arsip-image-docker-hs028)
 
 ### HS029 Inspeksi arsip image OCI
 
@@ -306,7 +306,7 @@ Status selesai. Sumber `osv-npm` mendukung pembaruan daring, impor arsip bertand
 
 ### HS032 Paket sistem Ubuntu 26.04 dalam arsip image
 
-Inventaris dpkg dari layer akhir Docker dan OCI, pembaruan OVAL Canonical khusus image, serta laporan USN dengan CVE terkait dan versi perbaikan vendor. [Panduan paket sistem Ubuntu](TARGET-SANDBOX.md#paket-sistem-ubuntu-2604)
+Status selesai. Inventaris dpkg dari layer akhir Docker dan OCI, pembaruan OVAL Canonical khusus image, serta laporan USN dengan CVE terkait dan versi perbaikan vendor. [Panduan paket sistem Ubuntu](TARGET-SANDBOX.md#paket-sistem-ubuntu-2604) · [Hasil uji](VALIDATION.md#validasi-paket-sistem-ubuntu-image-hs032)
 
 ## Di luar gate MVP
 
@@ -315,7 +315,7 @@ Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile
 ## Checklist sebelum kode fitur pertama
 
 - [x] Tetapkan versi toolchain/dependensi yang didukung dan catat lisensinya pada HS001.
-- [ ] Siapkan lingkungan uji Ubuntu 26.04 amd64; jangan mengklaim tes Linux berdasarkan hasil Windows saja.
+- [x] Siapkan lingkungan uji Ubuntu 26.04 amd64 (WSL dan VM KVM Ubuntu 26.04.1; dipakai HS022–HS032); jangan mengklaim tes Linux berdasarkan hasil Windows saja.
 - [x] Terbitkan schema/API dan migrasi pertama pada HS002.
-- [ ] Siapkan fixture lisensi/rules untuk pengujian, terpisah dari kunci produksi.
+- [x] Siapkan fixture lisensi/rules untuk pengujian, terpisah dari kunci produksi.
 - [x] Mulai HS001; tidak perlu membuka kembali keputusan produk yang sudah tercatat kecuali ditemukan konflik implementasi nyata.

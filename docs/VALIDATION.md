@@ -26,12 +26,13 @@ Build menghasilkan SHA256SUMS serta THIRD-PARTY-NOTICES.txt. Checksum bukan tand
 
 ## Batas validasi
 
-- Ubuntu Server 26.04 amd64 belum tersedia sebagai lingkungan uji pada sesi ini. Cross-build dan eksekusi di Ubuntu 24.04 WSL tidak menggantikan gate Ubuntu 26.04.
-- Workflow GitHub Actions telah ditulis dengan action yang dipin ke commit, tetapi belum dijalankan melalui remote CI. Repository lokal belum memiliki remote.
-- Race detector dicantumkan pada CI Linux; belum dinyatakan lulus pada sesi Windows ini.
-- Readiness selalu 503 sampai storage/queue diimplementasikan. UI menampilkan protection=not_active dan tidak mengarang jumlah temuan atau hasil scan.
-- Konfigurasi default MVP, lisensi komersial, enrollment/mTLS, autentikasi/MFA, dan operasi file belum dijalankan oleh fondasi.
-- Belum ada benchmark scanner atau pengukuran false positive; tahap tersebut berada pada HS025 sampai HS027.
+Butir di bawah menggambarkan keadaan saat fondasi HS001 divalidasi. Bagian validasi per tahap berikutnya menggantikan sebagian besar butir ini.
+
+- Ubuntu Server 26.04 amd64 baru tersedia sejak HS022 (WSL dan VM KVM Ubuntu 26.04.1); hasil Ubuntu 24.04 WSL pada tahap fondasi tidak menggantikan gate tersebut.
+- Workflow GitHub Actions telah ditulis dengan action yang dipin ke commit, tetapi belum dijalankan melalui remote CI. Repository belum memiliki remote. CI memakai runner Ubuntu 24.04 dan PostgreSQL 16, sedangkan validasi tahap lanjut memakai Ubuntu 26.04 dan PostgreSQL 18.
+- Race detector dicantumkan pada CI Linux; belum dinyatakan lulus pada sesi Windows.
+- Readiness 503 sampai PostgreSQL dan antrean terkonfigurasi hanya berlaku pada mode tanpa database; sejak HS006 readiness 200 saat keduanya tersedia.
+- Pengukuran false positive dan benchmark scanner dicatat pada HS025 sampai HS027.
 
 ## Validasi skema dan kontrak HS002
 
@@ -407,3 +408,7 @@ Pembaruan langsung melalui HTTPS dari OSV mengaktifkan 233.234 rekaman npm pada 
 Uji HTTPS mencakup promosi paket npm bertanda tangan, rollback melalui API, dan pencocokan paket scoped pada target dan arsip OCI. Aktivasi sumber memicu pencocokan ulang atas snapshot target yang sama. Versi tepat pada batas SemVer `fixed` menghapus kecocokan setelah snapshot baru diterima. Uji pembaruan memastikan kegagalan pada satu sumber tidak menghalangi npm. Migrasi 0016 diterapkan pada database versi 0015 dan dijalankan ulang, dengan status dataset PyPI aktif yang dijeda tetap tersimpan.
 
 Seluruh suite regresi keamanan, `npm run check`, pemeriksaan tipe API, `go vet` Linux, ShellCheck, build Linux amd64, dan checksum kedua paket `.deb` lulus. [Cara mengulang uji pembaruan daring](../tests/security/README.md)
+
+## Validasi paket sistem Ubuntu image HS032
+
+Impor `ubuntu-2604-oci` dari OVAL Canonical resmi (`oci.com.ubuntu.resolute.usn.oval.xml.bz2`) mengaktifkan 558 rekaman pada PostgreSQL sementara, dan paket `.hsadv` bertanda tangan kunci uji sementara diterima. Image dasar Ubuntu 26.04 dalam format OCI menghasilkan inventaris dpkg lengkap berisi 87 paket; 40 di antaranya cocok dengan USN dengan versi perbaikan vendor dan referensi CVE. Uji integrasi upload mencakup OCI layout dan `docker save`, distro selain Ubuntu yang tidak dicocokkan, versi tepat pada batas perbaikan yang tidak lagi cocok, serta urutan versi `dpkg`. Migrasi 0017 diterapkan dua kali pada database versi 0016 dengan status dataset npm yang dijeda tetap tersimpan. Pengujian berjalan pada Ubuntu 26.04.1 WSL; log tersimpan di `.cache/hs032`. [Cakupan dan penggunaan](TARGET-SANDBOX.md#paket-sistem-ubuntu-2604)

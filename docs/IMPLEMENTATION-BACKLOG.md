@@ -310,7 +310,7 @@ Status selesai. Inventaris dpkg dari layer akhir Docker dan OCI, pembaruan OVAL 
 
 ### HS033 Perluasan aturan deteksi baseline 1.1.0
 
-Status selesai. Baseline tumbuh dari 8 menjadi 46 aturan: heuristik backdoor, reverse shell, obfuscation, dan token rahasia dengan format jelas. Aturan `generic.encoded-literal` dipersempit agar tidak menandai aset Base64 yang sah. Corpus bertambah menjadi 76 fixture evaluasi dan 7 fixture tuning. Signature malware nyata belum termasuk dan dipasang melalui paket pembaruan. [Hasil uji](VALIDATION.md#validasi-aturan-deteksi-baseline-110-hs033)
+Status selesai. Baseline tumbuh dari 8 menjadi 46 aturan: heuristik backdoor, reverse shell, obfuscation, dan token rahasia dengan format jelas. Aturan `generic.encoded-literal` dipersempit agar tidak menandai aset Base64 yang sah. Corpus bertambah menjadi 77 fixture evaluasi dan 7 fixture tuning. Signature malware nyata belum termasuk dan dipasang melalui paket pembaruan. [Hasil uji](VALIDATION.md#validasi-aturan-deteksi-baseline-110-hs033)
 
 ## Di luar gate MVP
 

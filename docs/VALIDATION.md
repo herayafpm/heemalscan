@@ -417,16 +417,27 @@ Impor `ubuntu-2604-oci` dari OVAL Canonical resmi (`oci.com.ubuntu.resolute.usn.
 
 Baseline `1.1.0` memuat 46 aturan. Uji unit memeriksa setiap aturan dengan satu sampel yang harus cocok dan kontrol sah yang tidak boleh cocok, seperti `->exec(` PDO, `RegExp.exec`, `array_map('trim', ...)`, backtick pada SQL, dan URL database berisi placeholder. Nilai mirip token dirakit dari potongan agar repository tidak memuat string berbentuk rahasia. Seluruh aturan diperiksa mematuhi batas aksi: pola dan obfuscation hanya `review`, rahasia hanya `notify`.
 
-Corpus kini terdiri atas 76 fixture evaluasi, 7 tuning, dan 4 kebijakan karantina. Hasil evaluasi pada Ubuntu 26.04 WSL, baik lewat stream maupun worker bersandbox:
+Corpus kini terdiri atas 77 fixture evaluasi, 7 tuning, dan 4 kebijakan karantina. Hasil evaluasi pada Ubuntu 26.04 WSL, baik lewat stream maupun worker bersandbox:
 
-| Metrik evaluasi | Baseline 1.0.0 (22 fixture) | Baseline 1.1.0 (76 fixture) |
+| Metrik evaluasi | Baseline 1.0.0 (22 fixture) | Baseline 1.1.0 (77 fixture) |
 | --- | --- | --- |
 | True positive | 10 | 47 |
-| True negative | 6 | 23 |
+| True negative | 6 | 24 |
 | False positive | 1 | 0 |
 | False negative | 1 | 2 |
 | Precision dan recall | 90,9% dan 90,9% | 100% dan 95,9% |
 
 Dua false negative yang diterima: `javascript-split-lines` (dua token pada baris berbeda, batas aturan per baris) dan `encoded-shape-evaluation` (literal Base64 tanpa pemanggilan dekoder, akibat penyempitan `generic.encoded-literal`). False positive `benign-base64-asset` hilang karena penyempitan yang sama, jadi perbaikan itu dibuat setelah melihat fixture tersebut. Angka 100% precision pada fixture sintetis menunjukkan aturan tidak memicu pada kontrol yang dirancang, bukan tingkat false positive pada kode nyata; pengukuran pada basis kode nyata belum dilakukan. Fixture lama tetap dipertahankan, sedangkan ekspektasi dua fixture di atas dan isi fixture tuning `encoded-shape` disesuaikan dengan catatan.
+
+Baseline 1.1.0 juga dipindai pada 90.702 file teks dalam 111 projek lokal (PHP, JavaScript, TypeScript, Python, konfigurasi, termasuk `vendor`; `node_modules` dilewati). Tidak satu pun dari 38 aturan backdoor, reverse shell, dan unduh-lalu-jalankan memicu temuan. Pemindaian pertama menemukan satu aturan berisik dan satu penyesuaian:
+
+| Temuan | Jumlah | Penilaian dan tindakan |
+| --- | ---: | --- |
+| `php.chr-chain` | 3 | Positif palsu pada pustaka PDF dan barcode (header PNG dan set karakter berisi byte kontrol). Aturan dipersempit agar hanya menghitung `chr()` berisi karakter ASCII yang dapat dicetak. |
+| `secret.google-api-key` | 13 | Kunci klien Firebase (`google-services.json`, `firebase.ts`) yang memang dimuat di aplikasi. Benar sebagai temuan, tetapi severity diturunkan ke `low`; pembatasan kunci dilakukan di konsol Google. |
+| `secret.database-url-password` | 11 | Sepuluh di `.env.example`, `docker-compose.yml`, CI, dan dokumen; satu di `.env` nyata. Dibiarkan sebagai notifikasi berkeyakinan rendah. |
+| `generic.escaped-bytes`, `secret.literal-credential`, `secret.private-key-header` | 26, 82, 9 | Aturan lama; sebagian besar pada `vendor`. Tidak diubah pada tahap ini. |
+
+Pemindaian ini hanya mengukur kebisingan pada kode milik pemilik produk, yang diasumsikan bersih. Hasilnya bukan bukti bahwa aturan mendeteksi backdoor sungguhan, dan temuan pada berkas pelanggan dapat berbeda. Rincian jalur dan isi temuan tidak disimpan di repository.
 
 Suite regresi keamanan HS026 lulus penuh di Ubuntu 26.04 WSL dengan baseline baru, begitu pula `npm run check`. [Corpus dan cara mengulang](../tests/corpus/README.md)

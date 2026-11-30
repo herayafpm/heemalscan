@@ -247,7 +247,9 @@
       "confidence": "low",
       "action": "review",
       "evidence": "repeated_chr_concatenation",
-      "all_of": ["(?:\\bchr\\s*\\(\\s*\\d{1,3}\\s*\\)\\s*\\.\\s*){6,}"]
+      "all_of": [
+        "(?:\\bchr\\s*\\(\\s*(?:3[2-9]|[4-9]\\d|1[01]\\d|12[0-6])\\s*\\)\\s*\\.\\s*){6,}"
+      ]
     },
     {
       "id": "javascript.child-process-input",
@@ -517,7 +519,7 @@
       "kind": "secret",
       "languages": ["all"],
       "category": "secret",
-      "severity": "medium",
+      "severity": "low",
       "confidence": "medium",
       "action": "notify",
       "evidence": "google_api_key_redacted",

@@ -51,6 +51,7 @@ Lihat [panduan pengembangan](docs/DEVELOPMENT.md) untuk mode hot reload, build L
 9. [Pendaftaran agent](docs/AGENT-ENROLLMENT.md) memuat konfigurasi listener HTTPS dan CLI Linux.
 10. [Antrean pekerjaan](docs/JOB-QUEUE.md) memuat lease, pembatalan, jadwal offline, dan pengiriman hasil.
 11. [Target dan sandbox Linux](docs/TARGET-SANDBOX.md) memuat persetujuan lokal, pembatasan worker, autoscan, dan [upload privat](docs/TARGET-SANDBOX.md#upload-privat-lewat-dashboard).
+12. [Paket aturan dan signature](docs/SIGNATURES.md) memuat batas aturan, cara menyusun signature hash, dan penerbitan lewat paket bertanda tangan.
 
 Jika ada perbedaan, spesifikasi MVP menjadi acuan perilaku produk. Perubahan keputusan harus memperbarui spesifikasi, backlog, dan konfigurasi terkait dalam perubahan yang sama.
 

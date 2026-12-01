@@ -28,7 +28,11 @@ sql_root="$work/sql"
 mkdir -p "$sql_root/scripts" "$sql_root/migrations"
 cp scripts/migrate.mjs "$sql_root/scripts/"
 cp migrations/*.sql "$sql_root/migrations/"
-printf '%s\n' 'SELECT pg_sleep(12);' 'CREATE INDEX upgrade_fixture_idx ON jobs(status);' > "$sql_root/migrations/0016_upgrade_fixture.sql"
+# Migrasi fixture selalu menyusul migrasi terakhir repo agar urutan tetap valid saat migrasi baru ditambahkan.
+last=$(find migrations -maxdepth 1 -name '[0-9][0-9][0-9][0-9]_*.sql' -printf '%f\n' | sort | tail -n 1)
+base=$((10#${last:0:4}))
+printf '%s\n' "$base" > "$output/migration-base"
+printf '%s\n' 'SELECT pg_sleep(12);' 'CREATE INDEX upgrade_fixture_idx ON jobs(status);' > "$sql_root/migrations/$(printf '%04d' $((base + 1)))_upgrade_fixture.sql"
 
 make_deb() {
     local role=$1 version=$2 name=$3 share
@@ -56,5 +60,5 @@ make_deb() {
 make_deb agent 1 next-agent
 make_deb server 1 next-server
 make_deb server 1 bad-migration
-printf '%s\n' 'CREATE INDEX upgrade_fixture_available_idx ON jobs(available_at);' > "$sql_root/migrations/0017_upgrade_fixture_health.sql"
+printf '%s\n' 'CREATE INDEX upgrade_fixture_available_idx ON jobs(available_at);' > "$sql_root/migrations/$(printf '%04d' $((base + 2)))_upgrade_fixture_health.sql"
 make_deb server 2 bad-health

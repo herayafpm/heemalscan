@@ -15,7 +15,10 @@ check_pending() {
 }
 
 exercise_upgrade() {
-    local role recipient operation transcript attempt marker before updated_dsn restore_db new_password old_deb inflight
+    local role recipient operation transcript attempt marker before updated_dsn restore_db new_password old_deb inflight base
+    # Nomor migrasi dasar ditulis build-upgrade-fixtures.sh; fixture menambah base+1 dan base+2.
+    base=$(cat "$HEEMALSCAN_TEST_UPGRADE/migration-base")
+    [[ $base =~ ^[0-9]+$ ]]
     recipient=$(heemalscan-server-admin backup keygen "$work/recovery.key")
     for role in server agent; do
         install -d -m 0700 "$work/snapshots-$role"
@@ -48,7 +51,7 @@ exercise_upgrade() {
     reject heemalscan-server-admin upgrade apply --candidate "$work/bad-migration.hsupdate" --previous "$work/previous-server.hsupdate"
     heemalscan-server-admin upgrade status > "$work/status.json"
     [[ $(json_value "$work/status.json" phase) == rolled_back ]]
-    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == 15 ]]
+    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == "$base" ]]
     [[ $(dpkg-query -W -f='${Version}' heemalscan-server) == 0.1.0~dev && ! -e "$server_state/.maintenance" ]]
     check_pending
     echo 'PASS: paket rusak ditolak dan kesalahan SQL memulihkan paket lama tanpa kehilangan antrean.'
@@ -66,12 +69,12 @@ exercise_upgrade() {
     if wait "$operation"; then echo 'Upgrade fixture tidak terhenti.' >&2; return 1; fi
     marker="$server_state/.maintenance"
     [[ -f "$marker" && $(cat "$marker") == frozen ]]
-    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == 15 ]]
+    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == "$base" ]]
     heemalscan-server-admin upgrade status > "$work/status.json"
     [[ $(json_value "$work/status.json" phase) == migrating ]]
     heemalscan-server-admin upgrade resume > "$work/status.json"
     [[ $(json_value "$work/status.json" phase) == complete && ! -e "$marker" ]]
-    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == 16 ]]
+    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == "$((base + 1))" ]]
     check_pending
     heemalscan-agent-admin upgrade apply --candidate "$work/next-agent.hsupdate" --previous "$work/previous-agent.hsupdate" > "$work/agent-status.json"
     [[ $(json_value "$work/agent-status.json" phase) == complete && $(agent_identity) == "$identity" ]]
@@ -82,7 +85,7 @@ exercise_upgrade() {
     heemalscan-server-admin upgrade status > "$work/status.json"
     [[ $(json_value "$work/status.json" phase) == restore_required ]]
     [[ -f "$server_state/.upgrade-blocked" && -f "$marker" ]]
-    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == 17 ]]
+    [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == "$((base + 2))" ]]
     reject systemctl is-active --quiet heemalscan-server.service
     read -r before updated_dsn < <(python3 - "$work/status.json" <<'PY'
 import json,sys
@@ -104,7 +107,7 @@ PY
     printf 'HEEMALSCAN_DATABASE_URL=postgresql://%s:%s@127.0.0.1:5432/%s?sslmode=disable\n' "$restore_db" "$new_password" "$restore_db" > "$work/upgrade-restore-db.env"
     heemalscan-server-admin backup restore "$work/upgrade-restore-db.env" --archive "$before" --sha256 "$updated_dsn" --identity "$work/recovery.key"
     start_center
-    [[ $(PGPASSWORD="$new_password" psql -U "$restore_db" -d "$restore_db" -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == 16 ]]
+    [[ $(PGPASSWORD="$new_password" psql -U "$restore_db" -d "$restore_db" -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == "$((base + 1))" ]]
     [[ $(PGPASSWORD="$new_password" psql -U "$restore_db" -d "$restore_db" -XqAt -c "SELECT status FROM heemalscan.jobs WHERE id='$pending'") == queued ]]
     echo 'PASS: kegagalan setelah perubahan skema memblokir downgrade dan snapshot memulihkan antrean.'
 }

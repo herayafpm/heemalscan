@@ -93,3 +93,10 @@ jobs:
           PGUSER: postgres
           PGDATABASE: postgres
           PGPASSWORD: ci-fixture-only
+      - run: bash scripts/test-auth.sh '^TestOutboundNotificationsOverHTTPSWithPostgres$'
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only

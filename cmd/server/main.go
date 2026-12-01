@@ -28,6 +28,7 @@ import (
 	"heemalscan.local/heemalscan/internal/jobs"
 	"heemalscan.local/heemalscan/internal/licensing"
 	"heemalscan.local/heemalscan/internal/maintenance"
+	"heemalscan.local/heemalscan/internal/notify"
 	"heemalscan.local/heemalscan/internal/schemaplan"
 	"heemalscan.local/heemalscan/internal/server"
 	"heemalscan.local/heemalscan/internal/targets"
@@ -169,13 +170,15 @@ func run() error {
 	var matches *vulnerabilities.Service
 	var licenses *licensing.Customer
 	var packages *updatepkg.Service
+	var notifications *notify.Service
 	if databaseURL != "" {
 		startup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		configured, pool, err := newAuthService(startup, databaseURL)
+		configured, pool, installationKey, err := newAuthService(startup, databaseURL)
 		if err != nil {
 			cancel()
 			return err
 		}
+		defer clear(installationKey)
 		defer pool.Close()
 		service = configured
 		if *schemaPlan != "" && !*issueBootstrap {
@@ -254,6 +257,10 @@ func run() error {
 					err = errors.New("migrasi 0013_remediation_tracking.sql belum diterapkan")
 				}
 			}
+			if err == nil {
+				notifications, err = notify.New(startup, pool, installationKey, notify.Options{})
+			}
+			clear(installationKey)
 			if err == nil && uploadEnabled {
 				if packages != nil {
 					uploadOptions.Rules = packages.Rules
@@ -298,7 +305,7 @@ func run() error {
 	defer listener.Close()
 	gate := &maintenance.Gate{Path: *maintenanceFile}
 	srv := &http.Server{
-		Handler: gate.Wrap(server.NewUpdateDashboardHandler(web.Files(), service, configuration, agentService, queue, scope, upload, life, updates, matches, licenses, packages), false), ReadHeaderTimeout: 5 * time.Second,
+		Handler: gate.Wrap(server.NewNotificationDashboardHandler(web.Files(), service, configuration, agentService, queue, scope, upload, life, updates, matches, licenses, packages, notifications), false), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 1 << 20,
 		TLSConfig:      &tls.Config{MinVersion: tls.VersionTLS12, Certificates: certificates},
@@ -324,6 +331,16 @@ func run() error {
 	}
 	if queue != nil {
 		go start(func() { maintainJobs(ctx, queue) })
+	}
+	if notifications != nil {
+		notifyDone := make(chan struct{})
+		go func() {
+			defer close(notifyDone)
+			start(func() {
+				notifications.Run(ctx, func(err error) { slog.Warn("notifikasi keluar tertunda", "error", err) })
+			})
+		}()
+		defer func() { stop(); <-notifyDone }()
 	}
 	if updates != nil && *advisoryOnline {
 		advisoryDone := make(chan struct{})

@@ -24,6 +24,7 @@ import (
 	"heemalscan.local/heemalscan/internal/contract"
 	"heemalscan.local/heemalscan/internal/jobs"
 	"heemalscan.local/heemalscan/internal/licensing"
+	"heemalscan.local/heemalscan/internal/notify"
 	"heemalscan.local/heemalscan/internal/targets"
 	"heemalscan.local/heemalscan/internal/updatepkg"
 	"heemalscan.local/heemalscan/internal/uploads"
@@ -88,6 +89,10 @@ func NewLicensedDashboardHandler(assets fs.FS, service *auth.Service, configurat
 }
 
 func NewUpdateDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service, updates *advisories.Service, matches *vulnerabilities.Service, licenses *licensing.Customer, packages *updatepkg.Service) http.Handler {
+	return NewNotificationDashboardHandler(assets, service, configuration, agentService, queue, scope, upload, life, updates, matches, licenses, packages, nil)
+}
+
+func NewNotificationDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service, updates *advisories.Service, matches *vulnerabilities.Service, licenses *licensing.Customer, packages *updatepkg.Service, notifications *notify.Service) http.Handler {
 	mux := http.NewServeMux()
 	if service != nil {
 		registerAuth(mux, service)
@@ -120,6 +125,9 @@ func NewUpdateDashboardHandler(assets fs.FS, service *auth.Service, configuratio
 		}
 		if packages != nil {
 			registerUpdatePackages(mux, service, packages)
+		}
+		if notifications != nil {
+			registerNotifications(mux, service, notifications)
 		}
 	}
 	mux.HandleFunc("/health/live", readOnly(func(w http.ResponseWriter, r *http.Request) {

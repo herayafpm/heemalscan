@@ -36,7 +36,7 @@ install -d -m 0755 "$work/bin"
 install -d -m 0700 "$work/tmp" "$work/cross"
 install -d -m 0700 -o postgres -g postgres "$work/pg" "$work/socket"
 for binary in heemalscan-agent heemalscan-worker server.test advisories.test agentclient.test workerbox.test targetwatch.test \
-  quarantineipc.test filepipe.test detect.test backup.test licensing.test issuer.test updatepkg.test; do
+  quarantineipc.test filepipe.test detect.test backup.test licensing.test issuer.test updatepkg.test notify.test; do
   install -m 0755 -- "$build/$binary" "$work/bin/$binary"
 done
 
@@ -74,7 +74,7 @@ run_suite() {
   fi
 }
 
-for test in Auth AgentIdentity DashboardUploads SignedUpdates VulnerabilityMatching; do
+for test in Auth AgentIdentity DashboardUploads SignedUpdates VulnerabilityMatching OutboundNotifications; do
   name="hs026_${test,,}"
   "$pg/createdb" "${db[@]}" --template=hs026_template "$name"
   HEEMALSCAN_TEST_DATABASE_URL="postgresql:///$name?host=$work/socket&user=postgres&sslmode=disable" \
@@ -88,7 +88,7 @@ if [[ -n ${HEEMALSCAN_TEST_ONLINE_ADVISORIES:-} ]]; then
   HEEMALSCAN_TEST_ADVISORY_DATABASE_URL="postgresql:///hs026_osv?host=$work/socket&user=postgres&sslmode=disable" \
     run_suite advisories.test -test.run '^TestOfficialOSVRefreshWithPostgres$'
 fi
-for suite in agentclient workerbox targetwatch quarantineipc filepipe detect backup licensing issuer updatepkg; do
+for suite in agentclient workerbox targetwatch quarantineipc filepipe detect backup licensing issuer updatepkg notify; do
   run_suite "$suite.test"
 done
 printf '\nHS026 security and failure fixtures passed.\n'

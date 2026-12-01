@@ -316,6 +316,10 @@ Status selesai. Baseline tumbuh dari 8 menjadi 46 aturan: heuristik backdoor, re
 
 Status mekanisme selesai. Format katalog `HSSIG1` (250.000 entri, 24 MiB), paket bertanda tangan `signatures`, impor dan rollback di pusat, pengiriman ke agent lewat mTLS, pencocokan pada upload dan pemindaian agent, serta kontrol di **Pembaruan** tersedia dan teruji. Sumber awal adalah hash kasus yang diverifikasi sendiri lewat registri `catalog add` dan `catalog build`; langganan komersial dapat ditambahkan sebagai registri terpisah. Katalog belum berisi hash nyata sampai ada kasus terverifikasi. [Panduan katalog](SIGNATURES.md#katalog-hash-signatures) · [Hasil uji](VALIDATION.md#validasi-katalog-signature-hash-hs034)
 
+### HS035 Deteksi lintas baris
+
+Status selesai. Aturan pola dapat memakai jendela 2–8 baris berurutan. Baseline `1.2.0` memasang jendela tiga baris pada lima belas aturan berkeyakinan sedang atau rendah dan memisahkan `assert` ke aturan satu baris. [Hasil uji](VALIDATION.md#validasi-deteksi-lintas-baris-hs035)
+
 ## Di luar gate MVP
 
 Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, installer ARM64, integrasi Git, email/webhook, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan.

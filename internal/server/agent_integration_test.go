@@ -711,14 +711,14 @@ func checkInspection(t *testing.T, root, id string, run func(string, ...string) 
 			continue
 		}
 		analysis := result.Analysis
-		if analysis == nil || analysis.Status != "analyzed" || analysis.RuleSetVersion != "1.1.0" ||
+		if analysis == nil || analysis.Status != "analyzed" || analysis.RuleSetVersion != "1.2.0" ||
 			len(analysis.Findings) != 2 {
 			t.Fatalf("inspection %s: missing rule analysis", test.path)
 		}
 		if bytes.Contains(output, []byte(fixtureSecret)) || bytes.Contains(output, []byte(archiveName)) {
 			t.Fatal("inspection leaked a fixture secret or archive entry name")
 		}
-		if analysis.Findings[0].RuleID != "php.dynamic-request" || analysis.Findings[0].Evidence.Line != 2 ||
+		if analysis.Findings[0].RuleID != "php.assert-request" || analysis.Findings[0].Evidence.Line != 2 ||
 			analysis.Findings[0].Evidence.Member != test.entries || analysis.Findings[0].Action != "review" ||
 			analysis.Findings[1].RuleID != "secret.literal-credential" || !analysis.Findings[1].Evidence.Redacted {
 			t.Fatalf("inspection %s: unexpected findings", test.path)

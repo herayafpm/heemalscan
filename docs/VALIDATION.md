@@ -456,3 +456,21 @@ Suite regresi keamanan HS026 lulus penuh di Ubuntu 26.04 WSL dengan baseline bar
 | Cache pemindaian | Dengan worker Linux nyata, hasil cache diperiksa ulang ketika hash file masuk katalog dan ketika hash dicabut, tanpa mengubah kunci cache target. Hasil yang sudah sesuai katalog tetap memakai cache. |
 
 Seluruh suite regresi keamanan HS026, test agent dengan worker, dan `npm run check` lulus di Ubuntu 26.04 WSL dan Windows. Katalog nyata belum diuji karena belum ada sumber hash; pengujian memakai hash konten sintetis.
+
+## Validasi deteksi lintas baris HS035
+
+Aturan pola kini dapat memakai `window` 2–8 baris. Uji unit memeriksa sinyal pada baris berurutan, tepat di batas tiga baris, terpisah empat baris, baris kosong dan komentar sebagai jarak, urutan terbalik, isolasi antarberkas, serta penolakan jendela untuk aturan berkeyakinan tinggi, aturan rahasia, signature hash, dan aturan satu sinyal.
+
+| Metrik evaluasi | Baseline 1.1.0 (77 fixture) | Baseline 1.2.0 (83 fixture) |
+| --- | --- | --- |
+| True positive | 47 | 51 |
+| True negative | 24 | 27 |
+| False positive | 0 | 0 |
+| False negative | 2 | 1 |
+| Precision dan recall | 100% dan 95,9% | 100% dan 98,1% |
+
+`javascript-split-lines` kini terdeteksi; fixture ini menjadi alasan perubahan, jadi perbaikannya dibuat setelah melihat kasus tersebut. Enam fixture baru mencakup sinyal terpisah satu atau dua baris, sinyal terpisah lima baris, `assert` dengan `$_GET` pada baris berikutnya, dan `new Function` jauh dari `req.query`. False negative tersisa adalah `encoded-shape-evaluation` dari HS033.
+
+Uji unit awal menemukan `assert($ready)` yang diikuti `$_GET` pada baris berikutnya ikut ditandai. `assert` kemudian dipisah ke aturan satu baris. Kebisingan diukur pada 6.601 berkas `node_modules` projek dan 8.139 berkas cache modul Go dengan baseline 1.1.0 dan 1.2.0; jumlah temuan per aturan identik, sehingga jendela tidak menambah temuan pada kode pihak ketiga tersebut. Korpus ini didominasi JavaScript dan Go, jadi kebisingan pada basis kode PHP dan Python besar belum terukur.
+
+Sampel uji yang menyerupai webshell disusun dari penanda saat runtime. Windows Defender memblokir berkas test yang memuat pola tersebut secara literal.

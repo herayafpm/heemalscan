@@ -7,7 +7,7 @@ Semua fixture adalah data sintetis yang dibuat untuk pengujian HeemalScan dan di
 | Kelompok | Fixture | Penggunaan |
 | --- | ---: | --- |
 | `tuning` | 7 | Contoh kerja untuk iterasi aturan. |
-| `evaluation` | 77 | Pengukuran tetap untuk baseline yang disertakan di binary. |
+| `evaluation` | 83 | Pengukuran tetap untuk baseline yang disertakan di binary. |
 | `policy` | 4 | Uji kelayakan karantina oleh agent dengan [signature sintetis khusus test](../../internal/agentclient/testdata/detection-corpus-policy.json). |
 
 Test menolak byte identik lintas kelompok, termasuk isi anggota arsip. Pertahankan pemisahan ini saat menambah fixture. Signature sintetis dikemas dalam binary pengujian. Skor baseline memakai kelompok `evaluation`.

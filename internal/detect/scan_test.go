@@ -15,7 +15,7 @@ func TestBaselineSignalsAndCoverage(t *testing.T) {
 		name, source, media, status string
 		want                        []string
 	}{
-		{"project.php", "<?php\nassert('sample'); isset($_GET);\n", "text/plain", "analyzed", []string{"php.dynamic-request"}},
+		{"project.php", "<?php\nassert('sample'); isset($_GET);\n", "text/plain", "analyzed", []string{"php.assert-request"}},
 		{"project.js", "eval('1'); void(req.query);\n", "text/plain", "analyzed", []string{"javascript.dynamic-input"}},
 		{"project.tsx", "eval('1'); void(process.argv);\n", "text/plain", "analyzed", []string{"javascript.dynamic-input"}},
 		{"worker.py", "eval('1'); print(sys.argv)\n", "text/plain", "analyzed", []string{"python.dynamic-input"}},
@@ -50,7 +50,7 @@ func TestBaselineSignalsAndCoverage(t *testing.T) {
 			if err != nil || strings.Contains(string(raw), "fixture-value-for-redaction") || strings.Contains(string(raw), "not-a-real-key") {
 				t.Fatal("report leaked source content")
 			}
-			if result.Status != test.status || result.RuleSetVersion != "1.1.0" || !slices.Equal(ids, test.want) {
+			if result.Status != test.status || result.RuleSetVersion != "1.2.0" || !slices.Equal(ids, test.want) {
 				t.Fatalf("unexpected result %+v", result)
 			}
 		})

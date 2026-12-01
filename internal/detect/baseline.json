@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "rules": [
     {
       "id": "php.dynamic-request",
@@ -10,11 +10,20 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "dynamic_execution_and_request_on_same_line",
-      "all_of": [
-        "(?i)\\b(?:eval|assert)\\s*\\(",
-        "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
-      ]
+      "evidence": "dynamic_execution_and_request_nearby",
+      "all_of": ["(?i)\\beval\\s*\\(", "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"],
+      "window": 3
+    },
+    {
+      "id": "php.assert-request",
+      "kind": "pattern",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "assert_and_request_on_same_line",
+      "all_of": ["(?i)\\bassert\\s*\\(", "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"]
     },
     {
       "id": "javascript.dynamic-input",
@@ -24,11 +33,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "dynamic_execution_and_input_on_same_line",
+      "evidence": "dynamic_execution_and_input_nearby",
       "all_of": [
         "\\b(?:eval|Function)\\s*\\(",
         "\\b(?:req(?:uest)?\\.(?:query|body|params)|process\\.argv)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "python.dynamic-input",
@@ -38,11 +48,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "dynamic_execution_and_input_on_same_line",
+      "evidence": "dynamic_execution_and_input_nearby",
       "all_of": [
         "\\b(?:exec|eval)\\s*\\(",
         "\\b(?:input\\s*\\(|sys\\.argv\\b|request\\.(?:args|form|data)\\b)"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "generic.encoded-literal",
@@ -101,11 +112,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "shell_command_and_request_on_same_line",
+      "evidence": "shell_command_and_request_nearby",
       "all_of": [
         "(?:^|[^\\w$>:])(?:system|shell_exec|passthru|exec|popen|proc_open|pcntl_exec)\\s*\\(",
         "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "php.backtick-request",
@@ -141,11 +153,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "dynamic_function_and_request_on_same_line",
+      "evidence": "dynamic_function_and_request_nearby",
       "all_of": [
         "\\bcreate_function\\s*\\(",
         "\\$_(?:GET|POST|REQUEST|COOKIE)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "php.decode-execute",
@@ -155,11 +168,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "decoder_executed_on_same_line",
+      "evidence": "decoder_executed_nearby",
       "all_of": [
         "(?:^|[^\\w$>:])(?:eval|assert)\\s*\\(",
         "\\b(?:base64_decode|gzinflate|gzuncompress|gzdecode|str_rot13|hex2bin|convert_uudecode)\\s*\\("
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "php.request-callable",
@@ -211,7 +225,8 @@
         "\\b(?:file_put_contents|fwrite|fputs)\\s*\\(",
         "\\$_(?:GET|POST|REQUEST|COOKIE)\\b",
         "(?i)\\.(?:php|phtml|phar)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "php.upload-to-php",
@@ -222,7 +237,11 @@
       "confidence": "low",
       "action": "review",
       "evidence": "upload_moved_to_php_file",
-      "all_of": ["\\bmove_uploaded_file\\s*\\(", "(?i)\\.(?:php|phtml|phar)\\b"]
+      "all_of": [
+        "\\bmove_uploaded_file\\s*\\(",
+        "(?i)\\.(?:php|phtml|phar)\\b"
+      ],
+      "window": 3
     },
     {
       "id": "php.reverse-shell",
@@ -259,11 +278,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "child_process_and_input_on_same_line",
+      "evidence": "child_process_and_input_nearby",
       "all_of": [
         "\\b(?:execSync|spawnSync|execFileSync|execFile)\\s*\\(|\\b(?:child_?process|cp)\\.(?:exec|spawn)\\s*\\(|(?:^|[^\\w$.])exec\\s*\\(\\s*(?:req(?:uest)?\\.|process\\.argv)",
         "\\b(?:req(?:uest)?\\.(?:query|body|params|headers|cookies)|ctx\\.(?:query|request\\.body)|process\\.argv)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "javascript.decode-execute",
@@ -273,11 +293,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "decoder_executed_on_same_line",
+      "evidence": "decoder_executed_nearby",
       "all_of": [
         "\\b(?:eval|Function)\\s*\\(",
         "\\batob\\s*\\(|\\bBuffer\\.from\\s*\\([^)]*[\"']base64[\"']"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "javascript.vm-input",
@@ -287,11 +308,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "vm_execution_and_input_on_same_line",
+      "evidence": "vm_execution_and_input_nearby",
       "all_of": [
         "\\bvm\\.(?:runIn(?:New|This)?Context|compileFunction)\\s*\\(|\\bnew\\s+vm\\.Script\\s*\\(",
         "\\b(?:req(?:uest)?\\.(?:query|body|params|headers|cookies)|ctx\\.(?:query|request\\.body)|process\\.argv)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "javascript.require-input",
@@ -367,11 +389,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "shell_command_and_request_on_same_line",
+      "evidence": "shell_command_and_request_nearby",
       "all_of": [
         "\\bos\\.(?:system|popen)\\s*\\(",
         "\\brequest\\.(?:args|form|data|values|json|GET|POST|cookies)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "python.subprocess-shell-input",
@@ -381,12 +404,13 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "shell_subprocess_and_request_on_same_line",
+      "evidence": "shell_subprocess_and_request_nearby",
       "all_of": [
         "\\bsubprocess\\.(?:call|run|Popen|check_output|check_call|getoutput|getstatusoutput)\\s*\\(",
         "\\bshell\\s*=\\s*True\\b",
         "\\brequest\\.(?:args|form|data|values|json|GET|POST|cookies)\\b"
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "python.decode-execute",
@@ -396,11 +420,12 @@
       "severity": "high",
       "confidence": "medium",
       "action": "review",
-      "evidence": "decoder_executed_on_same_line",
+      "evidence": "decoder_executed_nearby",
       "all_of": [
         "\\b(?:exec|eval)\\s*\\(",
         "\\b(?:base64\\.b64decode|b64decode|zlib\\.decompress|codecs\\.decode|marshal\\.loads|binascii\\.unhexlify|bytes\\.fromhex)\\s*\\("
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "python.reverse-shell",
@@ -466,7 +491,8 @@
       "all_of": [
         "\\b(?:curl|wget)\\b[^|;]*\\|\\s*(?:sudo\\s+)?(?:ba|z|da)?sh\\b",
         "\\b(?:system|shell_exec|passthru|exec|popen|proc_open|spawn|spawnSync|execSync|os\\.system|subprocess\\.\\w+)\\s*\\("
-      ]
+      ],
+      "window": 3
     },
     {
       "id": "secret.aws-access-key-id",

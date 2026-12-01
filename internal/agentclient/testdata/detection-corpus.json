@@ -65,7 +65,7 @@
       "name": "markers.php",
       "label": "signal",
       "text": "<?php $marker = 'Static token reference: assert( and $_REQUEST';\n",
-      "findings": ["php.dynamic-request/review"]
+      "findings": ["php.assert-request/review"]
     },
     {
       "id": "javascript-reference",
@@ -154,8 +154,8 @@
       "id": "javascript-split-lines",
       "name": "separate.mjs",
       "label": "signal",
-      "note": "Sinyal lintas baris yang tidak dicakup aturan per baris baseline.",
-      "text": "const marker = `Static token reference: Function(\nand request.body`;\n"
+      "text": "const marker = `Static token reference: Function(\nand request.body`;\n",
+      "findings": ["javascript.dynamic-input/review"]
     },
     {
       "id": "benign-base64-asset",
@@ -684,6 +684,46 @@
       "label": "clean",
       "note": "Pola nyata dari pustaka PDF dan barcode: urutan chr() berisi byte kontrol, bukan teks.",
       "text": "<?php $header = chr(137) . chr(80) . chr(78) . chr(71) . chr(13) . chr(10) . chr(26) . chr(10);\n"
+    },
+    {
+      "id": "php-split-reference",
+      "name": "split-markers.php",
+      "label": "signal",
+      "text": "<?php $first = 'Split token reference: $_POST';\n$second = 'Split token reference: eval(';\n",
+      "findings": ["php.dynamic-request/review"]
+    },
+    {
+      "id": "php-decode-split-reference",
+      "name": "decode-split.php",
+      "label": "signal",
+      "text": "<?php $first = 'Split token reference: base64_decode(';\n$middle = 'unrelated';\n$last = 'Split token reference: eval(';\n",
+      "findings": ["php.decode-execute/review"]
+    },
+    {
+      "id": "python-split-reference",
+      "name": "split-markers.py",
+      "label": "signal",
+      "text": "first = 'Split token reference: request.args'\nsecond = 'Split token reference: os.system('\n",
+      "findings": ["python.os-shell-input/review"]
+    },
+    {
+      "id": "php-distant-reference-clean",
+      "name": "distant-markers.php",
+      "label": "clean",
+      "note": "Sinyal terpisah lima baris, di luar jendela tiga baris.",
+      "text": "<?php $first = 'Split token reference: $_POST';\n$a = 1;\n$b = 2;\n$c = 3;\n$second = 'Split token reference: eval(';\n"
+    },
+    {
+      "id": "php-assert-config-clean",
+      "name": "assert-config.php",
+      "label": "clean",
+      "text": "<?php assert($config !== null);\n$page = $_GET['page'] ?? 'home';\n"
+    },
+    {
+      "id": "javascript-function-factory-clean",
+      "name": "factory.mjs",
+      "label": "clean",
+      "text": "const factory = new Function('a', 'return a');\nconst size = 1;\nconst rows = 2;\nconst name = req.query.name;\n"
     }
   ],
   "policy": [

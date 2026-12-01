@@ -13,7 +13,7 @@ Validator menolak paket yang melanggar batas berikut, sehingga paket tidak dapat
 | `obfuscation` | `obfuscation` | `review` | Keyakinan `low`, severity `low` atau `medium`. |
 | `secret` | `secret` | `notify` | Temuan selalu disamarkan. |
 
-Satu paket memuat hingga 128 aturan dan 256 KiB. Satu aturan teks memakai hingga empat ekspresi reguler RE2 (maks 512 karakter, tidak boleh cocok dengan string kosong) dan satu sampai empat bahasa dari `php`, `javascript`, `typescript`, `python`, atau `all`. Semua sinyal harus cocok pada baris yang sama; baris komentar dilewati oleh aturan `pattern`.
+Satu paket memuat hingga 128 aturan dan 256 KiB. Satu aturan teks memakai hingga empat ekspresi reguler RE2 (maks 512 karakter, tidak boleh cocok dengan string kosong) dan satu sampai empat bahasa dari `php`, `javascript`, `typescript`, `python`, atau `all`. Secara bawaan semua sinyal harus cocok pada baris yang sama. Aturan `pattern` dengan sedikitnya dua sinyal dan keyakinan selain `high` boleh memakai `window` 2–8 sehingga sinyal boleh tersebar pada beberapa baris berurutan; baris kosong, komentar, dan baris terlalu panjang tetap dihitung sebagai jarak. Baris komentar dilewati oleh aturan `pattern`. Build lama menolak field `window` yang tidak dikenal, jadi paket aturan berjendela perlu `--minimum-engine` setara build pertama yang mendukungnya.
 
 ## Katalog hash (`signatures`)
 

@@ -40,11 +40,18 @@ type rule struct {
 	Evidence   string   `json:"evidence"`
 	Signals    []string `json:"all_of,omitempty"`
 	Hash       string   `json:"sha256,omitempty"`
+	// Window adalah jumlah baris berurutan tempat seluruh sinyal boleh tersebar. Nilai 0 atau 1
+	// berarti satu baris, sama dengan perilaku paket lama.
+	Window int `json:"window,omitempty"`
 }
+
+// MaxWindow membatasi jendela lintas baris agar sinyal yang berjauhan tidak digabung.
+const MaxWindow = 8
 
 type compiledRule struct {
 	rule
 	patterns []*regexp.Regexp
+	window   int
 }
 
 type Engine struct {
@@ -79,7 +86,7 @@ func Compile(input []byte) (*Engine, error) {
 			return nil, fmt.Errorf("metadata aturan %d tidak valid", index+1)
 		}
 		if rule.Kind == "sha256" {
-			if !shaPattern.MatchString(rule.Hash) || len(rule.Signals) != 0 || len(rule.Languages) != 0 {
+			if !shaPattern.MatchString(rule.Hash) || len(rule.Signals) != 0 || len(rule.Languages) != 0 || rule.Window != 0 {
 				return nil, fmt.Errorf("signature aturan %s tidak valid", rule.ID)
 			}
 			engine.hashes[rule.Hash] = append(engine.hashes[rule.Hash], rule)
@@ -89,7 +96,13 @@ func Compile(input []byte) (*Engine, error) {
 			(rule.Kind == "pattern" && rule.Confidence == "high" && len(rule.Signals) < 2) {
 			return nil, fmt.Errorf("cakupan atau sinyal aturan %s tidak valid", rule.ID)
 		}
-		compiled := compiledRule{rule: rule}
+		// Jendela hanya bermakna untuk aturan pola dengan beberapa sinyal. Keyakinan tinggi tetap
+		// mensyaratkan satu baris karena sinyal yang berjauhan lebih mudah muncul secara kebetulan.
+		if rule.Window < 0 || rule.Window > MaxWindow || (rule.Window > 1 &&
+			(rule.Kind != "pattern" || len(rule.Signals) < 2 || rule.Confidence == "high")) {
+			return nil, fmt.Errorf("jendela aturan %s tidak valid", rule.ID)
+		}
+		compiled := compiledRule{rule: rule, window: max(rule.Window, 1)}
 		seen := make(map[string]bool)
 		for _, expression := range rule.Signals {
 			if len(expression) > 512 || seen[expression] {

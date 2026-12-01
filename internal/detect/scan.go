@@ -8,6 +8,7 @@ import (
 	"hash"
 	"io"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -104,7 +105,29 @@ func (r *Run) Scan(input *bufio.Reader, name, mediaType string, member int) erro
 	return err
 }
 
+// window menyimpan sinyal yang cocok pada beberapa baris terakhir untuk satu aturan.
+type window struct {
+	masks []uint8
+	next  int
+}
+
+func (w *window) push(mask uint8) uint8 {
+	w.masks[w.next] = mask
+	w.next = (w.next + 1) % len(w.masks)
+	var seen uint8
+	for _, m := range w.masks {
+		seen |= m
+	}
+	return seen
+}
+
 func (r *Run) scanLines(input *bufio.Reader, rules []compiledRule, language string, member int) error {
+	windows := make([]window, len(rules))
+	for i, rule := range rules {
+		if rule.window > 1 {
+			windows[i].masks = make([]uint8, rule.window)
+		}
+	}
 	skipping := false
 	for number := 1; ; {
 		line, err := input.ReadSlice('\n')
@@ -114,10 +137,14 @@ func (r *Run) scanLines(input *bufio.Reader, rules []compiledRule, language stri
 		}
 		if !skipping && len(line) != 0 {
 			if utf8.Valid(line) && !bytes.ContainsRune(line, 0) {
-				r.matchLine(line, rules, language, member, number)
+				r.matchLine(line, rules, windows, language, member, number)
 			} else {
 				r.unknownText = true
+				r.matchLine(nil, rules, windows, language, member, number)
 			}
+		} else if skipping {
+			// Baris yang terpotong tetap menempati jarak di jendela tanpa menyumbang sinyal.
+			r.matchLine(nil, rules, windows, language, member, number)
 		}
 		if err == io.EOF {
 			return nil
@@ -130,28 +157,40 @@ func (r *Run) scanLines(input *bufio.Reader, rules []compiledRule, language stri
 	}
 }
 
-func (r *Run) matchLine(line []byte, rules []compiledRule, language string, member, number int) {
+func (r *Run) matchLine(line []byte, rules []compiledRule, windows []window, language string, member, number int) {
 	line = bytes.TrimSpace(line)
-	if len(line) == 0 {
-		return
-	}
-	comment := bytes.HasPrefix(line, []byte("//")) || bytes.HasPrefix(line, []byte("/*")) ||
-		((language == "php" || language == "python") && line[0] == '#')
-	for _, rule := range rules {
-		if rule.Kind == "pattern" && comment {
+	comment := len(line) > 0 && (bytes.HasPrefix(line, []byte("//")) || bytes.HasPrefix(line, []byte("/*")) ||
+		((language == "php" || language == "python") && line[0] == '#'))
+	for i, rule := range rules {
+		usable := len(line) > 0 && !(rule.Kind == "pattern" && comment)
+		if rule.window <= 1 {
+			if usable && allMatch(rule.patterns, line) {
+				r.record(rule.rule, member, number)
+			}
 			continue
 		}
-		matched := true
-		for _, pattern := range rule.patterns {
-			if !pattern.Match(line) {
-				matched = false
-				break
+		var mask uint8
+		if usable {
+			for j, pattern := range rule.patterns {
+				if pattern.Match(line) {
+					mask |= 1 << j
+				}
 			}
 		}
-		if matched {
+		// Baris kosong dan komentar tetap dihitung sebagai jarak agar jendela tidak melebar.
+		if windows[i].push(mask) == uint8(1<<len(rule.patterns))-1 {
 			r.record(rule.rule, member, number)
 		}
 	}
+}
+
+func allMatch(patterns []*regexp.Regexp, line []byte) bool {
+	for _, pattern := range patterns {
+		if !pattern.Match(line) {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *Run) matchHash(digest string, member int) {

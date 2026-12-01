@@ -17,12 +17,22 @@ const MaxFindings = 12
 const maxLineBytes = 16 * 1024
 
 type Finding struct {
-	RuleID     string   `json:"rule_id"`
-	Category   string   `json:"category"`
-	Severity   string   `json:"severity"`
-	Confidence string   `json:"confidence"`
-	Action     string   `json:"action"`
-	Evidence   Evidence `json:"evidence"`
+	RuleID string `json:"rule_id"`
+	// RuleVersion diisi bila temuan berasal dari sumber berversi sendiri, misalnya katalog signature.
+	RuleVersion string   `json:"rule_version,omitempty"`
+	Category    string   `json:"category"`
+	Severity    string   `json:"severity"`
+	Confidence  string   `json:"confidence"`
+	Action      string   `json:"action"`
+	Evidence    Evidence `json:"evidence"`
+}
+
+// Version mengembalikan versi sumber temuan; bila kosong, temuan berasal dari paket aturan hasil.
+func (f Finding) Version(ruleSet string) string {
+	if f.RuleVersion != "" {
+		return f.RuleVersion
+	}
+	return ruleSet
 }
 
 type Evidence struct {

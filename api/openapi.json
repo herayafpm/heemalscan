@@ -6012,6 +6012,10 @@
           "rule_id": {
             "type": "string"
           },
+          "rule_version": {
+            "type": "string",
+            "description": "Versi katalog untuk temuan signature hash; kosong untuk temuan paket aturan."
+          },
           "category": {
             "type": "string"
           },

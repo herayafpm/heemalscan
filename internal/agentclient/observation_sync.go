@@ -32,7 +32,7 @@ func observationMetadata(path string, at time.Time, result filepipe.Result) agen
 			out.Reason = analysis.Reasons[0]
 		}
 		for _, finding := range analysis.Findings {
-			out.Findings = append(out.Findings, agentlink.ScanFinding{RuleID: finding.RuleID, RuleVersion: analysis.RuleSetVersion,
+			out.Findings = append(out.Findings, agentlink.ScanFinding{RuleID: finding.RuleID, RuleVersion: finding.Version(analysis.RuleSetVersion),
 				Category: finding.Category, Severity: finding.Severity, Confidence: finding.Confidence,
 				Line: finding.Evidence.Line, Member: finding.Evidence.Member})
 		}

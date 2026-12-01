@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"heemalscan.local/heemalscan/internal/agentlink"
+	"heemalscan.local/heemalscan/internal/detect"
 	"heemalscan.local/heemalscan/internal/filepipe"
 	"heemalscan.local/heemalscan/internal/quarantineipc"
 	"heemalscan.local/heemalscan/internal/targetpath"
@@ -43,25 +44,34 @@ func (s *Spool) QuarantineRecords(ctx context.Context, target string) ([]Quarant
 
 // A cleanly inspected top-level SHA-256 signature is the only automatic trigger.
 func quarantineRule(result filepipe.Result) string {
-	if result.Status != "inspected" || result.SHA256 == "" || result.Analysis == nil {
+	finding, ok := quarantineFinding(result)
+	if !ok {
 		return ""
+	}
+	return finding.RuleID
+}
+
+func quarantineFinding(result filepipe.Result) (detect.Finding, bool) {
+	if result.Status != "inspected" || result.SHA256 == "" || result.Analysis == nil {
+		return detect.Finding{}, false
 	}
 	for _, finding := range result.Analysis.Findings {
 		if finding.Action == "quarantine_candidate" && finding.Confidence == "high" &&
 			(finding.Severity == "high" || finding.Severity == "critical") &&
 			(finding.Category == "backdoor" || finding.Category == "malware") &&
 			finding.Evidence.Member == 0 && finding.Evidence.Line == 0 {
-			return finding.RuleID
+			return finding, true
 		}
 	}
-	return ""
+	return detect.Finding{}, false
 }
 
 func (s *Scanner) quarantine(ctx context.Context, target, relative string, stamp targetpath.Stamp, result filepipe.Result, quota int) error {
-	rule := quarantineRule(result)
-	if rule == "" {
+	finding, ok := quarantineFinding(result)
+	if !ok {
 		return nil
 	}
+	rule, version := finding.RuleID, finding.Version(result.Analysis.RuleSetVersion)
 	id := quarantineipc.ActionID(target, relative, result.SHA256, stamp)
 	var updated int
 	err := s.spool.db.QueryRowContext(ctx, `INSERT INTO quarantine_actions(id,target_id,path,sha256,status,reason,updated_at)
@@ -82,7 +92,7 @@ func (s *Scanner) quarantine(ctx context.Context, target, relative string, stamp
 		return quarantineipc.ErrUnavailable
 	}
 	reply, err := quarantineipc.Exchange(ctx, s.quarantineSocket, quarantineipc.Request{Operation: "quarantine", ID: id, TargetID: target, Relative: relative,
-		SHA256: result.SHA256, Stamp: stamp, RuleID: rule, RuleVersion: result.Analysis.RuleSetVersion, QuotaGiB: quota})
+		SHA256: result.SHA256, Stamp: stamp, RuleID: rule, RuleVersion: version, QuotaGiB: quota})
 	if err != nil {
 		return err
 	}

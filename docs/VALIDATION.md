@@ -453,6 +453,7 @@ Suite regresi keamanan HS026 lulus penuh di Ubuntu 26.04 WSL dengan baseline bar
 | Pusat | Uji HTTPS dengan PostgreSQL 18 mencakup impor, pencocokan hash, cache parse, penolakan viewer, penonaktifan, dan pemilihan ulang. Migrasi 0018 diterapkan pada database baru. |
 | Upload | Upload dashboard yang hash-nya ada di katalog menghasilkan temuan `signature.exact-hash` di urutan pertama dengan aksi `quarantine_candidate`. |
 | Agent | Uji mTLS memastikan katalog sampai di agent, tidak diganti oleh rilis di luar hak lisensi, dihapus saat pusat menonaktifkannya, dan kembali saat versi lama dipilih. Katalog lokal bermode 0600, ditolak bila tanda tangan rusak, kunci tidak tepercaya, atau berkas dapat dibaca akun lain. |
+| Versi bukti | Temuan katalog membawa versi katalog. Laporan observasi agent dan permintaan karantina memakai versi itu, bukan versi paket aturan. |
 | Cache pemindaian | Dengan worker Linux nyata, hasil cache diperiksa ulang ketika hash file masuk katalog dan ketika hash dicabut, tanpa mengubah kunci cache target. Hasil yang sudah sesuai katalog tetap memakai cache. |
 
 Seluruh suite regresi keamanan HS026, test agent dengan worker, dan `npm run check` lulus di Ubuntu 26.04 WSL dan Windows. Katalog nyata belum diuji karena belum ada sumber hash; pengujian memakai hash konten sintetis.

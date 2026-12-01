@@ -102,13 +102,21 @@ func TestCatalogStalenessForcesReinspection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clean := filepipe.Result{Status: "inspected", SHA256: known, Analysis: &detect.Result{Status: "analyzed"}}
+	clean := filepipe.Result{Status: "inspected", SHA256: known, Analysis: &detect.Result{Status: "analyzed", RuleSetVersion: "1.1.0"}}
 	if !signatureStale(set, clean) {
 		t.Fatal("hasil lama tanpa temuan katalog harus diperiksa ulang")
 	}
 	applySignatures(set, &clean)
 	if signatureStale(set, clean) || quarantineRule(clean) != detect.SignatureRuleID {
 		t.Fatalf("temuan katalog tidak memenuhi syarat karantina: %+v", clean.Analysis.Findings)
+	}
+	// Bukti karantina dan laporan ke pusat memakai versi katalog, bukan versi paket aturan.
+	if finding, ok := quarantineFinding(clean); !ok || finding.Version(clean.Analysis.RuleSetVersion) != "1.0.0" {
+		t.Fatalf("versi bukti karantina salah: %+v", finding)
+	}
+	report := observationMetadata("file.php", time.Now(), clean)
+	if len(report.Findings) != 1 || report.Findings[0].RuleVersion != "1.0.0" || report.Findings[0].RuleID != detect.SignatureRuleID {
+		t.Fatalf("laporan temuan katalog salah: %+v", report.Findings)
 	}
 	if !signatureStale(nil, clean) {
 		t.Fatal("temuan katalog yang dicabut harus diperiksa ulang")

@@ -118,7 +118,7 @@ func (s *SignatureSet) Match(digest string) (Finding, bool) {
 		return Finding{}, false
 	}
 	return Finding{
-		RuleID: SignatureRuleID, Category: entry.category, Severity: entry.severity, Confidence: "high",
+		RuleID: SignatureRuleID, RuleVersion: s.version, Category: entry.category, Severity: entry.severity, Confidence: "high",
 		Action: "quarantine_candidate", Evidence: Evidence{Code: entry.family},
 	}, true
 }

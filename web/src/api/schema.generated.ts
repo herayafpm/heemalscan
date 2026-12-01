@@ -1956,6 +1956,8 @@ export interface components {
             confidence: string;
             evidence: components["schemas"]["UploadEvidence"];
             rule_id: string;
+            /** @description Versi katalog untuk temuan signature hash; kosong untuk temuan paket aturan. */
+            rule_version?: string;
             severity: string;
         };
         UploadImageAdvisories: {

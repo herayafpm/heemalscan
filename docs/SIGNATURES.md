@@ -43,7 +43,7 @@ Terapkan migrasi `0018_signature_catalogs.sql`. Admin mengimpor `.hsupdate` kata
 - Upload dashboard: setelah worker selesai dan hash cocok dengan hash staging, pusat mencocokkan SHA-256 file dengan katalog terpilih. Hasil parse katalog disimpan di memori per amplop.
 - Agent: agent mengambil katalog lewat `GET /agent/v1/signatures` (mTLS, ETag), memverifikasi tanda tangan dan hak lisensi, lalu menyimpannya sebagai `signatures.hsupdate` (mode 0600) di direktori identitas, terpisah dari antrean SQLite. Rilis di luar hak lisensi tidak dipasang dan katalog lama tetap dipakai. Respons 204 menghapus katalog lokal.
 - Pemindaian agent: katalog diverifikasi ulang sebelum setiap pemindaian atau penyegaran watcher, dan hasil parse disimpan per digest. Pencocokan dilakukan setelah worker mengembalikan hash. Katalog tidak masuk kunci cache target; hasil cache hanya diperiksa ulang bila status katalog untuk hash file itu berubah (hash baru masuk atau dicabut).
-- Karantina otomatis tetap mengikuti kebijakan target. Temuan katalog memenuhi syarat `quarantine_candidate` hanya untuk file utama yang diperiksa lengkap. Bukti karantina mencatat `signature.exact-hash` beserta versi paket aturan, bukan versi katalog.
+- Karantina otomatis tetap mengikuti kebijakan target. Temuan katalog memenuhi syarat `quarantine_candidate` hanya untuk file utama yang diperiksa lengkap. Temuan, laporan observasi ke pusat, dan bukti karantina mencatat `signature.exact-hash` beserta versi katalog (`rule_version`), terpisah dari versi paket aturan.
 
 Katalog belum berisi hash nyata. Isinya menunggu sumber dengan lisensi dan provenance yang jelas.
 

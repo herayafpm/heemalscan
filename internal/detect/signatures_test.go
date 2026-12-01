@@ -28,7 +28,7 @@ func TestSignatureSetMatchesExactHash(t *testing.T) {
 	finding, ok := set.Match(known)
 	if !ok || finding.RuleID != SignatureRuleID || finding.Action != "quarantine_candidate" ||
 		finding.Confidence != "high" || finding.Severity != "critical" || finding.Category != "backdoor" ||
-		finding.Evidence.Code != "fixture.family-a" {
+		finding.Evidence.Code != "fixture.family-a" || finding.RuleVersion != "2026.11.30" || finding.Version("1.1.0") != "2026.11.30" {
 		t.Fatalf("temuan salah: %+v ok=%t", finding, ok)
 	}
 	if _, ok := set.Match(digestOf("sintetis-satu\n")); ok {

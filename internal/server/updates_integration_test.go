@@ -302,7 +302,8 @@ func TestSignedUpdatesOverHTTPSWithPostgres(t *testing.T) {
 	}
 	catalog := updatepkg.Manifest{Kind: "signatures", Channel: "malware-hashes", Version: "2026.11.30", Serial: 1, ReleasedAt: release,
 		MinimumEngine: "0.1.0-dev", Provenance: "fixture/catalog", KeyID: "new"}
-	uploadUpdate(t, admin, csrf, signedUpdate(t, ctx, catalog, newKey, updateCatalog(catalog.Version)), 201)
+	catalogPackage := signedUpdate(t, ctx, catalog, newKey, updateCatalog(catalog.Version))
+	uploadUpdate(t, admin, csrf, catalogPackage, 201)
 	catalogHash := sha256.Sum256([]byte("fixture catalog malware\n"))
 	set, err := manager.Signatures(ctx)
 	if err != nil || set == nil {
@@ -328,6 +329,20 @@ func TestSignedUpdatesOverHTTPSWithPostgres(t *testing.T) {
 	admin.call("POST", updatePath+"/rollback", updatepkg.Rollback{Kind: "signatures", Channel: "malware-hashes", Target: catalogID}, csrf, 204)
 	if set, err := manager.Signatures(ctx); err != nil || set == nil {
 		t.Fatalf("katalog tidak aktif kembali: %v", err)
+	}
+	tamperedCatalog := bytes.Clone(catalogPackage)
+	tamperedCatalog[len(tamperedCatalog)-3] ^= 1
+	if _, err := pool.Exec(ctx, `UPDATE heemalscan.installed_update_packages SET envelope=$1 WHERE id=$2`, tamperedCatalog, catalogID); err != nil {
+		t.Fatal(err)
+	}
+	if set, err := manager.Signatures(ctx); err == nil || set != nil {
+		t.Fatal("cache katalog menutupi amplop yang dirusak di database")
+	}
+	if _, err := pool.Exec(ctx, `UPDATE heemalscan.installed_update_packages SET envelope=$1 WHERE id=$2`, catalogPackage, catalogID); err != nil {
+		t.Fatal(err)
+	}
+	if set, err := manager.Signatures(ctx); err != nil || set == nil {
+		t.Fatalf("katalog asli tidak terbaca lagi: %v", err)
 	}
 
 	advisory := updatepkg.Manifest{Kind: "advisory", Channel: "osv-npm", Version: "1.0.0", Serial: 1, ReleasedAt: release,

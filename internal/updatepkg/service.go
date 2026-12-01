@@ -296,6 +296,24 @@ func (s *Service) SignaturePackage(ctx context.Context) ([]byte, error) {
 // Signatures mengembalikan katalog terpilih yang sudah diparse. Hasil parse disimpan per amplop
 // agar pemeriksaan upload tidak mengurai ulang katalog besar untuk setiap file.
 func (s *Service) Signatures(ctx context.Context) (*detect.SignatureSet, error) {
+	// Digest dihitung di PostgreSQL agar katalog hingga 24 MiB tidak dibaca ulang untuk setiap upload.
+	// Amplop yang berubah menghasilkan digest berbeda dan melewati cache untuk diverifikasi ulang.
+	var active []byte
+	err := s.db.QueryRow(ctx, `SELECT sha256(envelope) FROM heemalscan.installed_update_packages
+		WHERE kind='signatures' AND channel='malware-hashes' AND active`).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s.catalogMu.Lock()
+	if s.catalog != nil && bytes.Equal(s.catalogDigest[:], active) {
+		cached := s.catalog
+		s.catalogMu.Unlock()
+		return cached, nil
+	}
+	s.catalogMu.Unlock()
 	p, body, err := s.selected(ctx, "signatures", "malware-hashes")
 	if err != nil || p == nil {
 		return nil, err

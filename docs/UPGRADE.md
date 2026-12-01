@@ -35,4 +35,12 @@ Pusat mengirim `X-HeemalScan-Protocol: 1`. Agent lama yang belum mengirim header
 
 Jika migrasi sudah mengubah skema dan kandidat gagal, pusat tetap berhenti dengan fase `restore_required`. Gunakan `.deb` sebelumnya dari `previous_deb` dan checksum `previous.sha256` di status. Pada host bersih, pasang paket tersebut dan gunakan `backup restore` dengan arsip serta checksum `backup.sha256`. Siapkan database kosong dengan akun PostgreSQL non-superuser. Periksa kesehatan, lisensi, serta pekerjaan menunggu sebelum mengarahkan agent ke pusat yang dipulihkan. Database lama dapat dipertahankan untuk investigasi. [Pemulihan host bersih](BACKUP-RESTORE.md#restore-pada-host-bersih)
 
-Repo menyediakan `tests/packaging/build-upgrade-fixtures.sh` untuk membuat paket uji bertanda versi, serta `HEEMALSCAN_TEST_UPGRADE` pada `tests/packaging/lifecycle.sh` untuk menguji pengembalian paket, interupsi migrasi, dan pemulihan dari snapshot. Gunakan VM disposable dan letakkan executable Linux `heemalscan-update-package` dalam direktori fixture bersama paket uji.
+Repo menyediakan `tests/packaging/build-upgrade-fixtures.sh` untuk membuat paket uji bertanda versi, serta `HEEMALSCAN_TEST_UPGRADE` pada `tests/packaging/lifecycle.sh` untuk menguji pengembalian paket, interupsi migrasi, dan pemulihan dari snapshot. Gunakan VM disposable dan letakkan executable Linux `heemalscan-update-package` dalam direktori fixture bersama paket uji. Nomor migrasi uji dihitung dari migrasi terakhir repo dan dicatat di `migration-base`.
+
+`tests/packaging/vm-run.sh` membuat VM KVM sekali pakai dari cloud image Ubuntu 26.04, memasang PostgreSQL lewat cloud-init, menyalin artefak, dan menjalankan `lifecycle.sh`. Host memerlukan `/dev/kvm`, `qemu-system-x86_64`, `qemu-img`, `cloud-localds`, dan `ssh`. Bangun `dist/deb` dan `dist/issuer/linux-amd64` terlebih dahulu. Tanpa argumen kedua, skrip menjalankan uji paket dasar; dengan direktori fixture, skrip menjalankan uji upgrade. VM yang lulus dihapus, sedangkan VM yang gagal disimpan beserta log serial untuk diperiksa.
+
+```sh
+bash tests/packaging/build-upgrade-fixtures.sh FIXTURE_DIR
+cp dist/issuer/linux-amd64/heemalscan-update-package FIXTURE_DIR/
+sudo bash tests/packaging/vm-run.sh ubuntu-26.04-minimal-cloudimg-amd64.img FIXTURE_DIR
+```

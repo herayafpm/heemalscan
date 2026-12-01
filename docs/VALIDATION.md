@@ -341,6 +341,8 @@ Siklus backup dan restore lulus pada Ubuntu 26.04 WSL dan VM KVM Ubuntu 26.04.1 
 
 Seluruh alur paket lulus pada Ubuntu 26.04 WSL dan VM KVM Ubuntu 26.04.1 amd64 dengan systemd dan PostgreSQL 18. Regresi instalasi, backup terjadwal, restore, `npm run check`, pemeriksaan statis Go untuk Linux, dan checksum paket juga lulus. Pengujian memakai rilis yang ditandatangani oleh kunci fixture sementara. [Panduan dan cara mengulang uji](UPGRADE.md)
 
+Pada 1 Desember 2026, fixture upgrade diperbaiki agar migrasi uji menyusul migrasi terakhir repo (kini 0019 dan 0020 setelah 0018), karena nomor tetap 0016 dan 0017 bentrok dengan migrasi HS031 dan HS032. Uji upgrade lengkap diulang pada VM KVM Ubuntu 26.04.1 sekali pakai dengan PostgreSQL 18.6 dan paket dari commit tersebut; ketiga skenario (paket rusak dan SQL gagal, interupsi migrasi dan upgrade agent, kegagalan health setelah perubahan skema dan pemulihan snapshot) lulus.
+
 ## Validasi corpus deteksi HS025
 
 Baseline `1.0.0` diuji pada 22 fixture evaluasi sintetis yang terpisah dari 4 fixture tuning dan 4 fixture kebijakan karantina. Cakupan mencakup PHP, JavaScript, TypeScript, Python, placeholder kredensial, bentuk obfuscation, signature diagnostik, ZIP, TAR, perbedaan antara ekstensi dan tipe konten, serta batas entri arsip. [Provenance dan cara mengulang uji](../tests/corpus/README.md)

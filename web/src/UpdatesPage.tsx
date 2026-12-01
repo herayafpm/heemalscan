@@ -215,48 +215,50 @@ export default function UpdatesPage() {
             )}
             <section className="settings-card">
               <h2>Paket tersimpan</h2>
-              {selectedRule ? (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    setConfirm({
-                      data: {
-                        kind: 'rules',
-                        channel: 'baseline',
-                        expected_active_id: selectedRule.id,
-                      },
-                      label: 'aturan bawaan',
-                    })
-                  }
-                >
-                  Kembali ke aturan bawaan
-                </button>
-              ) : (
-                <p>Aturan bawaan dipilih.</p>
-              )}
-              {selectedCatalog ? (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() =>
-                    setConfirm({
-                      data: {
-                        kind: 'signatures',
-                        channel: 'malware-hashes',
-                        expected_active_id: selectedCatalog.id,
-                      },
-                      label: 'pemindaian tanpa katalog signature',
-                    })
-                  }
-                >
-                  Nonaktifkan katalog signature
-                </button>
-              ) : (
-                <p>Katalog signature malware tidak aktif.</p>
-              )}
+              <div className="settings-actions">
+                {selectedRule ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      setConfirm({
+                        data: {
+                          kind: 'rules',
+                          channel: 'baseline',
+                          expected_active_id: selectedRule.id,
+                        },
+                        label: 'aturan bawaan',
+                      })
+                    }
+                  >
+                    Kembali ke aturan bawaan
+                  </button>
+                ) : (
+                  <p>Aturan bawaan dipilih.</p>
+                )}
+                {selectedCatalog ? (
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      setConfirm({
+                        data: {
+                          kind: 'signatures',
+                          channel: 'malware-hashes',
+                          expected_active_id: selectedCatalog.id,
+                        },
+                        label: 'pemindaian tanpa katalog signature',
+                      })
+                    }
+                  >
+                    Nonaktifkan katalog signature
+                  </button>
+                ) : (
+                  <p>Katalog signature malware tidak aktif.</p>
+                )}
+              </div>
               <p>
                 Paket software yang dipilih tersedia untuk dipasang lewat
                 installer.

@@ -29,8 +29,7 @@ Build menghasilkan SHA256SUMS serta THIRD-PARTY-NOTICES.txt. Checksum bukan tand
 Butir di bawah menggambarkan keadaan saat fondasi HS001 divalidasi. Bagian validasi per tahap berikutnya menggantikan sebagian besar butir ini.
 
 - Ubuntu Server 26.04 amd64 baru tersedia sejak HS022 (WSL dan VM KVM Ubuntu 26.04.1); hasil Ubuntu 24.04 WSL pada tahap fondasi tidak menggantikan gate tersebut.
-- Workflow GitHub Actions telah ditulis dengan action yang dipin ke commit, tetapi belum dijalankan melalui remote CI. Repository belum memiliki remote. CI memakai runner Ubuntu 24.04 dan PostgreSQL 16, sedangkan validasi tahap lanjut memakai Ubuntu 26.04 dan PostgreSQL 18.
-- Race detector dicantumkan pada CI Linux; belum dinyatakan lulus pada sesi Windows.
+- Workflow GitHub Actions (action dipin ke commit) berjalan di repository privat sejak 1 Desember 2026. Job `build-and-test` (termasuk race detector) dan `database` lulus mulai commit `151a2c8`; run sebelumnya tidak dimulai karena batas anggaran Actions. CI memakai runner Ubuntu 24.04 dan PostgreSQL 16, sedangkan validasi tahap lanjut memakai Ubuntu 26.04 dan PostgreSQL 18, jadi CI tidak menggantikan gate Ubuntu 26.04.
 - Readiness 503 sampai PostgreSQL dan antrean terkonfigurasi hanya berlaku pada mode tanpa database; sejak HS006 readiness 200 saat keduanya tersedia.
 - Pengukuran false positive dan benchmark scanner dicatat pada HS025 sampai HS027.
 

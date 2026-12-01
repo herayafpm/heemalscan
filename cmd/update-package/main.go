@@ -29,8 +29,11 @@ func run(args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(buildinfo.Current())
 	}
 	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
-		fmt.Fprintln(os.Stderr, "Penggunaan: heemalscan-update-package pack|verify [opsi]")
+		fmt.Fprintln(os.Stderr, "Penggunaan: heemalscan-update-package pack|verify|catalog [opsi]")
 		return nil
+	}
+	if args[0] == "catalog" {
+		return runCatalog(args[1:])
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()

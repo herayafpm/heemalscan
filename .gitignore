@@ -19,3 +19,4 @@ identity.json
 .DS_Store
 Thumbs.db
 
+*.hsreg

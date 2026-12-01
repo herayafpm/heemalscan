@@ -45,7 +45,35 @@ Terapkan migrasi `0018_signature_catalogs.sql`. Admin mengimpor `.hsupdate` kata
 - Pemindaian agent: katalog diverifikasi ulang sebelum setiap pemindaian atau penyegaran watcher, dan hasil parse disimpan per digest. Pencocokan dilakukan setelah worker mengembalikan hash. Katalog tidak masuk kunci cache target; hasil cache hanya diperiksa ulang bila status katalog untuk hash file itu berubah (hash baru masuk atau dicabut).
 - Karantina otomatis tetap mengikuti kebijakan target. Temuan katalog memenuhi syarat `quarantine_candidate` hanya untuk file utama yang diperiksa lengkap. Temuan, laporan observasi ke pusat, dan bukti karantina mencatat `signature.exact-hash` beserta versi katalog (`rule_version`), terpisah dari versi paket aturan.
 
-Katalog belum berisi hash nyata. Isinya menunggu sumber dengan lisensi dan provenance yang jelas.
+### Sumber hash dan registri
+
+Keputusan 1 Desember 2026: katalog diisi dari hash kasus yang diverifikasi sendiri. Langganan komersial dapat ditambahkan kemudian sebagai sumber terpisah setelah hak pakai dan redistribusinya disepakati. Ketentuan MalwareBazaar (abuse.ch) tidak memberi lisensi terbuka untuk penggunaan komersial dan menyebut kemungkinan langganan berbayar lewat Spamhaus, jadi data itu tidak dipakai tanpa perjanjian.
+
+Penerbit menyimpan satu registri per sumber (`.hsreg`) di luar repository. Registri mencatat hash, kategori, severity, kode keluarga, dan kode sumber, serta komentar `#` untuk nomor kasus. Registri tidak dikirim ke pelanggan; katalog hanya memuat hash dan klasifikasinya.
+
+```text
+HSREG1
+# kasus 2026-12-001
+<sha256> backdoor critical webshell.php-generic own
+```
+
+```sh
+# Catat sampel yang sudah diverifikasi manual; berkas hanya dibaca untuk dihitung hash-nya.
+heemalscan-update-package catalog add --registry own.hsreg --source own \
+  --category backdoor --severity critical --family webshell.php-generic \
+  --note "kasus 2026-12-001" sampel1.php sampel2.php
+
+# Hash dari sumber lain tanpa berkas sampel, satu registri per sumber.
+heemalscan-update-package catalog add --registry vendor.hsreg --source vendor \
+  --category malware --severity high --family vendor.botnet --sha256 <sha256>
+
+# Gabungkan registri; urutan argumen menentukan prioritas bila hash sama diklasifikasikan berbeda.
+heemalscan-update-package catalog build --version 2026.12.1 --out catalog.txt own.hsreg vendor.hsreg
+```
+
+`catalog add` melewati hash yang sudah tercatat dengan klasifikasi sama dan menolak hash yang sama dengan klasifikasi berbeda. `catalog build` menghasilkan katalog terurut yang deterministik, memvalidasinya dengan parser engine, lalu mencetak jumlah entri per sumber dan hash yang klasifikasinya dikalahkan registri berprioritas lebih tinggi. Kemas katalog dengan `pack --kind signatures` seperti contoh di atas. Sampel malware disimpan di luar repository dan tidak pernah dieksekusi oleh alat ini.
+
+Hash hanya cocok dengan berkas yang identik. Katalog efektif untuk malware yang disebar tanpa perubahan, sedangkan webshell yang diubah per serangan tetap mengandalkan aturan heuristik.
 
 ## Menyusun signature hash
 

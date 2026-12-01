@@ -314,7 +314,7 @@ Status selesai. Baseline tumbuh dari 8 menjadi 46 aturan: heuristik backdoor, re
 
 ### HS034 Katalog signature hash
 
-Status mekanisme selesai. Format katalog `HSSIG1` (250.000 entri, 24 MiB), paket bertanda tangan `signatures`, impor dan rollback di pusat, pengiriman ke agent lewat mTLS, pencocokan pada upload dan pemindaian agent, serta kontrol di **Pembaruan** tersedia dan teruji. Isi katalog dari sumber nyata belum ada. [Panduan katalog](SIGNATURES.md#katalog-hash-signatures) · [Hasil uji](VALIDATION.md#validasi-katalog-signature-hash-hs034)
+Status mekanisme selesai. Format katalog `HSSIG1` (250.000 entri, 24 MiB), paket bertanda tangan `signatures`, impor dan rollback di pusat, pengiriman ke agent lewat mTLS, pencocokan pada upload dan pemindaian agent, serta kontrol di **Pembaruan** tersedia dan teruji. Sumber awal adalah hash kasus yang diverifikasi sendiri lewat registri `catalog add` dan `catalog build`; langganan komersial dapat ditambahkan sebagai registri terpisah. Katalog belum berisi hash nyata sampai ada kasus terverifikasi. [Panduan katalog](SIGNATURES.md#katalog-hash-signatures) · [Hasil uji](VALIDATION.md#validasi-katalog-signature-hash-hs034)
 
 ## Di luar gate MVP
 

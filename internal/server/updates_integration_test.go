@@ -36,6 +36,75 @@ func updateRules(version string) []byte {
 	"severity":"low","confidence":"low","action":"review","evidence":"fixture","sha256":"%x"}]}`, version, hash))
 }
 
+func updateCatalog(version string) []byte {
+	hash := sha256.Sum256([]byte("fixture catalog malware\n"))
+	return []byte(fmt.Sprintf("HSSIG1 %s\n%x malware high fixture.family\n", version, hash))
+}
+
+// exerciseDeliveredSignatures memeriksa katalog sampai di agent, tidak diganti tanpa hak lisensi,
+// dihapus saat pusat menonaktifkannya, dan kembali saat versi lama dipilih ulang.
+func exerciseDeliveredSignatures(t *testing.T, ctx context.Context, work string, admin apiFixture, csrf string, state agentclient.State, key ed25519.PrivateKey) {
+	t.Helper()
+	admin.test = t
+	dir := filepath.Join(work, "signature-cache")
+	store, err := agentclient.OpenStore(dir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	spool, err := store.OpenSpool(ctx, state.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer spool.Close()
+	m := updatepkg.Manifest{Kind: "signatures", Channel: "malware-hashes", Version: "2026.11.30", Serial: 1, MinimumEngine: "0.1.0-dev",
+		ReleasedAt: time.Now().UTC().Add(-time.Minute).Truncate(time.Second).Format(time.RFC3339), Provenance: "fixture/catalog", KeyID: "update"}
+	first := signedUpdate(t, ctx, m, key, updateCatalog(m.Version))
+	uploadUpdate(t, admin, csrf, first, 201)
+	selected := func() updatepkg.Record {
+		for _, item := range valueOf[struct {
+			Items []updatepkg.Record `json:"items"`
+		}](t, admin.call("GET", updatePath, nil, "", 200)).Items {
+			if item.Manifest.Kind == "signatures" && item.Manifest.Serial == m.Serial {
+				return item
+			}
+		}
+		t.Fatal("katalog tidak tercantum")
+		return updatepkg.Record{}
+	}
+	a := selected()
+	assertLocal := func(want []byte, st agentclient.State) {
+		t.Helper()
+		if _, err := agentclient.RunJobs(ctx, spool, st); err != nil {
+			t.Fatal(err)
+		}
+		got, err := os.ReadFile(filepath.Join(dir, "signatures.hsupdate"))
+		if want == nil {
+			if !os.IsNotExist(err) {
+				t.Fatalf("katalog lokal seharusnya dihapus: %v", err)
+			}
+			return
+		}
+		if err != nil || !bytes.Equal(got, want) {
+			t.Fatalf("katalog lokal tidak sesuai pilihan pusat: %v", err)
+		}
+	}
+	assertLocal(first, state)
+	m.Version, m.Serial = "2026.12.1", 2
+	second := signedUpdate(t, ctx, m, key, updateCatalog(m.Version))
+	uploadUpdate(t, admin, csrf, second, 201)
+	b := selected()
+	unentitled := state
+	unentitled.Entitlement = nil
+	assertLocal(first, unentitled)
+	assertLocal(second, state)
+	admin.call("POST", updatePath+"/rollback", updatepkg.Rollback{Kind: "signatures", Channel: "malware-hashes", Expected: b.ID}, csrf, 204)
+	assertLocal(nil, state)
+	admin.call("POST", updatePath+"/rollback", updatepkg.Rollback{Kind: "signatures", Channel: "malware-hashes", Target: a.ID}, csrf, 204)
+	assertLocal(first, state)
+	admin.call("POST", updatePath+"/rollback", updatepkg.Rollback{Kind: "software", Channel: "agent-linux-amd64", Expected: a.ID}, csrf, 400)
+}
+
 func exerciseDeliveredRules(t *testing.T, ctx context.Context, work string, admin apiFixture, csrf string, state agentclient.State, key ed25519.PrivateKey) {
 	t.Helper()
 	admin.test = t
@@ -227,6 +296,39 @@ func TestSignedUpdatesOverHTTPSWithPostgres(t *testing.T) {
 	uploadUpdate(t, admin, csrf, second, 201)
 	assertRules("2.0.0")
 	exerciseRuleWorker(t, ctx, work, manager)
+
+	if set, err := manager.Signatures(ctx); err != nil || set != nil {
+		t.Fatalf("katalog belum dipilih: %v %v", set, err)
+	}
+	catalog := updatepkg.Manifest{Kind: "signatures", Channel: "malware-hashes", Version: "2026.11.30", Serial: 1, ReleasedAt: release,
+		MinimumEngine: "0.1.0-dev", Provenance: "fixture/catalog", KeyID: "new"}
+	uploadUpdate(t, admin, csrf, signedUpdate(t, ctx, catalog, newKey, updateCatalog(catalog.Version)), 201)
+	catalogHash := sha256.Sum256([]byte("fixture catalog malware\n"))
+	set, err := manager.Signatures(ctx)
+	if err != nil || set == nil {
+		t.Fatalf("katalog terpilih tidak terbaca: %v", err)
+	}
+	if finding, ok := set.Match(fmt.Sprintf("%x", catalogHash)); !ok || finding.Action != "quarantine_candidate" {
+		t.Fatalf("katalog tidak mencocokkan hash: %+v", finding)
+	}
+	if again, _ := manager.Signatures(ctx); again != set {
+		t.Fatal("katalog yang sama diurai ulang")
+	}
+	var catalogID string
+	for _, item := range read() {
+		if item.Manifest.Kind == "signatures" && item.Active {
+			catalogID = item.ID
+		}
+	}
+	viewer.call("POST", updatePath+"/rollback", updatepkg.Rollback{Kind: "signatures", Channel: "malware-hashes", Expected: catalogID}, csrf, 403)
+	admin.call("POST", updatePath+"/rollback", updatepkg.Rollback{Kind: "signatures", Channel: "malware-hashes", Expected: catalogID}, csrf, 204)
+	if set, err := manager.Signatures(ctx); err != nil || set != nil {
+		t.Fatalf("katalog yang dinonaktifkan masih dipakai: %v", err)
+	}
+	admin.call("POST", updatePath+"/rollback", updatepkg.Rollback{Kind: "signatures", Channel: "malware-hashes", Target: catalogID}, csrf, 204)
+	if set, err := manager.Signatures(ctx); err != nil || set == nil {
+		t.Fatalf("katalog tidak aktif kembali: %v", err)
+	}
 
 	advisory := updatepkg.Manifest{Kind: "advisory", Channel: "osv-npm", Version: "1.0.0", Serial: 1, ReleasedAt: release,
 		DataAt: release, MinimumEngine: "0.1.0-dev", Provenance: "fixture/data", KeyID: "new"}

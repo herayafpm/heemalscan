@@ -18,7 +18,11 @@ import (
 const spoolFile = "queue.sqlite"
 const SpoolSchema = 8
 
-type Spool struct{ db *sql.DB }
+type Spool struct {
+	db         *sql.DB
+	root       *os.Root
+	signatures signatureCache
+}
 
 func (s *Store) OpenSpool(ctx context.Context, agentID string) (*Spool, error) {
 	if !agentlink.IDPattern.MatchString(agentID) {
@@ -62,7 +66,7 @@ func (s *Store) OpenSpool(ctx context.Context, agentID string) (*Spool, error) {
 		db.Close()
 		return nil, errors.New("antrean SQLite melebihi kuota")
 	}
-	spool := &Spool{db: db}
+	spool := &Spool{db: db, root: s.root}
 	if err := spool.init(ctx, agentID); err != nil {
 		db.Close()
 		return nil, err

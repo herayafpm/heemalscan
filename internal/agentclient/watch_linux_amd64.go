@@ -122,6 +122,10 @@ func (s *Scanner) refreshWatches(ctx context.Context, state State, watches map[s
 	if err != nil {
 		return err
 	}
+	catalog, err := s.spool.signatureSet(ctx, state)
+	if err != nil {
+		return err
+	}
 	for _, id := range ids {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -132,7 +136,7 @@ func (s *Scanner) refreshWatches(ctx context.Context, state State, watches map[s
 			failure = errors.New("kebijakan autoscan dari pusat sementara tidak tersedia")
 			continue
 		}
-		scope := scanScope{approval: local, limits: limits, state: state, rules: rules}
+		scope := scanScope{approval: local, limits: limits, state: state, rules: rules, signatures: catalog}
 		if reason != "" || !scope.valid() {
 			s.trusted.Delete(id)
 			if watch != nil {

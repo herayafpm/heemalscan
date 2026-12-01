@@ -59,7 +59,7 @@ func RunJobsWithScanner(ctx context.Context, spool *Spool, state State, scanner 
 	if err != nil || pending || scheduleErr != nil {
 		return stale, errors.Join(scheduleErr, err)
 	}
-	lifecycleErr := errors.Join(spool.syncRules(ctx, state, client), spool.syncObservations(ctx, state, client), spool.syncInventory(ctx, state, client),
+	lifecycleErr := errors.Join(spool.syncRules(ctx, state, client), spool.syncSignatures(ctx, state, client), spool.syncObservations(ctx, state, client), spool.syncInventory(ctx, state, client),
 		scanner.syncContainment(ctx, state, client))
 	lease, err := spool.Lease(ctx)
 	if err != nil {

@@ -25,6 +25,7 @@ const maxManifest = 4096
 const maxPayload = 64 * 1024 * 1024
 const MaxEnvelope = advisories.MaxSourceArchiveBytes + maxManifest + len(Magic) + 4 + ed25519.SignatureSize
 const MaxRuleEnvelope = detect.MaxRuleSetBytes + maxManifest + len(Magic) + 4 + ed25519.SignatureSize
+const MaxSignatureEnvelope = detect.MaxSignatureBytes + maxManifest + len(Magic) + 4 + ed25519.SignatureSize
 
 var (
 	ErrInvalid      = errors.New("format paket pembaruan tidak valid")

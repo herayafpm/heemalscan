@@ -257,6 +257,7 @@ func run() error {
 			if err == nil && uploadEnabled {
 				if packages != nil {
 					uploadOptions.Rules = packages.Rules
+					uploadOptions.Signatures = packages.Signatures
 				}
 				uploadOptions.AssessImage = matches.AssessImage
 				upload, err = uploads.New(startup, pool, uploadOptions)

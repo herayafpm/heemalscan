@@ -129,7 +129,13 @@ func InspectTargetFile(ctx context.Context, spool *Spool, state State, id, path 
 		return filepipe.Result{Status: "failed", Reason: "rules_unavailable"}
 	}
 	options.Rules = rules
-	return inspectApprovedFile(ctx, root, options, limits, path)
+	catalog, err := spool.signatureSet(ctx, state)
+	if err != nil {
+		return filepipe.Result{Status: "failed", Reason: "rules_unavailable"}
+	}
+	result := inspectApprovedFile(ctx, root, options, limits, path)
+	applySignatures(catalog, &result)
+	return result
 }
 
 func inspectApprovedFile(ctx context.Context, root *os.File, options workerbox.Options, limits agentlink.WorkerLimits, path string) filepipe.Result {

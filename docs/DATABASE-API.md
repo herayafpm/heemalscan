@@ -145,6 +145,7 @@ Terapkan migrasi `0015_signed_updates.sql`. Konfigurasikan kunci publik pada pus
 | Jenis | Kanal | Fitur lisensi | Pemrosesan |
 | --- | --- | --- | --- |
 | `rules` | `baseline` | `paid_rules` | JSON aturan divalidasi oleh engine. Pusat dan agent mengirim aturan terpilih sebagai data ke worker terisolasi. |
+| `signatures` | `malware-hashes` | `paid_rules` | Katalog `HSSIG1` divalidasi penuh. Pusat dan agent mencocokkan SHA-256 hasil worker di sisi tepercaya. [Katalog hash](SIGNATURES.md#katalog-hash-signatures) |
 | `advisory` | `osv-packagist`, `osv-pypi`, `osv-npm`, `ubuntu-2604-oci` | `paid_advisories` | Payload ZIP OSV atau OVAL Ubuntu `.xml.bz2` memakai validasi dan promosi dataset yang sama dengan pembaruan daring. |
 | `software` | `server-linux-amd64`, `agent-linux-amd64` | `paid_software` | Struktur wadah Debian diperiksa. Paket tersedia untuk diunduh dan dipasang melalui alur installer HS022 dan upgrade HS024. |
 

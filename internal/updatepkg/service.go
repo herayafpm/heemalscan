@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -17,6 +18,7 @@ import (
 	"heemalscan.local/heemalscan/internal/advisories"
 	"heemalscan.local/heemalscan/internal/agentlink"
 	"heemalscan.local/heemalscan/internal/auth"
+	"heemalscan.local/heemalscan/internal/detect"
 	"heemalscan.local/heemalscan/internal/licensing"
 	"heemalscan.local/heemalscan/internal/versioncmp"
 )
@@ -25,7 +27,6 @@ var (
 	ErrConflict    = errors.New("rilis atau versi aktif paket sudah berubah")
 	ErrNotFound    = errors.New("paket pembaruan tidak tersedia")
 	ErrUnavailable = errors.New("paket aturan aktif tidak dapat diverifikasi")
-	ErrUnsupported = errors.New("jenis paket belum dapat diimpor ke pusat")
 )
 
 type Service struct {
@@ -35,6 +36,10 @@ type Service struct {
 	license    *licensing.Customer
 	advisories *advisories.Service
 	importing  chan struct{}
+
+	catalogMu     sync.Mutex
+	catalog       *detect.SignatureSet
+	catalogDigest [32]byte
 }
 
 func NewService(ctx context.Context, db *pgxpool.Pool, engine string, keys map[string]ed25519.PublicKey,
@@ -83,11 +88,6 @@ func (s *Service) Import(ctx context.Context, actor auth.Principal, correlation 
 	m := p.Manifest
 	if err = s.license.AuthorizeUpdate(ctx, m.Feature(), m.Release()); err != nil {
 		return m, err
-	}
-	if m.Kind == "signatures" {
-		// Katalog signature baru dapat dikemas dan diverifikasi offline; penyimpanan di pusat
-		// dan distribusi ke agent belum tersedia, sehingga impor ditolak daripada diterima diam-diam.
-		return m, ErrUnsupported
 	}
 	if m.Kind == "advisory" {
 		if s.advisories == nil {
@@ -145,7 +145,7 @@ func (s *Service) Import(ctx context.Context, actor auth.Principal, correlation 
 			return err
 		}
 		retain := 6
-		if m.Kind == "software" {
+		if m.Kind == "software" || m.Kind == "signatures" {
 			retain = 3
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM heemalscan.installed_update_packages WHERE kind=$1 AND channel=$2 AND NOT active
@@ -164,10 +164,11 @@ type Rollback struct {
 }
 
 func (s *Service) Rollback(ctx context.Context, actor auth.Principal, correlation string, in Rollback) error {
-	if (in.Kind != "rules" && in.Kind != "software") || !token.MatchString(in.Channel) ||
+	// Aturan dan katalog signature boleh dikosongkan: aturan kembali ke bawaan, katalog dinonaktifkan.
+	optional := (in.Kind == "rules" && in.Channel == "baseline") || (in.Kind == "signatures" && in.Channel == "malware-hashes")
+	if (in.Kind != "rules" && in.Kind != "software" && in.Kind != "signatures") || !token.MatchString(in.Channel) ||
 		(in.Expected != "" && !agentlink.IDPattern.MatchString(in.Expected)) || in.Expected == in.Target ||
-		(in.Expected == "" && (in.Kind != "rules" || in.Channel != "baseline")) ||
-		(in.Target == "" && (in.Kind != "rules" || in.Channel != "baseline")) ||
+		(in.Expected == "" && !optional) || (in.Target == "" && !optional) ||
 		(in.Target != "" && !agentlink.IDPattern.MatchString(in.Target)) {
 		return ErrInvalid
 	}
@@ -267,7 +268,7 @@ func (s *Service) Software(ctx context.Context, id string) ([]byte, Manifest, er
 }
 
 func (s *Service) RulePackage(ctx context.Context) ([]byte, error) {
-	p, body, err := s.rulePackage(ctx)
+	p, body, err := s.selected(ctx, "rules", "baseline")
 	if p != nil {
 		p.Close()
 	}
@@ -275,7 +276,7 @@ func (s *Service) RulePackage(ctx context.Context) ([]byte, error) {
 }
 
 func (s *Service) Rules(ctx context.Context) ([]byte, error) {
-	p, _, err := s.rulePackage(ctx)
+	p, _, err := s.selected(ctx, "rules", "baseline")
 	if err != nil || p == nil {
 		return nil, err
 	}
@@ -283,11 +284,44 @@ func (s *Service) Rules(ctx context.Context) ([]byte, error) {
 	return io.ReadAll(p.Payload())
 }
 
-func (s *Service) rulePackage(ctx context.Context) (*Package, []byte, error) {
+// SignaturePackage mengembalikan amplop katalog signature terpilih untuk dikirim ke agent.
+func (s *Service) SignaturePackage(ctx context.Context) ([]byte, error) {
+	p, body, err := s.selected(ctx, "signatures", "malware-hashes")
+	if p != nil {
+		p.Close()
+	}
+	return body, err
+}
+
+// Signatures mengembalikan katalog terpilih yang sudah diparse. Hasil parse disimpan per amplop
+// agar pemeriksaan upload tidak mengurai ulang katalog besar untuk setiap file.
+func (s *Service) Signatures(ctx context.Context) (*detect.SignatureSet, error) {
+	p, body, err := s.selected(ctx, "signatures", "malware-hashes")
+	if err != nil || p == nil {
+		return nil, err
+	}
+	defer p.Close()
+	digest := sha256.Sum256(body)
+	s.catalogMu.Lock()
+	defer s.catalogMu.Unlock()
+	if s.catalog != nil && s.catalogDigest == digest {
+		return s.catalog, nil
+	}
+	set, err := detect.ParseSignatures(p.Payload())
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	s.catalog, s.catalogDigest = set, digest
+	return set, nil
+}
+
+// selected membaca paket aktif pada kanal. Bila paket aktif tidak lagi terverifikasi, paket
+// lebih lama yang masih valid dipakai agar pemeriksaan tidak berjalan tanpa paket sama sekali.
+func (s *Service) selected(ctx context.Context, kind, channel string) (*Package, []byte, error) {
 	rows, err := s.db.Query(ctx, `SELECT envelope FROM heemalscan.installed_update_packages
-		WHERE kind='rules' AND channel='baseline' AND serial<=(
-		 SELECT serial FROM heemalscan.installed_update_packages WHERE kind='rules' AND channel='baseline' AND active)
-		ORDER BY active DESC,serial DESC LIMIT 7`)
+		WHERE kind=$1 AND channel=$2 AND serial<=(
+		 SELECT serial FROM heemalscan.installed_update_packages WHERE kind=$1 AND channel=$2 AND active)
+		ORDER BY active DESC,serial DESC LIMIT 7`, kind, channel)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -301,7 +335,7 @@ func (s *Service) rulePackage(ctx context.Context) (*Package, []byte, error) {
 		}
 		p, err := Read(ctx, bytes.NewReader(body), s.keys, s.engine, time.Now())
 		if err == nil {
-			if p.Manifest.Kind == "rules" && p.Manifest.Channel == "baseline" {
+			if p.Manifest.Kind == kind && p.Manifest.Channel == channel {
 				return p, body, nil
 			}
 			p.Close()

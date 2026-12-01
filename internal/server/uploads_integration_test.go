@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"heemalscan.local/heemalscan/internal/advisories"
 	"heemalscan.local/heemalscan/internal/auth"
+	"heemalscan.local/heemalscan/internal/detect"
 	"heemalscan.local/heemalscan/internal/inventory"
 	"heemalscan.local/heemalscan/internal/jobs"
 	"heemalscan.local/heemalscan/internal/uploads"
@@ -62,8 +63,14 @@ func TestDashboardUploadsOverHTTPSWithPostgres(t *testing.T) {
 	}
 	queue := jobs.New(pool)
 	matcher := vulnerabilities.New(pool, func(context.Context) (time.Duration, error) { return 24 * time.Hour, nil })
-	upload, err := uploads.New(ctx, pool, uploads.Options{Staging: stage, FileMiB: 1, QuotaMiB: 8, AssessImage: matcher.AssessImage, Worker: workerbox.Options{
-		Binary: binary, Cgroup: group, UID: 65534, GID: 65534, CPUPercent: 50, MemoryMiB: 512, Timeout: 10 * time.Second, DiskGiB: 1, DiskPercent: 1}})
+	catalogSum := sha256.Sum256([]byte("<!doctype html><p>Fixture upload &amp; preview</p>"))
+	catalog, err := detect.ParseSignatures(strings.NewReader(fmt.Sprintf("HSSIG1 1.0.0\n%x malware high fixture.upload\n", catalogSum)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload, err := uploads.New(ctx, pool, uploads.Options{Staging: stage, FileMiB: 1, QuotaMiB: 8, AssessImage: matcher.AssessImage,
+		Signatures: func(context.Context) (*detect.SignatureSet, error) { return catalog, nil }, Worker: workerbox.Options{
+			Binary: binary, Cgroup: group, UID: 65534, GID: 65534, CPUPercent: 50, MemoryMiB: 512, Timeout: 10 * time.Second, DiskGiB: 1, DiskPercent: 1}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +122,10 @@ func TestDashboardUploadsOverHTTPSWithPostgres(t *testing.T) {
 	if checked.Status != "partial" || checked.Result == nil || checked.Result.SHA256 != first.SHA256 ||
 		checked.Result.Analysis == nil || checked.Result.Analysis.Status != "partial" {
 		t.Fatalf("worker did not scan via the private descriptor: %+v", checked)
+	}
+	if findings := checked.Result.Analysis.Findings; len(findings) == 0 || findings[0].RuleID != detect.SignatureRuleID ||
+		findings[0].Evidence.Code != "fixture.upload" || findings[0].Action != "quarantine_candidate" {
+		t.Fatalf("katalog signature tidak diterapkan pada upload: %+v", findings)
 	}
 	preview := admin.call("GET", detail+"/preview", nil, "", 200)
 	previewData := valueOf[uploads.Preview](t, preview)

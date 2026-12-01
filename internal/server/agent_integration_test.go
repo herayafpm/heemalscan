@@ -384,6 +384,9 @@ func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {
 		b.UpdateKeys = updateKeys
 		exerciseDeliveredRules(t, ctx, work, admin, session.CSRFToken, b, updateSigner)
 	})
+	t.Run("signed signature catalog delivery", func(t *testing.T) {
+		exerciseDeliveredSignatures(t, ctx, work, admin, session.CSRFToken, b, updateSigner)
+	})
 	t.Run("license lifecycle and quota", func(t *testing.T) {
 		license.exercise(t, ctx, pool, admin, session.CSRFToken, listener, serverCA, b, targetB, createToken)
 	})

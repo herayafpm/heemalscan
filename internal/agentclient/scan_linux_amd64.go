@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"heemalscan.local/heemalscan/internal/agentlink"
+	"heemalscan.local/heemalscan/internal/detect"
 	"heemalscan.local/heemalscan/internal/filepipe"
 	"heemalscan.local/heemalscan/internal/targetpath"
 	"heemalscan.local/heemalscan/internal/targetwatch"
@@ -21,6 +22,8 @@ type scanScope struct {
 	limits   agentlink.WorkerLimits
 	state    State
 	rules    []byte
+	// signatures dicocokkan di agent terhadap SHA-256 hasil worker dan tidak masuk kunci cache.
+	signatures *detect.SignatureSet
 }
 
 func (p scanScope) stability() time.Duration {
@@ -98,6 +101,9 @@ func (s *Scanner) scanTarget(ctx context.Context, state State, id, profile strin
 		return ScanOutcome{Status: "failed", Code: "scan_incomplete"}
 	}
 	scope.rules = rules
+	if scope.signatures, err = s.spool.signatureSet(ctx, state); err != nil {
+		return ScanOutcome{Status: "failed", Code: "scan_incomplete"}
+	}
 	root, err := pinApproval(scope.approval, s.options.DiskPath)
 	if err != nil {
 		return ScanOutcome{Status: "failed", Code: "target_scope_invalid"}
@@ -215,7 +221,7 @@ func (s *Scanner) scanOne(ctx context.Context, id string, root *os.File, scope s
 		if err != nil {
 			return result, false, err
 		}
-		if found && (!scope.limits.AutoQuarantine || quarantineRule(result) == "") {
+		if found && (!scope.limits.AutoQuarantine || quarantineRule(result) == "") && !signatureStale(scope.signatures, result) {
 			fresh, err := targetpath.RegularStamp(fd, relative)
 			if err == nil && fresh == stamp {
 				return result, false, nil
@@ -226,6 +232,7 @@ func (s *Scanner) scanOne(ctx context.Context, id string, root *os.File, scope s
 	options := s.options
 	options.Rules = scope.rules
 	result := inspectApprovedFile(ctx, root, options, scope.limits, relative)
+	applySignatures(scope.signatures, &result)
 	if err := ctx.Err(); err != nil {
 		return filepipe.Result{}, false, err
 	}

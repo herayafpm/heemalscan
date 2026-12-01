@@ -6,10 +6,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"heemalscan.local/heemalscan/internal/agentlink"
+	"heemalscan.local/heemalscan/internal/detect"
 	"heemalscan.local/heemalscan/internal/targetpath"
 	"heemalscan.local/heemalscan/internal/targetwatch"
 	"heemalscan.local/heemalscan/internal/workerbox"
@@ -170,5 +172,96 @@ func TestWatchRecoversAndInvalidatesCache(t *testing.T) {
 	latest := observation("file.php")
 	if latest.Result.Status != "inspected" || latest.Result.SHA256 == recovered.Result.SHA256 {
 		t.Fatal("retried scan did not read the new stable content")
+	}
+}
+
+func TestCatalogChangeReinspectsCachedObservation(t *testing.T) {
+	worker := os.Getenv("HEEMALSCAN_TEST_WORKER_BIN")
+	group := os.Getenv("HEEMALSCAN_TEST_CGROUP_PARENT")
+	if worker == "" || group == "" {
+		t.Skip("requires a Linux worker and disposable cgroup v2 subtree")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	work := t.TempDir()
+	rootPath := filepath.Join(work, "root")
+	if err := os.Mkdir(rootPath, 0755); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(work, "state")
+	store, err := OpenStore(dir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	spool, err := store.OpenSpool(ctx, agentlink.NewID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer spool.Close()
+	root, identity, err := targetpath.OpenRoot(rootPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	content := "<?php echo 'katalog sintetis';"
+	if err := os.WriteFile(filepath.Join(rootPath, "file.php"), []byte(content), 0644); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	scanner := NewScanner(spool, workerbox.Options{Binary: worker, Cgroup: group, UID: 65534, GID: 65534, DiskPath: dir,
+		CPUPercent: 50, MemoryMiB: 512, Timeout: 6 * time.Second, DiskGiB: 1, DiskPercent: 1})
+	scope := scanScope{approval: approval{Path: rootPath, Version: 1, Identity: identity},
+		limits: agentlink.WorkerLimits{CPUPercent: 50, MemoryMiB: 512, TimeoutSeconds: 6, DiskGiB: 1, DiskPercent: 1,
+			FileMiB: 100, ExpandedMiB: 500, Entries: 10000, Depth: 5, StabilitySeconds: 1, ReconcileHours: 24}}
+	key, err := scanner.scanKey(scope, "quick")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := agentlink.NewID()
+	latest := func() Observation {
+		t.Helper()
+		rows, err := spool.Observations(ctx, id, "file.php")
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("observasi tidak tersimpan: %v", err)
+		}
+		return rows[0]
+	}
+	hasSignature := func(o Observation) bool {
+		return o.Result.Analysis != nil && len(o.Result.Analysis.Findings) > 0 &&
+			o.Result.Analysis.Findings[0].RuleID == detect.SignatureRuleID
+	}
+	if _, _, err := scanner.scanOne(ctx, id, root, scope, key, "file.php", false); err != nil {
+		t.Fatal(err)
+	}
+	clean := latest()
+	if hasSignature(clean) {
+		t.Fatal("file tercatat cocok sebelum katalog dipasang")
+	}
+	scope.signatures, err = detect.ParseSignatures(strings.NewReader("HSSIG1 1.0.0\n" + clean.Result.SHA256 + " malware high fixture.family\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := scanner.scanKey(scope, "quick"); again != key {
+		t.Fatal("katalog tidak boleh mengubah kunci cache seluruh target")
+	}
+	time.Sleep(1100 * time.Millisecond)
+	if _, _, err := scanner.scanOne(ctx, id, root, scope, key, "file.php", true); err != nil {
+		t.Fatal(err)
+	}
+	matched := latest()
+	if !hasSignature(matched) || !matched.At.After(clean.At) || quarantineRule(matched.Result) != detect.SignatureRuleID {
+		t.Fatalf("hash baru di katalog tidak memicu pemeriksaan ulang: %+v", matched.Result)
+	}
+	if _, _, err := scanner.scanOne(ctx, id, root, scope, key, "file.php", true); err != nil || !latest().At.Equal(matched.At) {
+		t.Fatalf("hasil yang sudah sesuai katalog seharusnya memakai cache: %v", err)
+	}
+	scope.signatures = nil
+	time.Sleep(1100 * time.Millisecond)
+	if _, _, err := scanner.scanOne(ctx, id, root, scope, key, "file.php", true); err != nil {
+		t.Fatal(err)
+	}
+	if revoked := latest(); hasSignature(revoked) || !revoked.At.After(matched.At) {
+		t.Fatal("hash yang dicabut dari katalog masih tercatat")
 	}
 }

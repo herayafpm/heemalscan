@@ -441,3 +441,16 @@ Baseline 1.1.0 juga dipindai pada 90.702 file teks dalam 111 projek lokal (PHP, 
 Pemindaian ini hanya mengukur kebisingan pada kode milik pemilik produk, yang diasumsikan bersih. Hasilnya bukan bukti bahwa aturan mendeteksi backdoor sungguhan, dan temuan pada berkas pelanggan dapat berbeda. Rincian jalur dan isi temuan tidak disimpan di repository.
 
 Suite regresi keamanan HS026 lulus penuh di Ubuntu 26.04 WSL dengan baseline baru, begitu pula `npm run check`. [Corpus dan cara mengulang](../tests/corpus/README.md)
+
+## Validasi katalog signature hash HS034
+
+| Aspek | Hasil |
+| --- | --- |
+| Format dan batas | Uji unit menolak magic atau versi salah, kategori dan severity di luar kebijakan, hash pendek atau huruf besar, kode keluarga tidak valid, kolom kurang atau lebih, tab, CRLF, baris kosong, baris terlalu panjang, hash ganda, dan jumlah entri di atas 250.000. Parse 250.000 entri sekitar 0,4 detik di laptop pengembangan. |
+| Paket bertanda tangan | Paket `signatures` dikemas dan diverifikasi lewat CLI. Kanal salah, versi katalog berbeda dengan manifest, payload rusak, dan hash ganda ditolak. |
+| Pusat | Uji HTTPS dengan PostgreSQL 18 mencakup impor, pencocokan hash, cache parse, penolakan viewer, penonaktifan, dan pemilihan ulang. Migrasi 0018 diterapkan pada database baru. |
+| Upload | Upload dashboard yang hash-nya ada di katalog menghasilkan temuan `signature.exact-hash` di urutan pertama dengan aksi `quarantine_candidate`. |
+| Agent | Uji mTLS memastikan katalog sampai di agent, tidak diganti oleh rilis di luar hak lisensi, dihapus saat pusat menonaktifkannya, dan kembali saat versi lama dipilih. Katalog lokal bermode 0600, ditolak bila tanda tangan rusak, kunci tidak tepercaya, atau berkas dapat dibaca akun lain. |
+| Cache pemindaian | Dengan worker Linux nyata, hasil cache diperiksa ulang ketika hash file masuk katalog dan ketika hash dicabut, tanpa mengubah kunci cache target. Hasil yang sudah sesuai katalog tetap memakai cache. |
+
+Seluruh suite regresi keamanan HS026, test agent dengan worker, dan `npm run check` lulus di Ubuntu 26.04 WSL dan Windows. Katalog nyata belum diuji karena belum ada sumber hash; pengujian memakai hash konten sintetis.

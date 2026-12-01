@@ -190,6 +190,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/v1/signatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ambil katalog signature hash terpilih */
+        get: operations["downloadSignatureCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/v1/targets/{id}": {
         parameters: {
             query?: never;
@@ -1885,7 +1902,7 @@ export interface components {
             data_at?: components["schemas"]["DateTime"];
             key_id: string;
             /** @enum {string} */
-            kind: "rules" | "advisory" | "software";
+            kind: "rules" | "signatures" | "advisory" | "software";
             minimum_engine_version: string;
             payload_bytes: number;
             provenance: string;
@@ -1910,7 +1927,7 @@ export interface components {
             channel: string;
             expected_active_id: components["schemas"]["Id"] | "";
             /** @enum {string} */
-            kind: "rules" | "software";
+            kind: "rules" | "signatures" | "software";
             target_id?: components["schemas"]["Id"];
         };
         Upload: {
@@ -2615,6 +2632,47 @@ export interface operations {
                 };
             };
             /** @description Aturan bawaan dipilih. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Paket belum berubah. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    downloadSignatureCatalog: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Tidak ada katalog signature yang dipilih; agent menghapus katalog lokal. */
             204: {
                 headers: {
                     [name: string]: unknown;

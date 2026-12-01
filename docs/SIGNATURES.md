@@ -36,7 +36,16 @@ heemalscan-update-package pack --kind signatures --channel malware-hashes \
   --private-key "$UPDATE_SIGNING_KEY" --payload catalog.txt --out signatures.hsupdate
 ```
 
-Status: paket dapat dikemas dan diverifikasi offline, dan pencocokan tersedia sebagai fungsi `detect.SignatureSet`. Impor ke pusat (HTTP 501 `update_unsupported`), penyimpanan, distribusi ke agent, serta pemanggilan setelah inspeksi pada agent dan upload belum tersambung. Sambungan itu adalah langkah berikutnya sebelum katalog berpengaruh pada pemindaian.
+### Alur di pusat dan agent
+
+Terapkan migrasi `0018_signature_catalogs.sql`. Admin mengimpor `.hsupdate` katalog di **Pembaruan**; pusat memeriksa tanda tangan, versi, isi katalog, dan hak `paid_rules`, lalu menyimpan hingga tiga rilis katalog. **Pembaruan** dapat memilih ulang versi tersimpan atau menonaktifkan katalog.
+
+- Upload dashboard: setelah worker selesai dan hash cocok dengan hash staging, pusat mencocokkan SHA-256 file dengan katalog terpilih. Hasil parse katalog disimpan di memori per amplop.
+- Agent: agent mengambil katalog lewat `GET /agent/v1/signatures` (mTLS, ETag), memverifikasi tanda tangan dan hak lisensi, lalu menyimpannya sebagai `signatures.hsupdate` (mode 0600) di direktori identitas, terpisah dari antrean SQLite. Rilis di luar hak lisensi tidak dipasang dan katalog lama tetap dipakai. Respons 204 menghapus katalog lokal.
+- Pemindaian agent: katalog diverifikasi ulang sebelum setiap pemindaian atau penyegaran watcher, dan hasil parse disimpan per digest. Pencocokan dilakukan setelah worker mengembalikan hash. Katalog tidak masuk kunci cache target; hasil cache hanya diperiksa ulang bila status katalog untuk hash file itu berubah (hash baru masuk atau dicabut).
+- Karantina otomatis tetap mengikuti kebijakan target. Temuan katalog memenuhi syarat `quarantine_candidate` hanya untuk file utama yang diperiksa lengkap. Bukti karantina mencatat `signature.exact-hash` beserta versi paket aturan, bukan versi katalog.
+
+Katalog belum berisi hash nyata. Isinya menunggu sumber dengan lisensi dan provenance yang jelas.
 
 ## Menyusun signature hash
 

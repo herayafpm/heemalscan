@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"heemalscan.local/heemalscan/internal/detect"
 	"heemalscan.local/heemalscan/internal/filepipe"
 	"heemalscan.local/heemalscan/internal/vulnerabilities"
 	"heemalscan.local/heemalscan/internal/workerbox"
@@ -68,6 +69,12 @@ func (s *Service) inspect(ctx context.Context, work lease) filepipe.Result {
 			return filepipe.Result{Status: "failed", Reason: "rules_unavailable"}
 		}
 	}
+	var catalog *detect.SignatureSet
+	if s.options.Signatures != nil {
+		if catalog, err = s.options.Signatures(ctx); err != nil {
+			return filepipe.Result{Status: "failed", Reason: "rules_unavailable"}
+		}
+	}
 	result, err := workerbox.InspectUpload(ctx, file, options, work.name, limits)
 	switch {
 	case errors.Is(err, workerbox.ErrDisk):
@@ -80,6 +87,10 @@ func (s *Service) inspect(ctx context.Context, work lease) filepipe.Result {
 		return filepipe.Result{Status: "failed", Reason: "upload_hash_mismatch"}
 	case result.Status == "inspected" && result.SHA256 != work.digest:
 		return filepipe.Result{Status: "failed", Reason: "upload_hash_mismatch"}
+	}
+	// Katalog dicocokkan di pusat terhadap hash yang sudah dibandingkan dengan hash staging.
+	if result.Analysis != nil && result.SHA256 != "" {
+		catalog.Apply(result.Analysis, result.SHA256)
 	}
 	return result
 }

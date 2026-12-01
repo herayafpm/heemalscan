@@ -26,6 +26,7 @@ function message(error: unknown) {
 
 const channels: Record<string, string> = {
   baseline: 'Aturan pemindaian',
+  'malware-hashes': 'Katalog signature malware',
   'server-linux-amd64': 'Software pusat Linux amd64',
   'agent-linux-amd64': 'Software agent Linux amd64',
 }
@@ -121,6 +122,9 @@ export default function UpdatesPage() {
 
   const selectedRule = data?.items.find(
     (item) => item.manifest.kind === 'rules' && item.active,
+  )
+  const selectedCatalog = data?.items.find(
+    (item) => item.manifest.kind === 'signatures' && item.active,
   )
   return (
     <div className="account-shell">
@@ -232,6 +236,27 @@ export default function UpdatesPage() {
               ) : (
                 <p>Aturan bawaan dipilih.</p>
               )}
+              {selectedCatalog ? (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    setConfirm({
+                      data: {
+                        kind: 'signatures',
+                        channel: 'malware-hashes',
+                        expected_active_id: selectedCatalog.id,
+                      },
+                      label: 'pemindaian tanpa katalog signature',
+                    })
+                  }
+                >
+                  Nonaktifkan katalog signature
+                </button>
+              ) : (
+                <p>Katalog signature malware tidak aktif.</p>
+              )}
               <p>
                 Paket software yang dipilih tersedia untuk dipasang lewat
                 installer.
@@ -261,6 +286,7 @@ export default function UpdatesPage() {
                     <div className="settings-actions">
                       {!item.active &&
                         (m.kind === 'rules' ||
+                          m.kind === 'signatures' ||
                           (m.kind === 'software' && selected)) && (
                           <button
                             type="button"

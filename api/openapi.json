@@ -3744,6 +3744,64 @@
           }
         }
       }
+    },
+    "/agent/v1/signatures": {
+      "get": {
+        "operationId": "downloadSignatureCatalog",
+        "summary": "Ambil katalog signature hash terpilih",
+        "security": [
+          {
+            "agentMTLS": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Tidak ada katalog signature yang dipilih; agent menghapus katalog lokal."
+          },
+          "304": {
+            "description": "Paket belum berubah."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -7401,7 +7459,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["rules", "advisory", "software"]
+            "enum": ["rules", "signatures", "advisory", "software"]
           },
           "channel": {
             "type": "string"
@@ -7456,7 +7514,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "enum": ["rules", "software"]
+            "enum": ["rules", "signatures", "software"]
           },
           "channel": {
             "type": "string"

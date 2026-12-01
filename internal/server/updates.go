@@ -104,8 +104,14 @@ func registerUpdatePackages(mux *http.ServeMux, authentication *auth.Service, up
 }
 
 func registerRuleDelivery(mux *http.ServeMux, a agentRoutes, updates *updatepkg.Service) {
-	mux.HandleFunc("/agent/v1/rules", a.authenticated(http.MethodGet, func(w http.ResponseWriter, r *http.Request, _ agents.Principal) {
-		blob, err := updates.RulePackage(r.Context())
+	mux.HandleFunc("/agent/v1/rules", a.authenticated(http.MethodGet, deliverPackage(updates.RulePackage)))
+	mux.HandleFunc("/agent/v1/signatures", a.authenticated(http.MethodGet, deliverPackage(updates.SignaturePackage)))
+}
+
+// deliverPackage mengirim amplop bertanda tangan apa adanya; agent memverifikasi sendiri tanda tangan dan hak lisensi.
+func deliverPackage(selected func(context.Context) ([]byte, error)) func(http.ResponseWriter, *http.Request, agents.Principal) {
+	return func(w http.ResponseWriter, r *http.Request, _ agents.Principal) {
+		blob, err := selected(r.Context())
 		if err != nil {
 			writeUpdateError(w, err)
 			return
@@ -123,7 +129,7 @@ func registerRuleDelivery(mux *http.ServeMux, a agentRoutes, updates *updatepkg.
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
 		_, _ = w.Write(blob)
-	}))
+	}
 }
 
 func writeUpdateError(w http.ResponseWriter, err error) {
@@ -143,8 +149,6 @@ func writeUpdateError(w http.ResponseWriter, err error) {
 		writeError(w, 409, "update_conflict", "Versi aktif berubah atau revisi rilis sudah disusul.")
 	case errors.Is(err, updatepkg.ErrNotFound):
 		writeError(w, 404, "update_not_found", "Paket tidak tersedia.")
-	case errors.Is(err, updatepkg.ErrUnsupported):
-		writeError(w, 501, "update_unsupported", "Jenis paket ini belum dapat diimpor ke pusat.")
 	case errors.Is(err, updatepkg.ErrInvalid), errors.Is(err, advisories.ErrInvalid):
 		writeError(w, 400, "invalid_update", "Format atau isi paket tidak valid.")
 	default:

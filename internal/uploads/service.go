@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"heemalscan.local/heemalscan/internal/auth"
+	"heemalscan.local/heemalscan/internal/detect"
 	"heemalscan.local/heemalscan/internal/filepipe"
 	"heemalscan.local/heemalscan/internal/targetpath"
 	"heemalscan.local/heemalscan/internal/vulnerabilities"
@@ -38,6 +39,7 @@ type Options struct {
 	FileMiB     int
 	QuotaMiB    int
 	Rules       func(context.Context) ([]byte, error)
+	Signatures  func(context.Context) (*detect.SignatureSet, error)
 	AssessImage func(context.Context, *filepipe.ImageArchive) (*vulnerabilities.ImageAssessment, error)
 }
 

@@ -32,6 +32,12 @@ const statusLabels: Record<string, string> = {
   failed: 'Gagal',
 }
 
+const severityLabels: Record<string, string> = {
+  medium: 'sedang',
+  high: 'tinggi',
+  critical: 'kritis',
+}
+
 const blank: Input = {
   kind: 'webhook',
   name: '',
@@ -40,6 +46,31 @@ const blank: Input = {
   min_severity: 'high',
   include_paths: false,
   settings: {},
+}
+
+const failureLabels: Record<string, string> = {
+  blocked_address: 'alamat tujuan diblokir',
+  tls: 'sertifikat server tidak dipercaya',
+  timeout: 'server tujuan tidak merespons',
+  network: 'tidak dapat terhubung ke server tujuan',
+  invalid_url: 'URL webhook tidak valid',
+  payload: 'pesan tidak dapat disusun',
+  unsupported: 'jenis saluran tidak didukung',
+  smtp_auth: 'server SMTP menolak nama pengguna atau kata sandi',
+  starttls_unavailable: 'server SMTP tidak menawarkan STARTTLS',
+  channel_unreadable:
+    'rahasia saluran tidak terbaca; isi ulang kata sandi atau buat kunci baru',
+}
+
+function failure(code: string) {
+  const label =
+    failureLabels[code] ??
+    (code.startsWith('http_')
+      ? `penerima membalas HTTP ${code.slice(5)}`
+      : code.startsWith('smtp_')
+        ? `server SMTP membalas kode ${code.slice(5)}`
+        : '')
+  return label ? `${label} (${code})` : code
 }
 
 function message(error: unknown) {
@@ -241,7 +272,7 @@ export default function NotificationsPage() {
                 <p>{destination(channel)}</p>
                 <p>
                   {channel.events.map((item) => eventLabels[item]).join(', ')}
-                  {' · '}Tingkat minimum {channel.min_severity}
+                  {' · '}Tingkat minimum {severityLabels[channel.min_severity]}
                   {channel.include_paths && ' · Menyertakan jalur berkas'}
                 </p>
                 <div className="settings-actions">
@@ -261,7 +292,7 @@ export default function NotificationsPage() {
                           return `Pesan uji terkirim ke ${channel.name}.`
                         throw new AuthRequestError(
                           502,
-                          `Pesan uji gagal (${result.code}). Periksa alamat, sertifikat, atau kredensial.`,
+                          `Pesan uji gagal: ${failure(result.code ?? '')}.`,
                         )
                       })
                     }
@@ -292,7 +323,13 @@ export default function NotificationsPage() {
                       type="button"
                       className="button button-secondary"
                       disabled={busy}
-                      onClick={() =>
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Buat kunci baru untuk ${channel.name}? Kunci lama langsung tidak berlaku dan penerima webhook perlu diperbarui.`,
+                          )
+                        )
+                          return
                         void act(async () => {
                           const result = await apiRequest<Result>(
                             `notification-channels/${channel.id}/rotate-secret`,
@@ -305,7 +342,7 @@ export default function NotificationsPage() {
                           setSecret(result.secret ?? '')
                           return 'Kunci webhook baru dibuat. Kunci lama tidak berlaku lagi.'
                         })
-                      }
+                      }}
                     >
                       Buat kunci baru
                     </button>
@@ -592,14 +629,18 @@ export default function NotificationsPage() {
                         <td>{formatDate(item.created_at)}</td>
                         <td>{names.get(item.channel_id) ?? '—'}</td>
                         <td>
-                          {item.event}
-                          <small>Tingkat {item.severity}</small>
+                          {eventLabels[item.event.split('.')[0]] ?? 'Uji kirim'}
+                          <small>
+                            {item.event} · tingkat{' '}
+                            {severityLabels[item.severity] ?? item.severity}
+                          </small>
                         </td>
                         <td>
                           {statusLabels[item.status]}
                           <small>
                             {item.attempts} percobaan
-                            {item.last_error && ` · ${item.last_error}`}
+                            {item.last_error &&
+                              ` · ${failure(item.last_error)}`}
                             {item.status === 'pending' &&
                               ` · berikutnya ${formatDate(item.next_attempt_at)}`}
                           </small>

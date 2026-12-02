@@ -73,7 +73,22 @@ Respons 2xx dianggap terkirim. Respons 408, 429, 5xx, galat jaringan, waktu habi
 
 Isi server SMTP, port, keamanan (`starttls` untuk port 587 atau `tls` untuk port 465), nama pengguna, kata sandi, alamat pengirim, dan hingga sepuluh penerima. Pusat mewajibkan TLS: server yang tidak menawarkan STARTTLS ditolak dengan kode `starttls_unavailable`, dan autentikasi PLAIN hanya dikirim setelah TLS aktif. Pesan berupa teks biasa UTF-8 dengan waktu dalam WIB. Saat mengubah saluran email, kosongkan kata sandi untuk mempertahankan nilai lama.
 
-Kode kegagalan SMTP: `smtp_auth` untuk kredensial ditolak, `smtp_5xx` untuk penolakan permanen, `smtp_4xx` untuk kegagalan sementara yang dicoba ulang.
+Kode kegagalan SMTP: `smtp_auth` untuk kredensial ditolak (balasan 530, 534, atau 535), `starttls_unavailable` untuk server tanpa STARTTLS, dan `smtp_` diikuti kode balasan server untuk penolakan lain, misalnya `smtp_550` (permanen) atau `smtp_451` (sementara, dicoba ulang).
+
+## Kode kegagalan
+
+Halaman **Notifikasi** menampilkan arti kode berikut di riwayat pengiriman dan hasil **Kirim uji**.
+
+| Kode | Arti | Dicoba ulang |
+| --- | --- | --- |
+| `http_NNN` | Penerima webhook membalas status HTTP `NNN` | Hanya 408, 429, dan 5xx |
+| `network` | Tidak dapat terhubung ke server tujuan | Ya |
+| `timeout` | Server tujuan tidak merespons | Ya |
+| `tls` | Sertifikat server tidak dipercaya | Ya |
+| `blocked_address` | Alamat tujuan link-local, multicast, atau tidak spesifik | Tidak |
+| `invalid_url` | URL webhook tidak valid | Tidak |
+| `smtp_auth`, `starttls_unavailable`, `smtp_NNN` | Lihat bagian Email | `smtp_4xx` saja |
+| `channel_unreadable` | Rahasia saluran tidak terbaca setelah `HEEMALSCAN_AUTH_KEY` berganti | Tidak |
 
 ## Pengiriman dan percobaan ulang
 

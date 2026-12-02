@@ -474,3 +474,16 @@ Aturan pola kini dapat memakai `window` 2–8 baris. Uji unit memeriksa sinyal p
 Uji unit awal menemukan `assert($ready)` yang diikuti `$_GET` pada baris berikutnya ikut ditandai. `assert` kemudian dipisah ke aturan satu baris. Kebisingan diukur pada 6.601 berkas `node_modules` projek dan 8.139 berkas cache modul Go dengan baseline 1.1.0 dan 1.2.0; jumlah temuan per aturan identik, sehingga jendela tidak menambah temuan pada kode pihak ketiga tersebut. Korpus ini didominasi JavaScript dan Go, jadi kebisingan pada basis kode PHP dan Python besar belum terukur.
 
 Sampel uji yang menyerupai webshell disusun dari penanda saat runtime. Windows Defender memblokir berkas test yang memuat pola tersebut secara literal.
+
+## Validasi notifikasi keluar HS036
+
+| Aspek | Hasil |
+| --- | --- |
+| Validasi saluran | Uji unit menolak URL bukan HTTPS, URL dengan kredensial, peristiwa asing atau ganda, tingkat di bawah sedang, nama dengan baris baru, penerima email dengan CR/LF, host berisi port, dan mode keamanan SMTP tanpa TLS. |
+| Webhook | Server HTTPS uji menerima header peristiwa, stempel waktu, dan tanda tangan HMAC yang cocok. Payload tidak memuat `link_path` dan memuat tautan dashboard. Status 500 dan 429 dicoba ulang; 400 dan redirect 302 langsung gagal. Alamat metadata `169.254.169.254` diblokir dan sertifikat tidak tepercaya gagal sebagai `tls`. |
+| Email | Server SMTP uji dengan STARTTLS dan TLS langsung menerima autentikasi PLAIN hanya setelah TLS, dua penerima, waktu WIB, dan tautan dashboard. Judul berisi CR/LF tidak dapat menyisipkan header. Server tanpa STARTTLS ditolak. |
+| Rahasia | Rahasia terikat ke ID saluran dan tidak dapat dibuka untuk saluran lain. Uji PostgreSQL memastikan kunci webhook dan kata sandi SMTP tidak tersimpan sebagai teks biasa, tidak muncul di API daftar, dan tidak tercatat di audit. |
+| Pengumpulan dan pengiriman | Dengan PostgreSQL 18, lima peristiwa (temuan agent tinggi, karantina, agent terlambat, dua kerentanan yang dirangkum, pengingat lisensi tujuh hari) terkirim ke webhook dengan tanda tangan valid; temuan rendah tidak dikirim; jalur berkas tidak ikut saat opsi nonaktif. Pengumpulan ulang tidak menggandakan pengiriman. Respons 502 menyimpan status menunggu, satu percobaan, kode `http_502`, dan jadwal ulang. |
+| Pengelolaan | Viewer ditolak. Uji kirim sampai ke webhook. Perubahan dan penghapusan memeriksa versi, rotasi kunci menghasilkan kunci baru, rotasi untuk saluran email ditolak, penghapusan ikut menghapus riwayat, dan audit mencatat pembuatan, perubahan, rotasi, serta uji kirim. |
+
+Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan ke job `database` di CI. Pengiriman ke layanan email atau webhook pihak ketiga yang sebenarnya belum diuji; pengujian memakai server HTTPS dan SMTP lokal.

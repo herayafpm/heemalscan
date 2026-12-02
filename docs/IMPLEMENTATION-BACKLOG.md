@@ -320,9 +320,13 @@ Status mekanisme selesai. Format katalog `HSSIG1` (250.000 entri, 24 MiB), paket
 
 Status selesai. Aturan pola dapat memakai jendela 2–8 baris berurutan. Baseline `1.2.0` memasang jendela tiga baris pada lima belas aturan berkeyakinan sedang atau rendah dan memisahkan `assert` ke aturan satu baris. [Hasil uji](VALIDATION.md#validasi-deteksi-lintas-baris-hs035)
 
+### HS036 Notifikasi keluar
+
+Status selesai. Admin mengatur saluran webhook HTTPS bertanda tangan HMAC-SHA256 dan email SMTP dengan TLS wajib di halaman **Notifikasi**. Peristiwa temuan agent, karantina, agent terlambat, kerentanan, rencana perbaikan, dan lisensi diantrekan per saluran dengan dedup dan percobaan ulang bertahap. [Panduan](NOTIFICATIONS.md) · [Hasil uji](VALIDATION.md#validasi-notifikasi-keluar-hs036)
+
 ## Di luar gate MVP
 
-Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, installer ARM64, integrasi Git, email/webhook, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan.
+Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, installer ARM64, integrasi Git, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan.
 
 ## Checklist sebelum kode fitur pertama
 

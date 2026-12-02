@@ -724,6 +724,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notification-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar saluran notifikasi dan pengiriman terbaru */
+        get: operations["listNotificationChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hapus saluran beserta riwayat pengirimannya */
+        post: operations["deleteNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/{id}/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Buat kunci HMAC webhook baru */
+        post: operations["rotateNotificationSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kirim pesan uji ke saluran */
+        post: operations["testNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ubah saluran notifikasi
+         * @description Kata sandi SMTP kosong mempertahankan nilai lama. Jenis saluran tidak dapat diubah.
+         */
+        post: operations["updateNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-channels/create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buat saluran notifikasi
+         * @description Untuk webhook, kunci HMAC dibuat server dan hanya dikembalikan sekali.
+         */
+        post: operations["createNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quarantine": {
         parameters: {
             query?: never;
@@ -1598,6 +1706,80 @@ export interface components {
             code: string;
             /** @enum {string} */
             method: "totp" | "recovery_code";
+        };
+        NotificationChannel: {
+            created_at: components["schemas"]["DateTime"];
+            enabled: boolean;
+            events: ("finding" | "quarantine" | "agent" | "vulnerability" | "remediation" | "license")[];
+            id: components["schemas"]["Id"];
+            include_paths: boolean;
+            /** @enum {string} */
+            kind: "webhook" | "email";
+            /** @enum {string} */
+            min_severity: "medium" | "high" | "critical";
+            name: string;
+            settings: components["schemas"]["NotificationSettings"];
+            updated_at: components["schemas"]["DateTime"];
+            version: number;
+        };
+        NotificationChannelInput: {
+            enabled: boolean;
+            events: ("finding" | "quarantine" | "agent" | "vulnerability" | "remediation" | "license")[];
+            expected_version?: number;
+            include_paths: boolean;
+            /** @enum {string} */
+            kind: "webhook" | "email";
+            /** @enum {string} */
+            min_severity: "medium" | "high" | "critical";
+            name: string;
+            password?: string;
+            settings: components["schemas"]["NotificationSettings"];
+        };
+        NotificationChannelList: {
+            deliveries: components["schemas"]["NotificationDelivery"][];
+            items: components["schemas"]["NotificationChannel"][];
+        };
+        NotificationChannelResult: {
+            channel: components["schemas"]["NotificationChannel"];
+            /** @description Kunci HMAC webhook baru; kosong untuk email. */
+            secret?: string;
+        };
+        NotificationDelivery: {
+            attempts: number;
+            channel_id: components["schemas"]["Id"];
+            created_at: components["schemas"]["DateTime"];
+            event: string;
+            id: components["schemas"]["Id"];
+            last_error?: string;
+            next_attempt_at: components["schemas"]["DateTime"];
+            sent_at?: components["schemas"]["DateTime"];
+            /** @enum {string} */
+            severity: "medium" | "high" | "critical";
+            /** @enum {string} */
+            status: "pending" | "sent" | "failed";
+        };
+        /** @description Webhook memakai url. Email memakai host, port, security, username, from, dan to. */
+        NotificationSettings: {
+            /** Format: email */
+            from?: string;
+            host?: string;
+            /** Format: uri */
+            link_base?: string;
+            port?: number;
+            /** @enum {string} */
+            security?: "starttls" | "tls";
+            to?: string[];
+            /** Format: uri */
+            url?: string;
+            username?: string;
+        };
+        NotificationTestResult: {
+            code?: string;
+            /** @enum {string} */
+            result: "sent" | "failed";
+        };
+        NotificationVersion: {
+            expected_version: number;
         };
         ObservationBatch: {
             items: components["schemas"]["ReportedObservation"][];
@@ -3610,6 +3792,186 @@ export interface operations {
             403: components["responses"]["Error403"];
             409: components["responses"]["Error409"];
             413: components["responses"]["Error413"];
+            415: components["responses"]["Error415"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listNotificationChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelList"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    deleteNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationVersion"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    rotateNotificationSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationVersion"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    testNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hasil pengiriman uji. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTestResult"];
+                };
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationChannelInput"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createNotificationChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationChannelInput"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
             415: components["responses"]["Error415"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

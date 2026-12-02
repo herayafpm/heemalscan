@@ -3802,6 +3802,344 @@
           }
         }
       }
+    },
+    "/api/v1/notification-channels": {
+      "get": {
+        "operationId": "listNotificationChannels",
+        "summary": "Daftar saluran notifikasi dan pengiriman terbaru",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "admin",
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/notification-channels/create": {
+      "post": {
+        "operationId": "createNotificationChannel",
+        "summary": "Buat saluran notifikasi",
+        "description": "Untuk webhook, kunci HMAC dibuat server dan hanya dikembalikan sekali.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/notification-channels/{id}/update": {
+      "post": {
+        "operationId": "updateNotificationChannel",
+        "summary": "Ubah saluran notifikasi",
+        "description": "Kata sandi SMTP kosong mempertahankan nilai lama. Jenis saluran tidak dapat diubah.",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/notification-channels/{id}/delete": {
+      "post": {
+        "operationId": "deleteNotificationChannel",
+        "summary": "Hapus saluran beserta riwayat pengirimannya",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Operasi berhasil."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/notification-channels/{id}/rotate-secret": {
+      "post": {
+        "operationId": "rotateNotificationSecret",
+        "summary": "Buat kunci HMAC webhook baru",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationVersion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationChannelResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error415"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/notification-channels/{id}/test": {
+      "post": {
+        "operationId": "testNotificationChannel",
+        "summary": "Kirim pesan uji ke saluran",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hasil pengiriman uji.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationTestResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6040,6 +6378,288 @@
           "action",
           "evidence"
         ]
+      },
+      "NotificationSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Webhook memakai url. Email memakai host, port, security, username, from, dan to.",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "host": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "security": {
+            "type": "string",
+            "enum": ["starttls", "tls"]
+          },
+          "username": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "email"
+          },
+          "to": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "format": "email"
+            }
+          },
+          "link_base": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "NotificationChannelInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["webhook", "email"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "finding",
+                "quarantine",
+                "agent",
+                "vulnerability",
+                "remediation",
+                "license"
+              ]
+            }
+          },
+          "min_severity": {
+            "type": "string",
+            "enum": ["medium", "high", "critical"]
+          },
+          "include_paths": {
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/NotificationSettings"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 512,
+            "writeOnly": true
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "enabled",
+          "events",
+          "min_severity",
+          "include_paths",
+          "settings"
+        ]
+      },
+      "NotificationChannel": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["webhook", "email"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 6,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "finding",
+                "quarantine",
+                "agent",
+                "vulnerability",
+                "remediation",
+                "license"
+              ]
+            }
+          },
+          "min_severity": {
+            "type": "string",
+            "enum": ["medium", "high", "critical"]
+          },
+          "include_paths": {
+            "type": "boolean"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/NotificationSettings"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "enabled",
+          "events",
+          "min_severity",
+          "include_paths",
+          "settings",
+          "version",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "NotificationDelivery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "channel_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "event": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["medium", "high", "critical"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "sent", "failed"]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "next_attempt_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "sent_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "id",
+          "channel_id",
+          "event",
+          "severity",
+          "status",
+          "attempts",
+          "created_at",
+          "next_attempt_at"
+        ]
+      },
+      "NotificationChannelList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationChannel"
+            }
+          },
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationDelivery"
+            }
+          }
+        },
+        "required": ["items", "deliveries"]
+      },
+      "NotificationChannelResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/NotificationChannel"
+          },
+          "secret": {
+            "type": "string",
+            "description": "Kunci HMAC webhook baru; kosong untuk email."
+          }
+        },
+        "required": ["channel"]
+      },
+      "NotificationVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": ["expected_version"]
+      },
+      "NotificationTestResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": ["sent", "failed"]
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": ["result"]
       },
       "UploadAnalysis": {
         "type": "object",

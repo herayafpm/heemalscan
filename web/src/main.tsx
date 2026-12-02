@@ -15,6 +15,7 @@ import VulnerabilitiesPage from './VulnerabilitiesPage'
 import RemediationPage from './RemediationPage'
 import LicensePage from './LicensePage'
 import UpdatesPage from './UpdatesPage'
+import NotificationsPage from './NotificationsPage'
 import './styles.css'
 
 const page = window.location.pathname
@@ -49,6 +50,8 @@ createRoot(document.getElementById('root')!).render(
       <LicensePage />
     ) : page === '/pembaruan' ? (
       <UpdatesPage />
+    ) : page === '/notifikasi' ? (
+      <NotificationsPage />
     ) : (
       <App />
     )}

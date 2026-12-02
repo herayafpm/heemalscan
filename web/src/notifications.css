@@ -1,0 +1,48 @@
+.notify-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #dce6de;
+  border-radius: 6px;
+}
+
+.notify-checks legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.settings-main .notify-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.settings-main .notify-check input {
+  width: auto;
+  margin: 0;
+}
+
+.notify-secret {
+  padding: 14px 16px;
+  border: 1px solid #c9a94b;
+  border-radius: 6px;
+  background: #fffaf0;
+}
+
+.notify-secret code {
+  display: block;
+  margin-top: 8px;
+  padding: 8px;
+  background: white;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.notify-hint {
+  margin: 0;
+  color: #465e51;
+  font-weight: 400;
+}

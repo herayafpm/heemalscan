@@ -181,6 +181,10 @@ export default function App() {
             <Icon name="refresh" />
             Pembaruan
           </a>
+          <a className="nav-item" href="/notifikasi">
+            <Icon name="clock" />
+            Notifikasi
+          </a>
           <a className="nav-item" href="/karantina">
             <Icon name="box" />
             Karantina

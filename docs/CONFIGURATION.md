@@ -20,9 +20,9 @@ Pengisian tujuan backup mengubah status menjadi menunggu verifikasi. Aktivasi te
 
 Setiap katalog pengaturan menyertakan `runtime` dengan nilai `applied`, `partial`, atau `pending`. Dashboard menampilkan status ini pada pilihan dan detail pengaturan.
 
-- `applied`: nilai dipakai runtime, yaitu zona waktu dasbor, batas CPU/memori/disk/timeout/arsip, stabilitas dan rekonsiliasi, pengecualian path, mode serta kuota karantina, ambang agent tidak aktif, jadwal advisori, dan pembersihan audit berdasarkan `storage.audit_retention_days` (dijalankan berkala setiap jam).
+- `applied`: nilai dipakai runtime, yaitu zona waktu dasbor, batas CPU/memori/disk/timeout/arsip, stabilitas dan rekonsiliasi, pengecualian path, mode serta kuota karantina, ambang agent tidak aktif, jadwal advisori, pembersihan audit berdasarkan `storage.audit_retention_days` (dijalankan berkala setiap jam), serta retry job `agent.retry_initial_seconds`, `agent.retry_max_seconds`, dan `agent.retry_max_attempts`. Backoff retry mengikuti nilai efektif saat kegagalan atau lease habis, sedangkan batas percobaan disalin ke job baru saat dibuat.
 - `partial`: tidak ada pengaturan katalog yang berstatus ini saat ini.
-- `pending`: nilai disimpan dan diaudit tetapi belum dipakai penuh oleh runtime, yaitu `scan.full_scan_concurrency_per_agent`, `scan.file_worker_concurrency_per_agent`, `agent.heartbeat_seconds` (heartbeat agent masih satu menit), `agent.offline_spool_quota_mib`, `agent.retry_max_attempts`, `agent.retry_initial_seconds`, `agent.retry_max_seconds`, `storage.quota_warning_percentages`, `storage.scan_detail_retention_days`, `storage.operational_log_retention_days`, `backup.destination`, `backup.interval_hours_after_setup`, dan `backup.retain_successful_snapshots`.
+- `pending`: nilai disimpan dan diaudit tetapi belum dipakai penuh oleh runtime, yaitu `scan.full_scan_concurrency_per_agent`, `scan.file_worker_concurrency_per_agent`, `agent.heartbeat_seconds` (heartbeat agent masih satu menit), `agent.offline_spool_quota_mib`, `storage.quota_warning_percentages`, `storage.scan_detail_retention_days`, `storage.operational_log_retention_days`, `backup.destination`, `backup.interval_hours_after_setup`, dan `backup.retain_successful_snapshots`.
 
 Nilai `ui.timezone` berlaku pada pemuatan halaman dasbor berikutnya; halaman yang sudah terbuka mengikuti zona waktu saat dimuat.
 

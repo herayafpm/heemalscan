@@ -55,6 +55,7 @@ func (s *Service) Receive(ctx context.Context, agent string, batch agentlink.Eve
 		events = append(events, item)
 	}
 	out := agentlink.EventAck{EventIDs: make([]string, 0, len(events))}
+	retry := s.policy(ctx, agent)
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var locked string
 		err := tx.QueryRow(ctx, `SELECT id::text FROM heemalscan.agents WHERE id=$1 AND revoked_at IS NULL FOR UPDATE`, agent).Scan(&locked)
@@ -65,7 +66,7 @@ func (s *Service) Receive(ctx context.Context, agent string, batch agentlink.Eve
 			return err
 		}
 		for _, event := range events {
-			disposition, err := receiveEvent(ctx, tx, agent, event)
+			disposition, err := receiveEvent(ctx, tx, agent, event, retry)
 			if err != nil {
 				return err
 			}
@@ -82,7 +83,7 @@ func (s *Service) Receive(ctx context.Context, agent string, batch agentlink.Eve
 	return out, nil
 }
 
-func receiveEvent(ctx context.Context, tx pgx.Tx, agent string, event agentlink.Event) (string, error) {
+func receiveEvent(ctx context.Context, tx pgx.Tx, agent string, event agentlink.Event, retry RetryPolicy) (string, error) {
 	body, err := json.Marshal(event)
 	if err != nil {
 		return "", err
@@ -113,7 +114,7 @@ func receiveEvent(ctx context.Context, tx pgx.Tx, agent string, event agentlink.
 	if event.Kind == "job_result" {
 		_, err = applyProgress(ctx, tx, agent, p.JobID, event.TargetID, agentlink.Progress{
 			Attempt: p.Attempt, Token: p.Token, Status: p.Status, ErrorCode: p.ErrorCode, FilesProcessed: p.FilesProcessed,
-		})
+		}, retry)
 	} else {
 		err = putScheduleResult(ctx, tx, agent, event)
 	}

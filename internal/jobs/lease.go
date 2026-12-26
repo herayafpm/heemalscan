@@ -110,16 +110,17 @@ func (s *Service) Progress(ctx context.Context, agent, id string, p agentlink.Pr
 	if !agentlink.IDPattern.MatchString(id) || !validProgress(p) {
 		return agentlink.ProgressAck{}, ErrInvalid
 	}
+	retry := s.policy(ctx, agent)
 	var ack agentlink.ProgressAck
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var err error
-		ack, err = applyProgress(ctx, tx, agent, id, "", p)
+		ack, err = applyProgress(ctx, tx, agent, id, "", p, retry)
 		return err
 	})
 	return ack, err
 }
 
-func applyProgress(ctx context.Context, tx pgx.Tx, agent, id, target string, p agentlink.Progress) (agentlink.ProgressAck, error) {
+func applyProgress(ctx context.Context, tx pgx.Tx, agent, id, target string, p agentlink.Progress, retry RetryPolicy) (agentlink.ProgressAck, error) {
 	var status string
 	var deadline, now time.Time
 	var maxAttempts int
@@ -177,21 +178,14 @@ func applyProgress(ctx context.Context, tx pgx.Tx, agent, id, target string, p a
 		return agentlink.ProgressAck{}, err
 	}
 	if p.Status == "failed" && p.ErrorCode == "temporary_unavailable" && !ack.CancelRequested && p.Attempt < maxAttempts &&
-		deadline.After(now.Add(backoff(p.Attempt))) {
-		return ack, requeue(ctx, tx, id, p.Attempt, now)
+		deadline.After(now.Add(backoff(retry, p.Attempt))) {
+		return ack, requeue(ctx, tx, id, p.Attempt, now, retry)
 	}
 	return ack, finish(ctx, tx, id, p.Status, p.ErrorCode, now)
 }
 
-func backoff(attempt int) time.Duration {
-	if attempt > 6 {
-		return 5 * time.Minute
-	}
-	return (5 * time.Second) << max(0, attempt-1)
-}
-
-func requeue(ctx context.Context, tx pgx.Tx, id string, attempt int, now time.Time) error {
-	_, err := tx.Exec(ctx, `UPDATE heemalscan.jobs SET status='queued',available_at=$2,finished_at=NULL,error_code=NULL WHERE id=$1`, id, now.Add(backoff(attempt)))
+func requeue(ctx context.Context, tx pgx.Tx, id string, attempt int, now time.Time, retry RetryPolicy) error {
+	_, err := tx.Exec(ctx, `UPDATE heemalscan.jobs SET status='queued',available_at=$2,finished_at=NULL,error_code=NULL WHERE id=$1`, id, now.Add(backoff(retry, attempt)))
 	return err
 }
 
@@ -203,7 +197,7 @@ func finish(ctx context.Context, tx pgx.Tx, id, status, code string, now time.Ti
 func (s *Service) Maintain(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		type expired struct {
-			id               string
+			id, agent        string
 			attempt, maximum int
 			cancel, deadline bool
 		}
@@ -211,8 +205,9 @@ func (s *Service) Maintain(ctx context.Context) error {
 		if err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT j.id::text,COALESCE(a.attempt,0),j.max_attempts,j.cancel_requested_at IS NOT NULL,j.deadline_at<=$1
-			FROM heemalscan.jobs j LEFT JOIN heemalscan.job_attempts a ON a.job_id=j.id AND a.finished_at IS NULL
+		rows, err := tx.Query(ctx, `SELECT j.id::text,t.agent_id::text,COALESCE(a.attempt,0),j.max_attempts,j.cancel_requested_at IS NOT NULL,j.deadline_at<=$1
+			FROM heemalscan.jobs j JOIN heemalscan.targets t ON t.id=j.target_id
+			LEFT JOIN heemalscan.job_attempts a ON a.job_id=j.id AND a.finished_at IS NULL
 			WHERE (j.status='running' AND (a.lease_expires_at<=$1 OR j.deadline_at<=$1))
 			   OR (j.status='queued' AND (j.cancel_requested_at IS NOT NULL OR j.deadline_at<=$1))
 			ORDER BY j.deadline_at LIMIT 100 FOR UPDATE OF j SKIP LOCKED`, now)
@@ -222,7 +217,7 @@ func (s *Service) Maintain(ctx context.Context) error {
 		var items []expired
 		for rows.Next() {
 			var item expired
-			if err := rows.Scan(&item.id, &item.attempt, &item.maximum, &item.cancel, &item.deadline); err != nil {
+			if err := rows.Scan(&item.id, &item.agent, &item.attempt, &item.maximum, &item.cancel, &item.deadline); err != nil {
 				rows.Close()
 				return err
 			}
@@ -233,6 +228,7 @@ func (s *Service) Maintain(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		policies := make(map[string]RetryPolicy)
 		for _, item := range items {
 			if item.attempt > 0 {
 				if _, err := tx.Exec(ctx, `UPDATE heemalscan.job_attempts SET finished_at=$3,error_code='lease_expired'
@@ -248,7 +244,12 @@ func (s *Service) Maintain(ctx context.Context) error {
 			case item.attempt >= item.maximum:
 				err = finish(ctx, tx, item.id, "failed", "lease_expired", now)
 			default:
-				err = requeue(ctx, tx, item.id, item.attempt, now)
+				retry, ok := policies[item.agent]
+				if !ok {
+					retry = s.policy(ctx, item.agent)
+					policies[item.agent] = retry
+				}
+				err = requeue(ctx, tx, item.id, item.attempt, now, retry)
 			}
 			if err != nil {
 				return err

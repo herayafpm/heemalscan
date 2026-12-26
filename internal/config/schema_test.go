@@ -48,8 +48,8 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 			t.Fatalf("field %q missing normalized default", field.Name)
 		}
 	}
-	if counts[RuntimeApplied] != 19 || counts[RuntimePartial] != 0 || counts[RuntimePending] != 13 {
-		t.Fatalf("runtime counts = %#v, want 19 applied, 0 partial, 13 pending", counts)
+	if counts[RuntimeApplied] != 22 || counts[RuntimePartial] != 0 || counts[RuntimePending] != 10 {
+		t.Fatalf("runtime counts = %#v, want 22 applied, 0 partial, 10 pending", counts)
 	}
 	want := map[string]string{
 		"ui.timezone":                            RuntimeApplied,
@@ -57,6 +57,9 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 		"scan.file_worker_concurrency_per_agent": RuntimePending,
 		"agent.heartbeat_seconds":                RuntimePending,
 		"agent.stale_after_seconds":              RuntimeApplied,
+		"agent.retry_max_attempts":               RuntimeApplied,
+		"agent.retry_initial_seconds":            RuntimeApplied,
+		"agent.retry_max_seconds":                RuntimeApplied,
 		"quarantine.auto_enabled":                RuntimeApplied,
 		"storage.audit_retention_days":           RuntimeApplied,
 		"backup.destination":                     RuntimePending,

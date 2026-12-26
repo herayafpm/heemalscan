@@ -13,6 +13,7 @@ import (
 	"heemalscan.local/heemalscan/internal/agentclient"
 	"heemalscan.local/heemalscan/internal/agentlink"
 	"heemalscan.local/heemalscan/internal/auth"
+	"heemalscan.local/heemalscan/internal/config"
 	"heemalscan.local/heemalscan/internal/jobs"
 )
 
@@ -217,4 +218,51 @@ func exerciseJobs(t *testing.T, ctx context.Context, db *pgxpool.Pool, drop *ato
 	if len(next.Items) != 1 || next.Items[0].ID == page.Items[0].ID {
 		t.Fatal("job cursor repeated the first row")
 	}
+
+	retryConfigPath := "/api/v1/configuration/agent?id=" + state.AgentID
+	retryBase := valueOf[config.Revision](t, admin.call(http.MethodGet, retryConfigPath, nil, "", 200))
+	retrySettings := valueOf[config.Revision](t, admin.call(http.MethodPut, retryConfigPath, map[string]any{
+		"expected_version": retryBase.Version,
+		"overrides": map[string]any{
+			"agent.retry_max_attempts":    2,
+			"agent.retry_initial_seconds": 7,
+			"agent.retry_max_seconds":     20,
+		},
+	}, session.CSRFToken, 200))
+	retryJob := valueOf[agentlink.Job](t, makeJob(targetA, "quick", "retry-fixture-0001", 202))
+	var maxAttempts int
+	if err := db.QueryRow(ctx, "SELECT max_attempts FROM heemalscan.jobs WHERE id=$1", retryJob.ID).Scan(&maxAttempts); err != nil || maxAttempts != 2 {
+		t.Fatalf("configured job max_attempts = %d, error %v", maxAttempts, err)
+	}
+	firstRetry := valueOf[agentlink.Lease](t, claim(agentA, 200))
+	if firstRetry.JobID != retryJob.ID || firstRetry.Attempt != 1 {
+		t.Fatal("configured retry job was not claimed on first attempt")
+	}
+	firstFailure := result(firstRetry, agentlink.NewID(), 90002)
+	firstFailure.Payload.ErrorCode = "temporary_unavailable"
+	send(agentA, 200, firstFailure)
+	var retryState, retryCode string
+	var retryMin, retryMax bool
+	if err := db.QueryRow(ctx, `SELECT status, COALESCE(error_code,''),
+		available_at > clock_timestamp() + interval '3 seconds',
+		available_at < clock_timestamp() + interval '10 seconds'
+		FROM heemalscan.jobs WHERE id=$1`, retryJob.ID).Scan(&retryState, &retryCode, &retryMin, &retryMax); err != nil ||
+		retryState != "queued" || retryCode != "" || !retryMin || !retryMax {
+		t.Fatalf("configured retry backoff = %s %q %t %t, error %v", retryState, retryCode, retryMin, retryMax, err)
+	}
+	if _, err := db.Exec(ctx, `UPDATE heemalscan.jobs SET available_at=clock_timestamp()-interval '1 second' WHERE id=$1`, retryJob.ID); err != nil {
+		t.Fatal(err)
+	}
+	secondRetry := valueOf[agentlink.Lease](t, claim(agentA, 200))
+	if secondRetry.JobID != retryJob.ID || secondRetry.Attempt != 2 {
+		t.Fatal("configured retry job did not advance to second attempt")
+	}
+	secondFailure := result(secondRetry, agentlink.NewID(), 90003)
+	secondFailure.Payload.ErrorCode = "temporary_unavailable"
+	send(agentA, 200, secondFailure)
+	if err := db.QueryRow(ctx, "SELECT status, COALESCE(error_code,'') FROM heemalscan.jobs WHERE id=$1", retryJob.ID).
+		Scan(&retryState, &retryCode); err != nil || retryState != "failed" || retryCode != "temporary_unavailable" {
+		t.Fatalf("configured attempt limit = %s %q, error %v", retryState, retryCode, err)
+	}
+	admin.call(http.MethodPut, retryConfigPath, map[string]any{"expected_version": retrySettings.Version, "overrides": map[string]any{}}, session.CSRFToken, 200)
 }

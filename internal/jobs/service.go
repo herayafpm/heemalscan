@@ -26,9 +26,18 @@ var (
 
 var keyPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]{16,128}$`)
 
-type Service struct{ db *pgxpool.Pool }
+type Service struct {
+	db          *pgxpool.Pool
+	retryPolicy RetryPolicyFunc
+}
 
-func New(db *pgxpool.Pool) *Service { return &Service{db: db} }
+func New(db *pgxpool.Pool, options ...Option) *Service {
+	service := &Service{db: db}
+	for _, option := range options {
+		option(service)
+	}
+	return service
+}
 
 func (s *Service) Ping(ctx context.Context) error {
 	var ready bool
@@ -111,8 +120,18 @@ func (s *Service) Create(ctx context.Context, actor auth.Principal, target, prof
 	if !agentlink.IDPattern.MatchString(target) || !agentlink.ValidProfile(profile) || !keyPattern.MatchString(key) {
 		return agentlink.Job{}, ErrInvalid
 	}
+	var agentID string
+	err := s.db.QueryRow(ctx, `SELECT t.agent_id::text FROM heemalscan.targets t JOIN heemalscan.agents a ON a.id=t.agent_id
+		WHERE t.id=$3 AND a.revoked_at IS NULL AND `+access, actor.UserID, "scan", target).Scan(&agentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return agentlink.Job{}, ErrNotFound
+	}
+	if err != nil {
+		return agentlink.Job{}, err
+	}
+	retry := s.policy(ctx, agentID)
 	var result agentlink.Job
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var state string
 		err := tx.QueryRow(ctx, `SELECT t.status FROM heemalscan.targets t JOIN heemalscan.agents a ON a.id=t.agent_id
 			WHERE t.id=$3 AND a.revoked_at IS NULL AND `+access+` FOR SHARE OF t`, actor.UserID, "scan", target).Scan(&state)
@@ -127,8 +146,8 @@ func (s *Service) Create(ctx context.Context, actor auth.Principal, target, prof
 			if state != "active" {
 				return agentlink.Job{}, ErrConflict
 			}
-			return readJob(tx.QueryRow(ctx, `INSERT INTO heemalscan.jobs AS j(target_id,trigger,profile,requested_by)
-				VALUES($1,'manual',$2,$3) RETURNING `+jobColumns+`,0::bigint`, target, profile, actor.UserID))
+			return readJob(tx.QueryRow(ctx, `INSERT INTO heemalscan.jobs AS j(target_id,trigger,profile,requested_by,max_attempts)
+				VALUES($1,'manual',$2,$3,$4) RETURNING `+jobColumns+`,0::bigint`, target, profile, actor.UserID, retry.MaxAttempts))
 		})
 		return err
 	})

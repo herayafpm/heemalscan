@@ -144,6 +144,38 @@ func TestNormalizeEvent(t *testing.T) {
 	}
 }
 
+func TestRetryPolicyConfiguration(t *testing.T) {
+	policy := RetryPolicy{Initial: 2 * time.Second, Max: 10 * time.Second, MaxAttempts: 3}
+	for _, tc := range []struct {
+		attempt int
+		want    time.Duration
+	}{
+		{0, 2 * time.Second},
+		{1, 2 * time.Second},
+		{2, 4 * time.Second},
+		{3, 8 * time.Second},
+		{4, 10 * time.Second},
+		{100, 10 * time.Second},
+	} {
+		if got := backoff(policy, tc.attempt); got != tc.want {
+			t.Errorf("backoff(custom, %d) = %v, want %v", tc.attempt, got, tc.want)
+		}
+	}
+	providerErr := errors.New("configuration unavailable")
+	service := &Service{retryPolicy: func(context.Context, string) (RetryPolicy, error) { return policy, nil }}
+	if got := service.policy(context.Background(), testAgentID); got != policy {
+		t.Fatalf("policy() = %+v, want %+v", got, policy)
+	}
+	service.retryPolicy = func(context.Context, string) (RetryPolicy, error) { return RetryPolicy{}, providerErr }
+	if got := service.policy(context.Background(), testAgentID); got != defaultRetryPolicy {
+		t.Fatalf("policy() fallback = %+v, want %+v", got, defaultRetryPolicy)
+	}
+	normalized := normalizeRetryPolicy(RetryPolicy{Initial: 30 * time.Second, Max: 10 * time.Second, MaxAttempts: 99})
+	if normalized.Max != 30*time.Second || normalized.MaxAttempts != 5 {
+		t.Fatalf("normalizeRetryPolicy() = %+v", normalized)
+	}
+}
+
 func TestValidProgressAndResult(t *testing.T) {
 	valid := agentlink.Progress{Attempt: 1, Token: leaseToken(), Status: "running", FilesProcessed: 0}
 	if !validProgress(valid) {
@@ -215,7 +247,7 @@ func TestBackoffEarliestAndEqualHash(t *testing.T) {
 		{100, 5 * time.Minute},
 	}
 	for _, tc := range cases {
-		if got := backoff(tc.attempt); got != tc.want {
+		if got := backoff(defaultRetryPolicy, tc.attempt); got != tc.want {
 			t.Errorf("backoff(%d) = %v, want %v", tc.attempt, got, tc.want)
 		}
 	}

@@ -150,7 +150,13 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 			}
 		}
 		if err == nil {
-			svc.jobs = jobs.New(pool)
+			svc.jobs = jobs.New(pool, jobs.WithRetryPolicy(func(ctx context.Context, agent string) (jobs.RetryPolicy, error) {
+				initial, maximum, attempts, err := svc.configuration.RetryPolicy(ctx, agent)
+				if err != nil {
+					return jobs.RetryPolicy{}, err
+				}
+				return jobs.RetryPolicy{Initial: initial, Max: maximum, MaxAttempts: attempts}, nil
+			}))
 			if svc.jobs.RequireSchema(startup) != nil {
 				err = errors.New("migrasi 0005_job_queue.sql belum diterapkan")
 			}

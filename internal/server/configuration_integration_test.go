@@ -5,6 +5,7 @@ import (
 	"context"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"heemalscan.local/heemalscan/internal/auth"
@@ -126,7 +127,12 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	}
 	agent = valueOf[config.Revision](t, write(agentPath, agent, map[string]any{
 		"agent.heartbeat_seconds": 100, "scan.max_content_file_mib": 300,
+		"agent.retry_max_attempts": 2, "agent.retry_initial_seconds": 7, "agent.retry_max_seconds": 40,
 	}, 200))
+	initialRetry, maxRetry, retryAttempts, err := backend.RetryPolicy(ctx, agentID)
+	if err != nil || initialRetry != 7*time.Second || maxRetry != 40*time.Second || retryAttempts != 2 {
+		t.Fatalf("effective retry policy = %v, %v, %d, %v", initialRetry, maxRetry, retryAttempts, err)
+	}
 	write(targetPath, target, map[string]any{"scan.max_content_file_mib": 400}, 409)
 	target = valueOf[config.Revision](t, admin.call("GET", configurationPath+targetPath, nil, "", 200))
 	if string(target.Effective["scan.max_content_file_mib"]) != "300" {

@@ -321,7 +321,12 @@ func enroll(ctx context.Context, store *agentclient.Store, center, caPath, name 
 }
 
 func runJobs(ctx context.Context, spool *agentclient.Spool, state agentclient.State, scanner *agentclient.Scanner) error {
-	stale, err := agentclient.RunJobsWithScanner(ctx, spool, state, scanner)
+	scanner.SetWorkerConcurrency(state.FileWorkerConcurrency)
+	slots := state.FullScanConcurrency
+	if slots < 1 {
+		slots = 1
+	}
+	stale, err := agentclient.RunJobsWithConcurrency(ctx, spool, state, scanner, slots)
 	if stale > 0 {
 		fmt.Fprintf(os.Stderr, "%d hasil kedaluwarsa dikonfirmasi pusat tanpa perubahan job.\n", stale)
 	}
@@ -371,6 +376,9 @@ func runAgent(ctx context.Context, store *agentclient.Store, spool *agentclient.
 					if err := spool.SetQuotaMiB(ctx, nextPolicy.SpoolQuotaMiB); err != nil && ctx.Err() == nil {
 						fmt.Fprintln(os.Stderr, "Kuota antrean agent tidak dapat diterapkan:", err)
 					}
+				}
+				if nextPolicy.FileWorkerConcurrency > 0 {
+					scanner.SetWorkerConcurrency(nextPolicy.FileWorkerConcurrency)
 				}
 			}
 			if !heartbeat.Stop() {

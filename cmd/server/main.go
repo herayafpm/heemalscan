@@ -143,7 +143,8 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 		if err == nil && p.authority != nil {
 			svc.agents, err = agents.New(startup, pool, p.authority, svc.licenses,
 				agents.WithHeartbeatPolicy(svc.configuration.HeartbeatSeconds),
-				agents.WithSpoolQuotaPolicy(svc.configuration.SpoolQuotaMiB))
+				agents.WithSpoolQuotaPolicy(svc.configuration.SpoolQuotaMiB),
+				agents.WithScanConcurrencyPolicy(svc.configuration.ScanConcurrency))
 			if err == nil && svc.agents.RequireOperationsSchema(startup) != nil {
 				err = errors.New("migrasi 0009_operations.sql belum diterapkan")
 			}
@@ -158,6 +159,9 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 					return jobs.RetryPolicy{}, err
 				}
 				return jobs.RetryPolicy{Initial: initial, Max: maximum, MaxAttempts: attempts}, nil
+			}), jobs.WithScanConcurrencyPolicy(func(ctx context.Context, agent string) (int, error) {
+				full, _, err := svc.configuration.ScanConcurrency(ctx, agent)
+				return full, err
 			}))
 			if svc.jobs.RequireSchema(startup) != nil {
 				err = errors.New("migrasi 0005_job_queue.sql belum diterapkan")

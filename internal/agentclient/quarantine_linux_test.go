@@ -75,7 +75,7 @@ func TestQuarantineJournalsBeforeDispatchAndRecoversLostReply(t *testing.T) {
 			conn.Close()
 		}
 	}()
-	scanner := &Scanner{spool: spool, quarantineSocket: socket, worker: make(chan struct{}, 1)}
+	scanner := &Scanner{spool: spool, quarantineSocket: socket, worker: newWorkerLimiter(1)}
 	result := filepipe.Result{Status: "inspected", SHA256: digest, Analysis: &detect.Result{RuleSetVersion: "1.0.0", Findings: []detect.Finding{
 		{RuleID: "fixture.hash", Category: "malware", Severity: "high", Confidence: "high", Action: "quarantine_candidate"}}}}
 	if err := scanner.quarantine(ctx, target, "fixture.php", stamp, result, 5); err == nil {

@@ -101,7 +101,8 @@ func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {
 	}
 	service, err := agents.New(ctx, pool, authority, license.customer,
 		agents.WithHeartbeatPolicy(settings.HeartbeatSeconds),
-		agents.WithSpoolQuotaPolicy(settings.SpoolQuotaMiB))
+		agents.WithSpoolQuotaPolicy(settings.SpoolQuotaMiB),
+		agents.WithScanConcurrencyPolicy(settings.ScanConcurrency))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,6 +127,9 @@ func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {
 			return jobs.RetryPolicy{}, err
 		}
 		return jobs.RetryPolicy{Initial: initial, Max: maximum, MaxAttempts: attempts}, nil
+	}), jobs.WithScanConcurrencyPolicy(func(ctx context.Context, agent string) (int, error) {
+		full, _, err := settings.ScanConcurrency(ctx, agent)
+		return full, err
 	}))
 	if err := queue.RequireSchema(ctx); err != nil {
 		t.Fatal(err)

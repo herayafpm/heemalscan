@@ -194,8 +194,10 @@ func (s State) validatedCertificate() (tls.Certificate, *x509.Certificate, error
 
 // HeartbeatPolicy carries server-selected runtime limits for the agent.
 type HeartbeatPolicy struct {
-	Interval      time.Duration
-	SpoolQuotaMiB int
+	Interval              time.Duration
+	SpoolQuotaMiB         int
+	FullScanConcurrency   int
+	FileWorkerConcurrency int
 }
 
 func Heartbeat(ctx context.Context, store *Store, state *State, version string) error {
@@ -237,6 +239,34 @@ func HeartbeatWithPolicy(ctx context.Context, store *Store, state *State, versio
 		changed = true
 	} else if ack.SpoolQuotaMiB >= minSpoolQuotaMiB && ack.SpoolQuotaMiB <= maxSpoolQuotaMiB {
 		policy.SpoolQuotaMiB = ack.SpoolQuotaMiB
+	}
+	if ack.FullScanConcurrency >= 1 && ack.FullScanConcurrency <= 16 {
+		policy.FullScanConcurrency = ack.FullScanConcurrency
+		if state.FullScanConcurrency != ack.FullScanConcurrency {
+			state.FullScanConcurrency = ack.FullScanConcurrency
+			changed = true
+		}
+	}
+	if ack.FileWorkerConcurrency >= 1 && ack.FileWorkerConcurrency <= 32 {
+		policy.FileWorkerConcurrency = ack.FileWorkerConcurrency
+		if state.FileWorkerConcurrency != ack.FileWorkerConcurrency {
+			state.FileWorkerConcurrency = ack.FileWorkerConcurrency
+			changed = true
+		}
+	}
+	if ack.FullScanConcurrency >= 1 && ack.FullScanConcurrency <= 16 {
+		policy.FullScanConcurrency = ack.FullScanConcurrency
+		if state.FullScanConcurrency != ack.FullScanConcurrency {
+			state.FullScanConcurrency = ack.FullScanConcurrency
+			changed = true
+		}
+	}
+	if ack.FileWorkerConcurrency >= 1 && ack.FileWorkerConcurrency <= 32 {
+		policy.FileWorkerConcurrency = ack.FileWorkerConcurrency
+		if state.FileWorkerConcurrency != ack.FileWorkerConcurrency {
+			state.FileWorkerConcurrency = ack.FileWorkerConcurrency
+			changed = true
+		}
 	}
 	if ack.Entitlement != nil && len(state.LicenseKeys) > 0 {
 		if err = state.acceptEntitlement(ack.Entitlement, time.Now().UTC()); err != nil {

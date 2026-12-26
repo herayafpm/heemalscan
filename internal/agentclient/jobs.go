@@ -37,12 +37,23 @@ func ActiveTarget(ctx context.Context, state State, id string) error {
 	return nil
 }
 
-// RunJobs advances the local scheduler, flushes receipts, and handles one central lease.
+// RunJobs advances the local scheduler, flushes receipts, and handles central leases serially.
 func RunJobs(ctx context.Context, spool *Spool, state State) (int, error) {
 	return RunJobsWithScanner(ctx, spool, state, nil)
 }
 
 func RunJobsWithScanner(ctx context.Context, spool *Spool, state State, scanner *Scanner) (int, error) {
+	return RunJobsWithConcurrency(ctx, spool, state, scanner, 1)
+}
+
+// RunJobsWithConcurrency advances the scheduler and runs up to slots central leases at once.
+func RunJobsWithConcurrency(ctx context.Context, spool *Spool, state State, scanner *Scanner, slots int) (int, error) {
+	if slots < 1 {
+		slots = 1
+	}
+	if slots > 16 {
+		slots = 16
+	}
 	var scan func(context.Context, string, string) ScanOutcome
 	if scanner != nil {
 		scan = func(ctx context.Context, id, profile string) ScanOutcome {
@@ -61,33 +72,56 @@ func RunJobsWithScanner(ctx context.Context, spool *Spool, state State, scanner 
 	}
 	lifecycleErr := errors.Join(spool.syncRules(ctx, state, client), spool.syncSignatures(ctx, state, client), spool.syncObservations(ctx, state, client), spool.syncInventory(ctx, state, client),
 		scanner.syncContainment(ctx, state, client))
-	lease, err := spool.Lease(ctx)
+	leases, err := spool.Leases(ctx)
 	if err != nil {
 		return stale, errors.Join(lifecycleErr, err)
 	}
-	if lease == nil {
+	if len(leases) > slots {
+		leases = leases[:slots]
+	}
+	var claimErr error
+	for len(leases) < slots {
 		var incoming agentlink.Lease
-		status, err := exchange(ctx, state.Server, http.MethodPost, "/agent/v1/jobs/claim", client, agentlink.Claim{AvailableSlots: 1}, &incoming)
+		status, err := exchange(ctx, state.Server, http.MethodPost, "/agent/v1/jobs/claim", client, agentlink.Claim{AvailableSlots: slots}, &incoming)
 		if err != nil || status == http.StatusNoContent {
-			return stale, errors.Join(lifecycleErr, err)
+			claimErr = err
+			break
 		}
 		if err := spool.SaveLease(ctx, incoming); err != nil {
-			return stale, err
+			claimErr = err
+			break
 		}
-		lease = &incoming
+		leases = append(leases, incoming)
 	}
-	result, err := runLease(ctx, state, client, *lease, scanner)
-	if err != nil {
-		return stale, err
+	if len(leases) == 0 {
+		return stale, errors.Join(lifecycleErr, claimErr)
 	}
-	if err := spool.completeLease(ctx, *lease, result, time.Now()); err != nil {
-		return stale, err
+	type completion struct{ err error }
+	done := make(chan completion, len(leases))
+	for _, lease := range leases {
+		lease := lease
+		go func() {
+			result, err := runLease(ctx, state, client, lease, scanner)
+			if err == nil {
+				err = spool.completeLease(ctx, lease, result, time.Now())
+			}
+			done <- completion{err: err}
+		}()
+	}
+	var runErr error
+	for range leases {
+		if result := <-done; result.err != nil && runErr == nil {
+			runErr = result.err
+		}
+	}
+	if runErr != nil {
+		return stale, errors.Join(lifecycleErr, claimErr, runErr)
 	}
 	finalStale, _, err := flush(ctx, spool, state.Server, client)
 	if err == nil {
 		lifecycleErr = errors.Join(lifecycleErr, spool.syncInventory(ctx, state, client))
 	}
-	return stale + finalStale, errors.Join(lifecycleErr, err)
+	return stale + finalStale, errors.Join(lifecycleErr, claimErr, err)
 }
 
 func runLease(ctx context.Context, state State, client *http.Client, lease agentlink.Lease, scanner *Scanner) (ScanOutcome, error) {

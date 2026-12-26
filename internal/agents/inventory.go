@@ -127,8 +127,20 @@ func (s *Service) Beat(ctx context.Context, agent Principal, beat agentlink.Hear
 	if err == nil {
 		ack.HeartbeatSeconds = s.heartbeatSeconds(ctx, agent.ID)
 		ack.SpoolQuotaMiB = s.spoolQuotaMiB(ctx, agent.ID)
+		ack.FullScanConcurrency, ack.FileWorkerConcurrency = s.scanConcurrency(ctx, agent.ID)
 	}
 	return ack, err
+}
+
+func (s *Service) scanConcurrency(ctx context.Context, agent string) (int, int) {
+	if s.scanConcurrencyPolicy == nil {
+		return 1, 1
+	}
+	full, files, err := s.scanConcurrencyPolicy(ctx, agent)
+	if err != nil || full < 1 || full > 16 || files < 1 || files > 32 {
+		return 1, 1
+	}
+	return full, files
 }
 
 func (s *Service) heartbeatSeconds(ctx context.Context, agent string) int {

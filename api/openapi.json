@@ -4810,6 +4810,16 @@
             "type": "integer",
             "minimum": 16,
             "maximum": 65536
+          },
+          "full_scan_concurrency": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "file_worker_concurrency": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 32
           }
         },
         "required": ["server_time"]

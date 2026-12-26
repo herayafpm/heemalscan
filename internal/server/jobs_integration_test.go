@@ -224,19 +224,23 @@ func exerciseJobs(t *testing.T, ctx context.Context, db *pgxpool.Pool, drop *ato
 	retrySettings := valueOf[config.Revision](t, admin.call(http.MethodPut, retryConfigPath, map[string]any{
 		"expected_version": retryBase.Version,
 		"overrides": map[string]any{
-			"agent.retry_max_attempts":      2,
-			"agent.retry_initial_seconds":   7,
-			"agent.retry_max_seconds":       20,
-			"agent.heartbeat_seconds":       90,
-			"agent.offline_spool_quota_mib": 128,
+			"agent.retry_max_attempts":               2,
+			"agent.retry_initial_seconds":            7,
+			"agent.retry_max_seconds":                20,
+			"agent.heartbeat_seconds":                90,
+			"agent.offline_spool_quota_mib":          128,
+			"scan.full_scan_concurrency_per_agent":   2,
+			"scan.file_worker_concurrency_per_agent": 3,
 		},
 	}, session.CSRFToken, 200))
 	heartbeatSequence := state.Sequence + 2
 	beatAck := valueOf[agentlink.HeartbeatAck](t, agentA.call("POST", "/agent/v1/heartbeat", agentlink.Heartbeat{
 		Sequence: &heartbeatSequence, Version: "test", Health: "online",
 	}, "", 200))
-	if beatAck.HeartbeatSeconds != 90 || beatAck.SpoolQuotaMiB != 128 {
-		t.Fatalf("heartbeat ack policy = %d seconds, %d MiB; want 90 and 128", beatAck.HeartbeatSeconds, beatAck.SpoolQuotaMiB)
+	if beatAck.HeartbeatSeconds != 90 || beatAck.SpoolQuotaMiB != 128 ||
+		beatAck.FullScanConcurrency != 2 || beatAck.FileWorkerConcurrency != 3 {
+		t.Fatalf("heartbeat ack policy = %d seconds, %d MiB, %d full, %d files", beatAck.HeartbeatSeconds,
+			beatAck.SpoolQuotaMiB, beatAck.FullScanConcurrency, beatAck.FileWorkerConcurrency)
 	}
 	retryJob := valueOf[agentlink.Job](t, makeJob(targetA, "quick", "retry-fixture-0001", 202))
 	var maxAttempts int
@@ -273,5 +277,19 @@ func exerciseJobs(t *testing.T, ctx context.Context, db *pgxpool.Pool, drop *ato
 		Scan(&retryState, &retryCode); err != nil || retryState != "failed" || retryCode != "temporary_unavailable" {
 		t.Fatalf("configured attempt limit = %s %q, error %v", retryState, retryCode, err)
 	}
+	concurrentOne := valueOf[agentlink.Job](t, makeJob(targetA, "quick", "concurrent-fixture-0001", 202))
+	concurrentTwo := valueOf[agentlink.Job](t, makeJob(targetA, "full", "concurrent-fixture-0002", 202))
+	claimTwo := func(status int) apiResult {
+		return agentA.call("POST", "/agent/v1/jobs/claim", agentlink.Claim{AvailableSlots: 2}, "", status)
+	}
+	leaseOne := valueOf[agentlink.Lease](t, claimTwo(200))
+	leaseTwo := valueOf[agentlink.Lease](t, claimTwo(200))
+	if leaseOne.JobID == leaseTwo.JobID ||
+		(leaseOne.JobID != concurrentOne.ID || leaseTwo.JobID != concurrentTwo.ID) &&
+			(leaseOne.JobID != concurrentTwo.ID || leaseTwo.JobID != concurrentOne.ID) {
+		t.Fatalf("concurrent claims returned %s and %s", leaseOne.JobID, leaseTwo.JobID)
+	}
+	claimTwo(204)
+	send(agentA, 200, result(leaseOne, agentlink.NewID(), 90004), result(leaseTwo, agentlink.NewID(), 90005))
 	admin.call(http.MethodPut, retryConfigPath, map[string]any{"expected_version": retrySettings.Version, "overrides": map[string]any{}}, session.CSRFToken, 200)
 }

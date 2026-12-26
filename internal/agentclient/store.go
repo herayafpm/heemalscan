@@ -20,19 +20,21 @@ type Store struct {
 }
 
 type State struct {
-	Server        string                       `json:"server"`
-	ServerCA      string                       `json:"server_ca,omitempty"`
-	AgentID       string                       `json:"agent_id"`
-	AgentCA       string                       `json:"agent_ca"`
-	Cert          string                       `json:"certificate"`
-	Key           string                       `json:"key"`
-	Pending       string                       `json:"pending_key,omitempty"`
-	Sequence      int64                        `json:"heartbeat_sequence"`
-	LicenseKeys   map[string]ed25519.PublicKey `json:"license_keys,omitempty"`
-	UpdateKeys    map[string]ed25519.PublicKey `json:"update_keys,omitempty"`
-	Entitlement   *agentlink.Entitlement       `json:"entitlement,omitempty"`
-	LicenseSeenAt time.Time                    `json:"license_seen_at,omitzero"`
-	SpoolQuotaMiB int                          `json:"spool_quota_mib,omitempty"`
+	Server                string                       `json:"server"`
+	ServerCA              string                       `json:"server_ca,omitempty"`
+	AgentID               string                       `json:"agent_id"`
+	AgentCA               string                       `json:"agent_ca"`
+	Cert                  string                       `json:"certificate"`
+	Key                   string                       `json:"key"`
+	Pending               string                       `json:"pending_key,omitempty"`
+	Sequence              int64                        `json:"heartbeat_sequence"`
+	LicenseKeys           map[string]ed25519.PublicKey `json:"license_keys,omitempty"`
+	UpdateKeys            map[string]ed25519.PublicKey `json:"update_keys,omitempty"`
+	Entitlement           *agentlink.Entitlement       `json:"entitlement,omitempty"`
+	LicenseSeenAt         time.Time                    `json:"license_seen_at,omitzero"`
+	SpoolQuotaMiB         int                          `json:"spool_quota_mib,omitempty"`
+	FullScanConcurrency   int                          `json:"full_scan_concurrency,omitempty"`
+	FileWorkerConcurrency int                          `json:"file_worker_concurrency,omitempty"`
 }
 
 func OpenStore(path string, create bool) (*Store, error) {

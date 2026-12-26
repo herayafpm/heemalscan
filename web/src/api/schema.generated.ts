@@ -1541,6 +1541,8 @@ export interface components {
         };
         HeartbeatAck: {
             entitlement?: components["schemas"]["AgentEntitlement"];
+            file_worker_concurrency?: number;
+            full_scan_concurrency?: number;
             heartbeat_seconds?: number;
             server_time: components["schemas"]["DateTime"];
             spool_quota_mib?: number;

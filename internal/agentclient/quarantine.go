@@ -115,12 +115,10 @@ func (s *Scanner) ReconcileQuarantine(ctx context.Context) error {
 	if s == nil || s.quarantineSocket == "" {
 		return nil
 	}
-	select {
-	case s.worker <- struct{}{}:
-		defer func() { <-s.worker }()
-	case <-ctx.Done():
+	if !s.acquireWorker(ctx) {
 		return ctx.Err()
 	}
+	defer s.releaseWorker()
 	rows, err := s.spool.db.QueryContext(ctx, `SELECT id FROM quarantine_actions WHERE status='pending' ORDER BY updated_at,id LIMIT 32`)
 	if err != nil {
 		return err

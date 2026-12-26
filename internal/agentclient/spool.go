@@ -16,7 +16,7 @@ import (
 )
 
 const spoolFile = "queue.sqlite"
-const SpoolSchema = 8
+const SpoolSchema = 9
 const defaultSpoolQuotaMiB = 512
 const minSpoolQuotaMiB = 16
 const maxSpoolQuotaMiB = 65536
@@ -198,6 +198,18 @@ func (s *Spool) init(ctx context.Context, agentID string) error {
 			);
 			CREATE UNIQUE INDEX installed_rules_active ON installed_rules(active) WHERE active=1;
 			PRAGMA user_version=8;`)
+			if err != nil {
+				return err
+			}
+			version = 8
+		}
+		if version == 8 {
+			_, err := tx.ExecContext(ctx, `CREATE TABLE leases (
+				id INTEGER PRIMARY KEY AUTOINCREMENT, payload BLOB NOT NULL, event_id TEXT
+			);
+			INSERT INTO leases(payload,event_id) SELECT payload,event_id FROM lease;
+			DROP TABLE lease;
+			PRAGMA user_version=9;`)
 			return err
 		}
 		return nil
@@ -228,24 +240,40 @@ func (s *Spool) SaveLease(ctx context.Context, lease agentlink.Lease) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.ExecContext(ctx, "INSERT INTO lease(id,payload) VALUES(1,?)", data)
-	return err
+	if _, err := s.db.ExecContext(ctx, "INSERT INTO leases(payload) VALUES(?)", data); err != nil {
+		return err
+	}
+	return nil
 }
 
-func (s *Spool) Lease(ctx context.Context) (*agentlink.Lease, error) {
-	var data []byte
-	err := s.db.QueryRowContext(ctx, "SELECT payload FROM lease WHERE event_id IS NULL").Scan(&data)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
+// Leases returns all uncompleted local leases in acquisition order.
+func (s *Spool) Leases(ctx context.Context) ([]agentlink.Lease, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT payload FROM leases WHERE event_id IS NULL ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
-	var lease agentlink.Lease
-	if err := json.Unmarshal(data, &lease); err != nil {
+	defer rows.Close()
+	var leases []agentlink.Lease
+	for rows.Next() {
+		var data []byte
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var lease agentlink.Lease
+		if err := json.Unmarshal(data, &lease); err != nil {
+			return nil, err
+		}
+		leases = append(leases, lease)
+	}
+	return leases, rows.Err()
+}
+
+func (s *Spool) Lease(ctx context.Context) (*agentlink.Lease, error) {
+	leases, err := s.Leases(ctx)
+	if err != nil || len(leases) == 0 {
 		return nil, err
 	}
-	return &lease, nil
+	return &leases[0], nil
 }
 
 // CompleteLease commits the unacknowledged event and the local job transition together.
@@ -260,21 +288,40 @@ func (s *Spool) completeLease(ctx context.Context, lease agentlink.Lease, result
 			Status: result.Status, ErrorCode: result.Code, FilesProcessed: result.Files},
 	}
 	return s.transact(ctx, func(tx *sql.Tx) error {
-		var current []byte
-		if err := tx.QueryRowContext(ctx, "SELECT payload FROM lease WHERE id=1 AND event_id IS NULL").Scan(&current); err != nil {
+		rows, err := tx.QueryContext(ctx, "SELECT id,payload FROM leases WHERE event_id IS NULL")
+		if err != nil {
 			return err
 		}
-		var recorded agentlink.Lease
-		if err := json.Unmarshal(current, &recorded); err != nil {
+		var matched int64
+		for rows.Next() {
+			var id int64
+			var current []byte
+			if err := rows.Scan(&id, &current); err != nil {
+				rows.Close()
+				return err
+			}
+			var recorded agentlink.Lease
+			if err := json.Unmarshal(current, &recorded); err != nil {
+				rows.Close()
+				return err
+			}
+			if recorded.JobID == lease.JobID && recorded.Attempt == lease.Attempt && recorded.Token == lease.Token {
+				matched = id
+				break
+			}
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
 			return err
 		}
-		if recorded.JobID != lease.JobID || recorded.Attempt != lease.Attempt || recorded.Token != lease.Token {
+		if matched == 0 {
 			return errors.New("lease lokal berubah")
 		}
 		if err := push(ctx, tx, event); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, "UPDATE lease SET event_id=? WHERE id=1", event.ID)
+		_, err = tx.ExecContext(ctx, "UPDATE leases SET event_id=? WHERE id=?", event.ID, matched)
 		return err
 	})
 }
@@ -336,7 +383,7 @@ func (s *Spool) Ack(ctx context.Context, batch agentlink.EventBatch, ack agentli
 	}
 	return s.transact(ctx, func(tx *sql.Tx) error {
 		for _, id := range ack.EventIDs {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM lease WHERE event_id=?", id); err != nil {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM leases WHERE event_id=?", id); err != nil {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, "DELETE FROM outbox WHERE event_id=? AND seq=?", id, inFlight[id]); err != nil {

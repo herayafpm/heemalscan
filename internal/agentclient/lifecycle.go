@@ -31,12 +31,10 @@ func (s *Scanner) syncContainment(ctx context.Context, state State, client *http
 	if s == nil || s.quarantineSocket == "" {
 		return nil
 	}
-	select {
-	case s.worker <- struct{}{}:
-		defer func() { <-s.worker }()
-	case <-ctx.Done():
+	if !s.acquireWorker(ctx) {
 		return ctx.Err()
 	}
+	defer s.releaseWorker()
 	reportErr := s.reportContainment(ctx, state, client)
 	var command agentlink.QuarantineCommand
 	status, err := exchange(ctx, state.Server, http.MethodPost, "/agent/v1/quarantine/actions/claim", client, nil, &command)

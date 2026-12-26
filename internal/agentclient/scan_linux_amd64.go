@@ -125,12 +125,10 @@ func (s *Scanner) scanTarget(ctx context.Context, state State, id, profile strin
 }
 
 func (s *Scanner) probe(ctx context.Context, root *os.File, scope scanScope) error {
-	select {
-	case s.worker <- struct{}{}:
-		defer func() { <-s.worker }()
-	case <-ctx.Done():
+	if !s.acquireWorker(ctx) {
 		return ctx.Err()
 	}
+	defer s.releaseWorker()
 	return workerbox.Probe(ctx, root, scopedOptions(s.options, scope.limits))
 }
 
@@ -192,12 +190,10 @@ func (s *Scanner) scanTree(ctx context.Context, id string, root *os.File, scope 
 }
 
 func (s *Scanner) scanOne(ctx context.Context, id string, root *os.File, scope scanScope, key, relative string, cached bool) (filepipe.Result, bool, error) {
-	select {
-	case s.worker <- struct{}{}:
-		defer func() { <-s.worker }()
-	case <-ctx.Done():
+	if !s.acquireWorker(ctx) {
 		return filepipe.Result{}, false, ctx.Err()
 	}
+	defer s.releaseWorker()
 	fd := int(root.Fd())
 	stamp, err := targetpath.RegularStamp(fd, relative)
 	if errors.Is(err, os.ErrNotExist) {

@@ -40,12 +40,10 @@ func CollectTargetInventory(ctx context.Context, spool *Spool, state State, id s
 }
 
 func (s *Scanner) collectInventory(ctx context.Context, id string, root *os.File, scope scanScope) (agentlink.InventoryReport, error) {
-	select {
-	case s.worker <- struct{}{}:
-		defer func() { <-s.worker }()
-	case <-ctx.Done():
+	if !s.acquireWorker(ctx) {
 		return agentlink.InventoryReport{}, ctx.Err()
 	}
+	defer s.releaseWorker()
 	options := scopedOptions(s.options, scope.limits)
 	options.Timeout = min(options.Timeout, 30*time.Second)
 	report := agentlink.InventoryReport{ID: agentlink.NewID(), TargetVersion: scope.approval.Version, ObservedAt: time.Now().UTC()}

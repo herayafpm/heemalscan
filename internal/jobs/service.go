@@ -27,8 +27,9 @@ var (
 var keyPattern = regexp.MustCompile(`^[A-Za-z0-9._~-]{16,128}$`)
 
 type Service struct {
-	db          *pgxpool.Pool
-	retryPolicy RetryPolicyFunc
+	db              *pgxpool.Pool
+	retryPolicy     RetryPolicyFunc
+	scanConcurrency ScanConcurrencyFunc
 }
 
 func New(db *pgxpool.Pool, options ...Option) *Service {

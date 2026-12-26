@@ -18,6 +18,10 @@ func (s *Service) Claim(ctx context.Context, agent string, slots int) (*agentlin
 	if slots < 1 || slots > 32 {
 		return nil, ErrInvalid
 	}
+	limit := s.fullScanConcurrency(ctx, agent)
+	if slots < limit {
+		limit = slots
+	}
 	var result *agentlink.Lease
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		// Serializes simultaneous claims for this one agent.
@@ -36,11 +40,9 @@ func (s *Service) Claim(ctx context.Context, agent string, slots int) (*agentlin
 			FROM heemalscan.jobs j JOIN heemalscan.targets t ON t.id=j.target_id
 			WHERE t.agent_id=$1 AND t.status='active' AND j.status='queued' AND j.cancel_requested_at IS NULL
 			AND j.available_at<=clock_timestamp() AND j.deadline_at>clock_timestamp()
-			AND NOT EXISTS (
-				SELECT 1 FROM heemalscan.jobs active JOIN heemalscan.targets own ON own.id=active.target_id
-				WHERE own.agent_id=$1 AND active.status='running'
-			)
-			ORDER BY j.priority DESC,j.available_at,j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED`, agent).
+			AND (SELECT count(*) FROM heemalscan.jobs active JOIN heemalscan.targets own ON own.id=active.target_id
+				WHERE own.agent_id=$1 AND active.status='running') < $2
+			ORDER BY j.priority DESC,j.available_at,j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED`, agent, limit).
 			Scan(&lease.JobID, &lease.TargetID, &lease.Profile, &lease.Deadline, &lease.Attempt, &now)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil

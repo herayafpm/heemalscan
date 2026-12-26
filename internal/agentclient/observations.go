@@ -23,9 +23,29 @@ type ScanOutcome struct {
 type Scanner struct {
 	spool            *Spool
 	options          workerbox.Options
-	worker           chan struct{}
+	worker           *workerLimiter
 	trusted          sync.Map
 	quarantineSocket string
+}
+
+// SetWorkerConcurrency updates the number of concurrent worker invocations.
+func (s *Scanner) SetWorkerConcurrency(limit int) {
+	if s != nil && s.worker != nil {
+		s.worker.setLimit(limit)
+	}
+}
+
+func (s *Scanner) acquireWorker(ctx context.Context) bool {
+	if s == nil || s.worker == nil {
+		return ctx.Err() == nil
+	}
+	return s.worker.acquire(ctx)
+}
+
+func (s *Scanner) releaseWorker() {
+	if s != nil && s.worker != nil {
+		s.worker.release()
+	}
 }
 
 func NewScanner(spool *Spool, options workerbox.Options) *Scanner {
@@ -36,7 +56,7 @@ func NewScannerWithQuarantine(spool *Spool, options workerbox.Options, socket st
 	if !options.Valid() {
 		return nil
 	}
-	return &Scanner{spool: spool, options: options, worker: make(chan struct{}, 1), quarantineSocket: socket}
+	return &Scanner{spool: spool, options: options, worker: newWorkerLimiter(1), quarantineSocket: socket}
 }
 
 type Observation struct {

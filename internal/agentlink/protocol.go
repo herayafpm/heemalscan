@@ -47,10 +47,12 @@ type Heartbeat struct {
 }
 
 type HeartbeatAck struct {
-	ServerTime       time.Time    `json:"server_time"`
-	Entitlement      *Entitlement `json:"entitlement,omitempty"`
-	HeartbeatSeconds int          `json:"heartbeat_seconds,omitempty"`
-	SpoolQuotaMiB    int          `json:"spool_quota_mib,omitempty"`
+	ServerTime            time.Time    `json:"server_time"`
+	Entitlement           *Entitlement `json:"entitlement,omitempty"`
+	HeartbeatSeconds      int          `json:"heartbeat_seconds,omitempty"`
+	SpoolQuotaMiB         int          `json:"spool_quota_mib,omitempty"`
+	FullScanConcurrency   int          `json:"full_scan_concurrency,omitempty"`
+	FileWorkerConcurrency int          `json:"file_worker_concurrency,omitempty"`
 }
 
 type Entitlement struct {

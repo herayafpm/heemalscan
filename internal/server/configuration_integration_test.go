@@ -200,7 +200,9 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	agent = valueOf[config.Revision](t, write(agentPath, agent, map[string]any{
 		"agent.heartbeat_seconds": 100, "scan.max_content_file_mib": 300,
 		"agent.retry_max_attempts": 2, "agent.retry_initial_seconds": 7, "agent.retry_max_seconds": 40,
-		"agent.offline_spool_quota_mib": 128,
+		"agent.offline_spool_quota_mib":          128,
+		"scan.full_scan_concurrency_per_agent":   3,
+		"scan.file_worker_concurrency_per_agent": 4,
 	}, 200))
 	initialRetry, maxRetry, retryAttempts, err := backend.RetryPolicy(ctx, agentID)
 	if err != nil || initialRetry != 7*time.Second || maxRetry != 40*time.Second || retryAttempts != 2 {
@@ -211,6 +213,9 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	}
 	if quota, err := backend.SpoolQuotaMiB(ctx, agentID); err != nil || quota != 128 {
 		t.Fatalf("effective spool quota = %d, %v; want 128", quota, err)
+	}
+	if full, files, err := backend.ScanConcurrency(ctx, agentID); err != nil || full != 3 || files != 4 {
+		t.Fatalf("effective scan concurrency = %d, %d, %v; want 3, 4", full, files, err)
 	}
 	write(targetPath, target, map[string]any{"scan.max_content_file_mib": 400}, 409)
 	target = valueOf[config.Revision](t, admin.call("GET", configurationPath+targetPath, nil, "", 200))

@@ -101,6 +101,8 @@ func NewSchema() (*Schema, error) {
 	}
 	applied := map[string]bool{
 		"ui.timezone":                            true,
+		"scan.full_scan_concurrency_per_agent":   true,
+		"scan.file_worker_concurrency_per_agent": true,
 		"scan.worker_cpu_percent_of_one_core":    true,
 		"scan.worker_memory_total_mib":           true,
 		"scan.max_content_file_mib":              true,

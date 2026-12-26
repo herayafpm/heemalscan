@@ -36,6 +36,7 @@ const (
 
 type HeartbeatPolicyFunc func(context.Context, string) (int, error)
 type SpoolQuotaPolicyFunc func(context.Context, string) (int, error)
+type ScanConcurrencyPolicyFunc func(context.Context, string) (int, int, error)
 
 type Option func(*Service)
 
@@ -47,13 +48,18 @@ func WithSpoolQuotaPolicy(provider SpoolQuotaPolicyFunc) Option {
 	return func(service *Service) { service.spoolQuotaPolicy = provider }
 }
 
+func WithScanConcurrencyPolicy(provider ScanConcurrencyPolicyFunc) Option {
+	return func(service *Service) { service.scanConcurrencyPolicy = provider }
+}
+
 type Service struct {
-	pool             *pgxpool.Pool
-	ca               *Authority
-	installation     string
-	license          *licensing.Customer
-	heartbeatPolicy  HeartbeatPolicyFunc
-	spoolQuotaPolicy SpoolQuotaPolicyFunc
+	pool                  *pgxpool.Pool
+	ca                    *Authority
+	installation          string
+	license               *licensing.Customer
+	heartbeatPolicy       HeartbeatPolicyFunc
+	spoolQuotaPolicy      SpoolQuotaPolicyFunc
+	scanConcurrencyPolicy ScanConcurrencyPolicyFunc
 }
 
 type Token struct {

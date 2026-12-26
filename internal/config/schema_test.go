@@ -30,8 +30,8 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewSchema() error = %v", err)
 	}
-	if len(schema.Fields) != 32 {
-		t.Fatalf("field count = %d, want 32", len(schema.Fields))
+	if len(schema.Fields) != 33 {
+		t.Fatalf("field count = %d, want 33", len(schema.Fields))
 	}
 	counts := map[string]int{}
 	for _, field := range schema.Fields {
@@ -48,8 +48,8 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 			t.Fatalf("field %q missing normalized default", field.Name)
 		}
 	}
-	if counts[RuntimeApplied] != 27 || counts[RuntimePartial] != 0 || counts[RuntimePending] != 5 {
-		t.Fatalf("runtime counts = %#v, want 27 applied, 0 partial, 5 pending", counts)
+	if counts[RuntimeApplied] != 31 || counts[RuntimePartial] != 0 || counts[RuntimePending] != 2 {
+		t.Fatalf("runtime counts = %#v, want 31 applied, 0 partial, 2 pending", counts)
 	}
 	want := map[string]string{
 		"ui.timezone":                            RuntimeApplied,
@@ -66,7 +66,10 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 		"storage.scan_detail_retention_days":     RuntimeApplied,
 		"storage.operational_log_retention_days": RuntimeApplied,
 		"storage.quota_warning_percentages":      RuntimeApplied,
-		"backup.destination":                     RuntimePending,
+		"backup.destination":                     RuntimeApplied,
+		"backup.enabled":                         RuntimeApplied,
+		"backup.interval_hours_after_setup":      RuntimeApplied,
+		"backup.retain_successful_snapshots":     RuntimeApplied,
 	}
 	for name, runtime := range want {
 		if got := fieldByName(t, schema, name).Runtime; got != runtime {
@@ -91,8 +94,11 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 	if _, ok := schema.Fixed["ui.timezone"]; ok {
 		t.Error("schema field leaked into fixed values")
 	}
-	if _, ok := schema.Fixed["backup.enabled"]; !ok {
-		t.Error("fixed product defaults missing backup.enabled")
+	if got := string(fieldByName(t, schema, "backup.enabled").Default); got != "false" {
+		t.Errorf("backup enabled default = %s", got)
+	}
+	if _, ok := schema.Fixed["backup.enabled"]; ok {
+		t.Error("backup.enabled field leaked into fixed values")
 	}
 	encoded, err := json.Marshal(fieldByName(t, schema, "ui.timezone"))
 	if err != nil {
@@ -199,11 +205,11 @@ func TestSchemaNormalizeScopeAndBackupGate(t *testing.T) {
 	if _, err := schema.normalize(Global, Values{"unknown.field": rawValue(true)}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unknown field error = %v, want ErrInvalid", err)
 	}
-	if _, err := schema.normalize(Global, Values{"backup.enabled": rawValue(true)}); !errors.Is(err, ErrBackup) {
-		t.Fatalf("backup.enabled=true error = %v, want ErrBackup", err)
+	if got, err := schema.normalize(Global, Values{"backup.enabled": rawValue(false)}); err != nil || string(got["backup.enabled"]) != "false" {
+		t.Fatalf("backup.enabled=false = %v, %v", got, err)
 	}
-	if _, err := schema.normalize(Global, Values{"backup.enabled": rawValue(false)}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("backup.enabled=false error = %v, want ErrInvalid", err)
+	if got, err := schema.normalize(Global, Values{"backup.enabled": rawValue(true)}); err != nil || string(got["backup.enabled"]) != "true" {
+		t.Fatalf("backup.enabled=true normalize = %v, %v", got, err)
 	}
 	if _, err := schema.normalize(Global, Values{"quarantine.auto_enabled": rawValue(true)}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("scope mismatch error = %v, want ErrInvalid", err)

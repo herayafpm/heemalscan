@@ -153,6 +153,22 @@ func (s *Service) Save(ctx context.Context, actor auth.Principal, resource Resou
 				return err
 			}
 		}
+		if bytes.Equal(bytes.TrimSpace(updated.Effective["backup.enabled"]), []byte("true")) {
+			if bytes.Equal(bytes.TrimSpace(updated.Effective["backup.destination"]), []byte("null")) {
+				return ErrBackup
+			}
+			var destination string
+			if err := json.Unmarshal(updated.Effective["backup.destination"], &destination); err != nil || destination == "" {
+				return ErrBackup
+			}
+			var verified bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM heemalscan.backup_verifications WHERE destination=$1)`, destination).Scan(&verified); err != nil {
+				return err
+			}
+			if !verified {
+				return ErrBackup
+			}
+		}
 		var agentID, targetID string
 		switch resource.Scope {
 		case Agent:

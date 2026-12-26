@@ -95,6 +95,7 @@ func NewSchema() (*Schema, error) {
 		number("storage.operational_log_retention_days", global, 1, 3650),
 		number("storage.audit_retention_days", global, 1, 3650),
 		{Name: "backup.destination", Kind: "backup_path", Scopes: global, private: true},
+		{Name: "backup.enabled", Kind: "boolean", Scopes: global},
 		number("backup.interval_hours_after_setup", global, 1, 720),
 		number("backup.retain_successful_snapshots", global, 1, 365),
 	}
@@ -122,6 +123,10 @@ func NewSchema() (*Schema, error) {
 		"storage.operational_log_retention_days": true,
 		"storage.quota_warning_percentages":      true,
 		"storage.audit_retention_days":           true,
+		"backup.destination":                     true,
+		"backup.enabled":                         true,
+		"backup.interval_hours_after_setup":      true,
+		"backup.retain_successful_snapshots":     true,
 		"quarantine.quota_gib_per_agent":         true,
 		"quarantine.auto_enabled":                true,
 		"storage.minimum_disk_headroom_gib":      true,

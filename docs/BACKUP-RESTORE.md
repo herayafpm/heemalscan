@@ -16,13 +16,15 @@ HEEMALSCAN_BACKUP_RECIPIENTS="age1PEMULIHAN"
 HEEMALSCAN_BACKUP_KEEP=7
 ```
 
+Pada pusat, `backup.destination`, `backup.interval_hours_after_setup`, `backup.retain_successful_snapshots`, dan `backup.enabled` dapat diatur lewat **Pengaturan**. Helper backup paket membaca pengaturan efektif itu dari pusat; `backup.env` tetap wajib untuk penerima age dan dapat dipakai sebagai fallback bila pengaturan pusat belum diisi. Setelah snapshot sukses, helper mencatat bukti verifikasi tujuan di pusat dan admin dapat mengaktifkan `backup.enabled`. Saat belum aktif, timer tidak menjalankan snapshot; `backup setup` dan `backup run` manual tetap boleh dijalankan untuk verifikasi awal. Untuk mengubah interval setelah aktivasi, jalankan `backup setup` lagi.
+
 ```sh
 sudo install -d -m 0700 /mnt/backup/heemalscan-host-01
 sudo heemalscan-server-admin backup setup
 sudo heemalscan-agent-admin backup setup
 ```
 
-Jalankan perintah yang sesuai paket pada masing-masing host. `setup` menjalankan snapshot pertama dan mengaktifkan timer jika snapshot berhasil. Default harian mengikuti zona waktu host dan dapat dijadwalkan ulang dengan `systemctl edit heemalscan-server-backup.timer` atau `heemalscan-agent-backup.timer`. Untuk mengganti jadwal, tambahkan bagian `[Timer]`, nilai kosong `OnCalendar=` dan jadwal baru, kemudian mulai ulang timer. Retensi default menyimpan tujuh snapshot sukses per ID pusat atau agent. Kegagalan baru tidak memicu retensi. `backup run` memicu snapshot di luar jadwal. `backup status` mencetak bukti JSON terakhir dengan waktu, sumber, nama arsip, SHA-256, dan cakupan. Lihat `journalctl -u heemalscan-server-backup` atau `heemalscan-agent-backup` untuk diagnosis.
+Jalankan perintah yang sesuai paket pada masing-masing host. `setup` menjalankan snapshot pertama dan mengaktifkan timer jika snapshot berhasil. Default harian mengikuti zona waktu host dan dapat dijadwalkan ulang dengan `systemctl edit heemalscan-server-backup.timer` atau `heemalscan-agent-backup.timer`; pada pusat, interval dari **Pengaturan** diterapkan sebagai timer sementara pengaturan pusat tersedia. Untuk mengganti jadwal manual, tambahkan bagian `[Timer]`, nilai kosong `OnCalendar=` dan jadwal baru, kemudian mulai ulang timer. Retensi default menyimpan tujuh snapshot sukses per ID pusat atau agent; pada pusat nilai `backup.retain_successful_snapshots` menggantikan default tersebut. Kegagalan baru tidak memicu retensi. `backup run` memicu snapshot di luar jadwal. `backup status` mencetak bukti JSON terakhir dengan waktu, sumber, nama arsip, SHA-256, dan cakupan. Lihat `journalctl -u heemalscan-server-backup` atau `heemalscan-agent-backup` untuk diagnosis.
 
 `backup status --last-success` mengambil bukti snapshot sukses terakhir setelah percobaan baru gagal.
 

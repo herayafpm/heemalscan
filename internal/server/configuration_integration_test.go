@@ -3,12 +3,15 @@ package server
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"heemalscan.local/heemalscan/internal/auth"
+	"heemalscan.local/heemalscan/internal/backup"
 	"heemalscan.local/heemalscan/internal/config"
 	"heemalscan.local/heemalscan/internal/retention"
 )
@@ -52,6 +55,8 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 		"scan.max_content_file_mib":              200,
 		"storage.quota_warning_percentages":      []int{75, 92},
 		"backup.destination":                     privatePath,
+		"backup.interval_hours_after_setup":      12,
+		"backup.retain_successful_snapshots":     3,
 	}
 	response := write("global", base, globalOverrides, 200)
 	global := valueOf[config.Revision](t, response)
@@ -108,6 +113,27 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	}
 	if !redacted || !numericDiff {
 		t.Fatal("configuration audit did not preserve safe diff")
+	}
+	receipt := filepath.Join(t.TempDir(), "backup-receipt.json")
+	if err := os.WriteFile(receipt, []byte(`{"status":"complete","role":"server"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := backup.RecordVerification(ctx, os.Getenv("HEEMALSCAN_TEST_DATABASE_URL"), privatePath, receipt); err != nil {
+		t.Fatalf("record verification failed: %v", err)
+	}
+	activation := map[string]any{"backup.enabled": true}
+	for key, value := range globalOverrides {
+		activation[key] = value
+	}
+	activated := valueOf[config.Revision](t, write("global", global, activation, 200))
+	if activated.Revision != 2 || string(activated.Effective["backup.enabled"]) != "true" {
+		t.Fatal("verified backup destination did not unlock activation")
+	}
+	global = activated
+	backupSettings, err := backend.BackupSettings(ctx)
+	if err != nil || backupSettings.Destination != privatePath || !backupSettings.Enabled ||
+		backupSettings.IntervalHours != 12 || backupSettings.Keep != 3 {
+		t.Fatalf("backup settings = %+v, %v", backupSettings, err)
 	}
 
 	var installation, agentID, targetID string

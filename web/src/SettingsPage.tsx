@@ -49,6 +49,7 @@ const labels: Record<string, string> = {
   'storage.operational_log_retention_days': 'Retensi log operasional (hari)',
   'storage.audit_retention_days': 'Retensi audit (hari)',
   'backup.destination': 'Tujuan backup lokal',
+  'backup.enabled': 'Aktifkan backup terjadwal',
   'backup.interval_hours_after_setup': 'Interval backup setelah aktivasi (jam)',
   'backup.retain_successful_snapshots': 'Jumlah snapshot yang dipertahankan',
 }

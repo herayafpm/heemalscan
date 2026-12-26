@@ -29,8 +29,39 @@ case "${1:-}" in
     setup|run)
         [[ $# == 1 ]] || die 'Gunakan backup setup atau backup run tanpa argumen tambahan.'
         private_file "$config/backup.env" || die "Siapkan $config/backup.env milik root dengan mode 0600."
-        systemctl start "$backup_unit.service"
-        if [[ "$1" == setup ]]; then systemctl enable --now "$backup_unit.timer"; fi
+        install -d -m 0700 "/run/$name-admin"
+        manual="/run/$name-admin/backup-manual"
+        : > "$manual"
+        chmod 0600 "$manual"
+        status=0
+        systemctl start "$backup_unit.service" || status=$?
+        rm -f -- "$manual"
+        (( status == 0 )) || exit "$status"
+        if [[ "$1" == setup ]]; then
+            if [[ "$role" == server ]]; then
+                settings=$(systemd-run --quiet --wait --pipe --collect -p "EnvironmentFile=$config/db.env" \
+                    "$bin" settings --shell 2>/dev/null || true)
+                interval=
+                while IFS= read -r line; do
+                    case "$line" in
+                        interval_hours=*) interval=${line#interval_hours=} ;;
+                    esac
+                done <<< "$settings"
+                if [[ "$interval" =~ ^[0-9]+$ ]]; then
+                    interval_value=$((10#$interval))
+                    if (( interval_value >= 1 && interval_value <= 720 )); then
+                        dropin="/etc/systemd/system/$backup_unit.timer.d"
+                        install -d -m 0755 "$dropin"
+                        tmp_timer=$(mktemp "$dropin/.override.XXXXXX")
+                        printf '[Timer]\nOnCalendar=\nOnUnitActiveSec=%sh\n' "$interval_value" > "$tmp_timer"
+                        chmod 0644 "$tmp_timer"
+                        mv -T -- "$tmp_timer" "$dropin/override.conf"
+                        systemctl daemon-reload
+                    fi
+                fi
+            fi
+            systemctl enable --now "$backup_unit.timer"
+        fi
         cat -- "$state/.backup-last.json"
         ;;
     status)
@@ -41,10 +72,36 @@ case "${1:-}" in
         esac
         ;;
     __capture)
+        manual=false
+        [[ -f "/run/$name-admin/backup-manual" ]] && manual=true
+        repository=${HEEMALSCAN_BACKUP_DIR:-}
+        keep=${HEEMALSCAN_BACKUP_KEEP:-7}
+        if [[ "$role" == server ]]; then
+            settings_file=$(mktemp "$state/.backup-settings.XXXXXX")
+            if "$bin" settings --shell > "$settings_file" 2>/dev/null; then
+                destination= enabled= keep_setting=
+                while IFS= read -r line; do
+                    case "$line" in
+                        destination=*) destination=${line#destination=} ;;
+                        enabled=*) enabled=${line#enabled=} ;;
+                        keep=*) keep_setting=${line#keep=} ;;
+                    esac
+                done < "$settings_file"
+                if [[ -n "$destination" ]]; then
+                    if [[ "$enabled" != true && "$manual" != true ]]; then
+                        rm -f -- "$settings_file"
+                        exit 0
+                    fi
+                    repository=$destination
+                    if [[ "$keep_setting" =~ ^[0-9]+$ ]]; then keep=$keep_setting; fi
+                fi
+            fi
+            rm -f -- "$settings_file"
+        fi
         maintenance_lock
         [[ ! -e "$state/.maintenance" ]] || die 'Selesaikan pemeliharaan sebelum backup terjadwal.'
         private_file "$config/backup.env" || die 'Konfigurasi backup harus privat.'
-        [[ -n ${HEEMALSCAN_BACKUP_DIR:-} && -n ${HEEMALSCAN_BACKUP_RECIPIENTS:-} ]] || die 'Isi direktori dan penerima backup.'
+        [[ -n "$repository" && -n ${HEEMALSCAN_BACKUP_RECIPIENTS:-} ]] || die 'Isi direktori dan penerima backup.'
         keys=()
         read -ra recipients <<< "$HEEMALSCAN_BACKUP_RECIPIENTS"
         for key in "${recipients[@]}"; do keys+=(--recipient "$key"); done
@@ -80,7 +137,11 @@ case "${1:-}" in
             esac
         done
         systemctl stop "${units[@]}"
-        "$bin" create --role "$role" --repository "$HEEMALSCAN_BACKUP_DIR" --keep "${HEEMALSCAN_BACKUP_KEEP:-7}" "${keys[@]}" > "$tmp"
+        "$bin" create --role "$role" --repository "$repository" --keep "$keep" "${keys[@]}" > "$tmp"
+        if [[ "$role" == server ]] && grep -q '^{"status":"complete",' "$tmp"; then
+            "$bin" record-verification --destination "$repository" --receipt "$tmp" ||
+                die 'Bukti verifikasi backup tidak dapat dicatat di pusat.'
+        fi
         ;;
     restore)
         shift

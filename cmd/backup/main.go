@@ -23,12 +23,16 @@ func main() {
 		err = printResult(buildinfo.Current())
 	case len(args) == 2 && args[0] == "keygen":
 		err = keygen(args[1])
+	case len(args) >= 1 && args[0] == "settings":
+		err = printSettings(args[1:])
+	case len(args) >= 1 && args[0] == "record-verification":
+		err = recordVerification(args[1:])
 	case len(args) >= 2 && args[0] == "coverage":
 		err = coverage(args[1:], time.Now())
 	case len(args) >= 1:
 		err = run(args[0], args[1:])
 	default:
-		err = errors.New("gunakan heemalscan-backup keygen FILE | verify | unpack | coverage RECEIPT_PUSAT [RECEIPT_AGENT...]")
+		err = errors.New("gunakan heemalscan-backup keygen FILE | verify | unpack | coverage RECEIPT_PUSAT [RECEIPT_AGENT...] | settings | record-verification")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

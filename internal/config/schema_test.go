@@ -48,17 +48,17 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 			t.Fatalf("field %q missing normalized default", field.Name)
 		}
 	}
-	if counts[RuntimeApplied] != 17 || counts[RuntimePartial] != 1 || counts[RuntimePending] != 14 {
-		t.Fatalf("runtime counts = %#v, want 17 applied, 1 partial, 14 pending", counts)
+	if counts[RuntimeApplied] != 19 || counts[RuntimePartial] != 0 || counts[RuntimePending] != 13 {
+		t.Fatalf("runtime counts = %#v, want 19 applied, 0 partial, 13 pending", counts)
 	}
 	want := map[string]string{
-		"ui.timezone":                            RuntimePartial,
+		"ui.timezone":                            RuntimeApplied,
 		"scan.worker_cpu_percent_of_one_core":    RuntimeApplied,
 		"scan.file_worker_concurrency_per_agent": RuntimePending,
 		"agent.heartbeat_seconds":                RuntimePending,
 		"agent.stale_after_seconds":              RuntimeApplied,
 		"quarantine.auto_enabled":                RuntimeApplied,
-		"storage.audit_retention_days":           RuntimePending,
+		"storage.audit_retention_days":           RuntimeApplied,
 		"backup.destination":                     RuntimePending,
 	}
 	for name, runtime := range want {
@@ -95,8 +95,8 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 	if err := json.Unmarshal(encoded, &object); err != nil {
 		t.Fatal(err)
 	}
-	if object["runtime"] != RuntimePartial {
-		t.Fatalf("marshaled runtime = %v, want %q", object["runtime"], RuntimePartial)
+	if object["runtime"] != RuntimeApplied {
+		t.Fatalf("marshaled runtime = %v, want %q", object["runtime"], RuntimeApplied)
 	}
 }
 

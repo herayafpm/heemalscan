@@ -60,6 +60,21 @@ func TestRoutingAndReadiness(t *testing.T) {
 	}
 }
 
+func TestDashboardTimezoneInjection(t *testing.T) {
+	handler := NewHandler(fstest.MapFS{
+		"index.html": {Data: []byte(`<meta name="heemalscan-timezone" content="__HEEMALSCAN_TIMEZONE__">`)},
+	})
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/masuk", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `content="Asia/Jakarta"`) ||
+		strings.Contains(response.Body.String(), timezonePlaceholder) {
+		t.Fatalf("dashboard timezone fallback missing: %d %s", response.Code, response.Body.String())
+	}
+	if got := string(injectTimezone([]byte(timezonePlaceholder), `Etc/"Test`)); strings.Contains(got, `"`) {
+		t.Fatalf("timezone was not escaped: %s", got)
+	}
+}
+
 func TestAPIErrorContract(t *testing.T) {
 	handler := NewHandler(fstest.MapFS{})
 	for _, tc := range []struct {

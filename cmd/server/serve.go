@@ -81,6 +81,11 @@ func serve(opts *options, gate *maintenance.Gate, svc *services, certificates []
 			})
 		}()
 	}
+	if svc.retention != nil {
+		done := make(chan struct{})
+		running.done = append(running.done, done)
+		go func() { defer close(done); start(func() { maintainRetention(ctx, svc.retention, gate) }) }()
+	}
 	if svc.advisories != nil && opts.advisoryOnline {
 		done := make(chan struct{})
 		running.done = append(running.done, done)

@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io/fs"
 	"mime"
 	"net"
@@ -196,6 +197,9 @@ func New(assets fs.FS, deps Dependencies) http.Handler {
 		if strings.HasPrefix(name, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
+		if name == "index.html" {
+			content = injectTimezone(content, dashboardTimezone(r.Context(), configuration))
+		}
 		http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(content))
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -217,6 +221,30 @@ var dashboardPages = map[string]bool{
 }
 
 func dashboardPage(path string) bool { return dashboardPages[path] }
+
+const timezonePlaceholder = "__HEEMALSCAN_TIMEZONE__"
+
+func dashboardTimezone(ctx context.Context, configuration *config.Service) string {
+	const fallback = "Asia/Jakarta"
+	if configuration == nil {
+		return fallback
+	}
+	query, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	timezone, err := configuration.DisplayTimezone(query)
+	if err != nil || timezone == "" {
+		return fallback
+	}
+	return timezone
+}
+
+func injectTimezone(content []byte, timezone string) []byte {
+	placeholder := []byte(timezonePlaceholder)
+	if !bytes.Contains(content, placeholder) {
+		return content
+	}
+	return bytes.Replace(content, placeholder, []byte(html.EscapeString(timezone)), 1)
+}
 
 func readOnly(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

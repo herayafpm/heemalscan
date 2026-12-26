@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getSystemStatus, type SystemStatus } from './api/system'
+import { formatTime } from './formatDate'
 
 type IconName =
   | 'shield'
@@ -108,14 +109,7 @@ export default function App() {
     setLoad({ kind: 'loading' })
     setRefresh((value) => value + 1)
   }
-  const checkedAt = status
-    ? new Intl.DateTimeFormat('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        timeZone: 'Asia/Jakarta',
-      }).format(new Date(status.checked_at))
-    : null
+  const checkedAt = status ? formatTime(status.checked_at) : null
 
   return (
     <div className="app-shell">
@@ -480,7 +474,7 @@ export default function App() {
                 {load.kind === 'loading'
                   ? 'Memeriksa…'
                   : checkedAt
-                    ? `${checkedAt} WIB`
+                    ? checkedAt
                     : 'Belum terverifikasi'}
               </span>
             </div>

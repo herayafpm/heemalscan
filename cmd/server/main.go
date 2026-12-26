@@ -25,6 +25,7 @@ import (
 	"heemalscan.local/heemalscan/internal/licensing"
 	"heemalscan.local/heemalscan/internal/maintenance"
 	"heemalscan.local/heemalscan/internal/notify"
+	"heemalscan.local/heemalscan/internal/retention"
 	"heemalscan.local/heemalscan/internal/schemaplan"
 	"heemalscan.local/heemalscan/internal/server"
 	"heemalscan.local/heemalscan/internal/targets"
@@ -88,6 +89,7 @@ type services struct {
 	licenses        *licensing.Customer
 	packages        *updatepkg.Service
 	notifications   *notify.Service
+	retention       *retention.Service
 }
 
 func (s *services) close() {
@@ -134,6 +136,9 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 		}
 		if err == nil && svc.configuration.RequireSchema(startup) != nil {
 			err = errors.New("migrasi 0003_configuration.sql belum diterapkan")
+		}
+		if err == nil {
+			svc.retention = retention.New(pool, svc.configuration)
 		}
 		if err == nil && p.authority != nil {
 			svc.agents, err = agents.New(startup, pool, p.authority, svc.licenses)
@@ -293,6 +298,21 @@ func maintainUploads(ctx context.Context, service *uploads.Service, gate *mainte
 		}
 		if worked && err == nil {
 			continue
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+func maintainRetention(ctx context.Context, service *retention.Service, gate *maintenance.Gate) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		if _, err := gate.Work(func() (bool, error) { return false, service.Prune(ctx) }); err != nil && ctx.Err() == nil {
+			slog.Warn("Pembersihan retensi tertunda", "error", err)
 		}
 		select {
 		case <-ctx.Done():

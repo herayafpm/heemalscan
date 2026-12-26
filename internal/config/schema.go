@@ -99,6 +99,7 @@ func NewSchema() (*Schema, error) {
 		number("backup.retain_successful_snapshots", global, 1, 365),
 	}
 	applied := map[string]bool{
+		"ui.timezone":                           true,
 		"scan.worker_cpu_percent_of_one_core":   true,
 		"scan.worker_memory_total_mib":          true,
 		"scan.max_content_file_mib":             true,
@@ -112,18 +113,16 @@ func NewSchema() (*Schema, error) {
 		"agent.stale_after_seconds":             true,
 		"updates.advisory_check_interval_hours": true,
 		"updates.advisory_stale_after_hours":    true,
+		"storage.audit_retention_days":          true,
 		"quarantine.quota_gib_per_agent":        true,
 		"quarantine.auto_enabled":               true,
 		"storage.minimum_disk_headroom_gib":     true,
 		"storage.minimum_disk_headroom_percent": true,
 	}
 	for i := range fields {
-		switch {
-		case applied[fields[i].Name]:
+		if applied[fields[i].Name] {
 			fields[i].Runtime = RuntimeApplied
-		case fields[i].Name == "ui.timezone":
-			fields[i].Runtime = RuntimePartial
-		default:
+		} else {
 			fields[i].Runtime = RuntimePending
 		}
 	}

@@ -20,9 +20,11 @@ Pengisian tujuan backup mengubah status menjadi menunggu verifikasi. Aktivasi te
 
 Setiap katalog pengaturan menyertakan `runtime` dengan nilai `applied`, `partial`, atau `pending`. Dashboard menampilkan status ini pada pilihan dan detail pengaturan.
 
-- `applied`: nilai dipakai runtime, yaitu batas CPU/memori/disk/timeout/arsip, stabilitas dan rekonsiliasi, pengecualian path, mode serta kuota karantina, ambang agent tidak aktif, dan jadwal advisori.
-- `partial`: `ui.timezone` baru memengaruhi waktu pada audit halaman Pengaturan; halaman lain masih memakai WIB.
-- `pending`: nilai disimpan dan diaudit tetapi belum dipakai penuh oleh runtime, yaitu `scan.full_scan_concurrency_per_agent`, `scan.file_worker_concurrency_per_agent`, `agent.heartbeat_seconds` (heartbeat agent masih satu menit), `agent.offline_spool_quota_mib`, `agent.retry_max_attempts`, `agent.retry_initial_seconds`, `agent.retry_max_seconds`, `storage.quota_warning_percentages`, `storage.scan_detail_retention_days`, `storage.operational_log_retention_days`, `storage.audit_retention_days`, `backup.destination`, `backup.interval_hours_after_setup`, dan `backup.retain_successful_snapshots`.
+- `applied`: nilai dipakai runtime, yaitu zona waktu dasbor, batas CPU/memori/disk/timeout/arsip, stabilitas dan rekonsiliasi, pengecualian path, mode serta kuota karantina, ambang agent tidak aktif, jadwal advisori, dan pembersihan audit berdasarkan `storage.audit_retention_days` (dijalankan berkala setiap jam).
+- `partial`: tidak ada pengaturan katalog yang berstatus ini saat ini.
+- `pending`: nilai disimpan dan diaudit tetapi belum dipakai penuh oleh runtime, yaitu `scan.full_scan_concurrency_per_agent`, `scan.file_worker_concurrency_per_agent`, `agent.heartbeat_seconds` (heartbeat agent masih satu menit), `agent.offline_spool_quota_mib`, `agent.retry_max_attempts`, `agent.retry_initial_seconds`, `agent.retry_max_seconds`, `storage.quota_warning_percentages`, `storage.scan_detail_retention_days`, `storage.operational_log_retention_days`, `backup.destination`, `backup.interval_hours_after_setup`, dan `backup.retain_successful_snapshots`.
+
+Nilai `ui.timezone` berlaku pada pemuatan halaman dasbor berikutnya; halaman yang sudah terbuka mengikuti zona waktu saat dimuat.
 
 Setiap perubahan konfigurasi mencatat ID admin, waktu, cakupan, nomor revisi, ID korelasi, dan perbedaan nilai efektif yang aman dilihat. Tujuan backup serta path pengecualian ditandai sebagai disamarkan. Revisi dan audit disimpan dalam satu transaksi. Halaman dan API audit memberi akses baca pada catatan konfigurasi.
 

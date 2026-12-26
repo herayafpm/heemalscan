@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"heemalscan.local/heemalscan/internal/auth"
 	"heemalscan.local/heemalscan/internal/config"
+	"heemalscan.local/heemalscan/internal/retention"
 )
 
 const configurationPath = "/api/v1/configuration/"
@@ -37,15 +38,43 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	write("global", base, map[string]any{"quarantine.auto_enabled": true}, 400)
 	write("global", base, map[string]any{"backup.enabled": true}, 409)
 	const privatePath = "/srv/private-fixture-backup"
+	initialHome := admin.call("GET", "/", nil, "", 200)
+	if !bytes.Contains(initialHome.body, []byte(`content="Asia/Jakarta"`)) ||
+		bytes.Contains(initialHome.body, []byte(timezonePlaceholder)) {
+		t.Fatal("dashboard did not render the default timezone")
+	}
 	globalOverrides := map[string]any{
+		"ui.timezone":                       "UTC",
+		"storage.audit_retention_days":      30,
 		"scan.max_content_file_mib":         200,
 		"storage.quota_warning_percentages": []int{75, 92},
 		"backup.destination":                privatePath,
 	}
 	response := write("global", base, globalOverrides, 200)
 	global := valueOf[config.Revision](t, response)
-	if global.Revision != 1 || global.BackupState != "pending_verification" {
+	if global.Revision != 1 || global.BackupState != "pending_verification" || string(global.Effective["ui.timezone"]) != `"UTC"` {
 		t.Fatal("global configuration not committed")
+	}
+	updatedHome := admin.call("GET", "/", nil, "", 200)
+	if !bytes.Contains(updatedHome.body, []byte(`content="UTC"`)) ||
+		bytes.Contains(updatedHome.body, []byte(timezonePlaceholder)) {
+		t.Fatal("dashboard did not render the configured timezone")
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO heemalscan.audit_events(correlation_id, action, object_type, outcome, created_at) VALUES
+		(gen_random_uuid(),'retention.fixture.old','test','success',clock_timestamp()-interval '60 days'),
+		(gen_random_uuid(),'retention.fixture.recent','test','success',clock_timestamp()-interval '10 days')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := retention.New(db, &backend).Prune(ctx); err != nil {
+		t.Fatalf("retention prune failed: %v", err)
+	}
+	var oldAudit, recentAudit int
+	if err := db.QueryRow(ctx, `SELECT count(*) FILTER (WHERE action='retention.fixture.old'),
+		count(*) FILTER (WHERE action='retention.fixture.recent') FROM heemalscan.audit_events`).Scan(&oldAudit, &recentAudit); err != nil {
+		t.Fatal(err)
+	}
+	if oldAudit != 0 || recentAudit != 1 {
+		t.Fatalf("audit retention removed %d old and left %d recent events, want 0 and 1", oldAudit, recentAudit)
 	}
 	unchanged := valueOf[config.Revision](t, write("global", global, globalOverrides, 200))
 	if unchanged.Revision != global.Revision {

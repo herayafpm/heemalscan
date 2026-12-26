@@ -29,6 +29,8 @@ func TestObservationSchemaPreservesV2Queue(t *testing.T) {
 		DROP TABLE inventory_reports;
 		DROP TABLE quarantine_actions;
 		DROP TABLE file_observations;
+		DROP TABLE leases;
+		CREATE TABLE lease (id INTEGER PRIMARY KEY CHECK (id=1), payload BLOB NOT NULL, event_id TEXT);
 		PRAGMA user_version=2;
 		INSERT INTO approved_targets(target_id,payload) VALUES(?,?)`, targetID, []byte("approval fixture")); err != nil {
 		t.Fatal(err)
@@ -79,6 +81,8 @@ func TestLifecycleSchemaPreservesV4Containment(t *testing.T) {
 	if _, err := spool.db.ExecContext(ctx, `
 		DROP TABLE installed_rules;
 		DROP TABLE inventory_reports;
+		DROP TABLE leases;
+		CREATE TABLE lease (id INTEGER PRIMARY KEY CHECK (id=1), payload BLOB NOT NULL, event_id TEXT);
 		DROP INDEX file_observations_pending;
 		ALTER TABLE file_observations DROP COLUMN report_priority;
 		ALTER TABLE file_observations DROP COLUMN reported;

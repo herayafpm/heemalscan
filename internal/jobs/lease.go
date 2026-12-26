@@ -207,7 +207,7 @@ func (s *Service) Maintain(ctx context.Context) error {
 		if err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT j.id::text,t.agent_id::text,COALESCE(a.attempt,0),j.max_attempts,j.cancel_requested_at IS NOT NULL,j.deadline_at<=$1
+		rows, err := tx.Query(ctx, `SELECT j.id::text,COALESCE(t.agent_id::text,''),COALESCE(a.attempt,0),j.max_attempts,j.cancel_requested_at IS NOT NULL,j.deadline_at<=$1
 			FROM heemalscan.jobs j JOIN heemalscan.targets t ON t.id=j.target_id
 			LEFT JOIN heemalscan.job_attempts a ON a.job_id=j.id AND a.finished_at IS NULL
 			WHERE (j.status='running' AND (a.lease_expires_at<=$1 OR j.deadline_at<=$1))

@@ -81,7 +81,9 @@ if [[ -n $fixtures ]]; then
     # shellcheck disable=SC2016
     upgrade='HEEMALSCAN_TEST_UPGRADE=$HOME/upgrade'
 fi
-vm "cd ~/hs && sudo env $upgrade bash tests/packaging/lifecycle.sh --disposable-vm \
+backup=
+if [[ ${HEEMALSCAN_TEST_BACKUP:-} == 1 ]]; then backup='HEEMALSCAN_TEST_BACKUP=1'; fi
+vm "cd ~/hs && sudo env $upgrade $backup bash tests/packaging/lifecycle.sh --disposable-vm \
     dist/deb/heemalscan-server_0.1.0~dev_amd64.deb dist/deb/heemalscan-agent_0.1.0~dev_amd64.deb \
     dist/issuer/linux-amd64/heemalscan-license-issuer"
 vm 'sudo systemctl poweroff' || true

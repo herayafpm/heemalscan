@@ -192,6 +192,12 @@ func (s State) validatedCertificate() (tls.Certificate, *x509.Certificate, error
 	return pair, leaf, nil
 }
 
+// HeartbeatPolicy carries server-selected runtime limits for the agent.
+type HeartbeatPolicy struct {
+	Interval      time.Duration
+	SpoolQuotaMiB int
+}
+
 func Heartbeat(ctx context.Context, store *Store, state *State, version string) error {
 	return HeartbeatWithMetrics(ctx, store, state, version, nil)
 }
@@ -201,33 +207,47 @@ func HeartbeatWithMetrics(ctx context.Context, store *Store, state *State, versi
 	return err
 }
 
-// HeartbeatWithPolicy sends a heartbeat and returns the server-selected interval.
-func HeartbeatWithPolicy(ctx context.Context, store *Store, state *State, version string, metrics *agentlink.AgentMetrics) (time.Duration, error) {
+// HeartbeatWithPolicy sends a heartbeat and returns the server-selected limits.
+func HeartbeatWithPolicy(ctx context.Context, store *Store, state *State, version string, metrics *agentlink.AgentMetrics) (HeartbeatPolicy, error) {
 	pair, _, err := state.validatedCertificate()
 	if err != nil {
-		return 0, err
+		return HeartbeatPolicy{}, err
 	}
 	if state.Sequence >= 9007199254740991 {
-		return 0, errors.New("nomor heartbeat mencapai batas")
+		return HeartbeatPolicy{}, errors.New("nomor heartbeat mencapai batas")
 	}
 	client, err := connection(state.ServerCA, &pair)
 	if err != nil {
-		return 0, err
+		return HeartbeatPolicy{}, err
 	}
 	state.Sequence++
 	if err := store.Write(*state); err != nil {
-		return 0, err
+		return HeartbeatPolicy{}, err
 	}
 	var ack agentlink.HeartbeatAck
 	err = post(ctx, state.Server, "/agent/v1/heartbeat", client, agentlink.Heartbeat{Sequence: &state.Sequence, Version: version, Health: "online", Metrics: metrics}, &ack)
-	interval := heartbeatInterval(ack.HeartbeatSeconds)
-	if err != nil || ack.Entitlement == nil || len(state.LicenseKeys) == 0 {
-		return interval, err
+	policy := HeartbeatPolicy{Interval: heartbeatInterval(ack.HeartbeatSeconds)}
+	if err != nil {
+		return policy, err
 	}
-	if err = state.acceptEntitlement(ack.Entitlement, time.Now().UTC()); err != nil {
-		return interval, err
+	changed := false
+	if ack.SpoolQuotaMiB >= minSpoolQuotaMiB && ack.SpoolQuotaMiB <= maxSpoolQuotaMiB && ack.SpoolQuotaMiB != state.SpoolQuotaMiB {
+		state.SpoolQuotaMiB = ack.SpoolQuotaMiB
+		policy.SpoolQuotaMiB = ack.SpoolQuotaMiB
+		changed = true
+	} else if ack.SpoolQuotaMiB >= minSpoolQuotaMiB && ack.SpoolQuotaMiB <= maxSpoolQuotaMiB {
+		policy.SpoolQuotaMiB = ack.SpoolQuotaMiB
 	}
-	return interval, store.Write(*state)
+	if ack.Entitlement != nil && len(state.LicenseKeys) > 0 {
+		if err = state.acceptEntitlement(ack.Entitlement, time.Now().UTC()); err != nil {
+			return policy, err
+		}
+		changed = true
+	}
+	if changed {
+		return policy, store.Write(*state)
+	}
+	return policy, nil
 }
 
 func heartbeatInterval(seconds int) time.Duration {

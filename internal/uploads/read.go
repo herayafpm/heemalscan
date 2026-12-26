@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"heemalscan.local/heemalscan/internal/agentlink"
 	"heemalscan.local/heemalscan/internal/auth"
+	"heemalscan.local/heemalscan/internal/filepipe"
 )
 
 const uploadRecord = `u.id::text,u.target_id::text,u.filename,u.size_bytes,encode(u.sha256,'hex'),j.status,
@@ -70,7 +71,17 @@ func (s *Service) List(ctx context.Context, actor auth.Principal, cursor string)
 		}
 		before, beforeID = moment, id
 	}
-	page := Page{Items: []Record{}, MaxFileBytes: s.MaxBytes()}
+	page := Page{Items: []Record{}, MaxFileBytes: s.MaxBytes(), QuotaBytes: int64(s.options.QuotaMiB) * filepipe.MiB}
+	if err := s.db.QueryRow(ctx, `SELECT COALESCE(sum(bytes_reserved),0)::bigint FROM heemalscan.dashboard_uploads`).Scan(&page.UsedBytes); err != nil {
+		return Page{}, err
+	}
+	low, high := 80, 95
+	if s.options.QuotaWarnings != nil {
+		if nextLow, nextHigh, err := s.options.QuotaWarnings(ctx); err == nil && nextLow >= 1 && nextHigh <= 99 && nextLow < nextHigh {
+			low, high = nextLow, nextHigh
+		}
+	}
+	page.QuotaWarning = quotaWarning(page.UsedBytes, page.QuotaBytes, low, high)
 	rows, err := s.db.Query(ctx, `SELECT `+uploadRecord+ownerQuery+`
 		AND ($2::timestamptz IS NULL OR (u.created_at,u.id)<($2,$3::uuid))
 		ORDER BY u.created_at DESC,u.id DESC LIMIT 26`, actor.UserID, before, beforeID)

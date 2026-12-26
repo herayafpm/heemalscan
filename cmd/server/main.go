@@ -142,7 +142,8 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 		}
 		if err == nil && p.authority != nil {
 			svc.agents, err = agents.New(startup, pool, p.authority, svc.licenses,
-				agents.WithHeartbeatPolicy(svc.configuration.HeartbeatSeconds))
+				agents.WithHeartbeatPolicy(svc.configuration.HeartbeatSeconds),
+				agents.WithSpoolQuotaPolicy(svc.configuration.SpoolQuotaMiB))
 			if err == nil && svc.agents.RequireOperationsSchema(startup) != nil {
 				err = errors.New("migrasi 0009_operations.sql belum diterapkan")
 			}
@@ -217,6 +218,7 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 				o.uploadOptions.Signatures = svc.packages.Signatures
 			}
 			o.uploadOptions.AssessImage = svc.vulnerabilities.AssessImage
+			o.uploadOptions.QuotaWarnings = svc.configuration.QuotaWarningPercentages
 			svc.uploads, err = uploads.New(startup, pool, o.uploadOptions)
 		}
 	}

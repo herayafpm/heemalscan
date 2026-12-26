@@ -224,18 +224,19 @@ func exerciseJobs(t *testing.T, ctx context.Context, db *pgxpool.Pool, drop *ato
 	retrySettings := valueOf[config.Revision](t, admin.call(http.MethodPut, retryConfigPath, map[string]any{
 		"expected_version": retryBase.Version,
 		"overrides": map[string]any{
-			"agent.retry_max_attempts":    2,
-			"agent.retry_initial_seconds": 7,
-			"agent.retry_max_seconds":     20,
-			"agent.heartbeat_seconds":     90,
+			"agent.retry_max_attempts":      2,
+			"agent.retry_initial_seconds":   7,
+			"agent.retry_max_seconds":       20,
+			"agent.heartbeat_seconds":       90,
+			"agent.offline_spool_quota_mib": 128,
 		},
 	}, session.CSRFToken, 200))
 	heartbeatSequence := state.Sequence + 2
 	beatAck := valueOf[agentlink.HeartbeatAck](t, agentA.call("POST", "/agent/v1/heartbeat", agentlink.Heartbeat{
 		Sequence: &heartbeatSequence, Version: "test", Health: "online",
 	}, "", 200))
-	if beatAck.HeartbeatSeconds != 90 {
-		t.Fatalf("heartbeat ack interval = %d, want 90", beatAck.HeartbeatSeconds)
+	if beatAck.HeartbeatSeconds != 90 || beatAck.SpoolQuotaMiB != 128 {
+		t.Fatalf("heartbeat ack policy = %d seconds, %d MiB; want 90 and 128", beatAck.HeartbeatSeconds, beatAck.SpoolQuotaMiB)
 	}
 	retryJob := valueOf[agentlink.Job](t, makeJob(targetA, "quick", "retry-fixture-0001", 202))
 	var maxAttempts int

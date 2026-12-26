@@ -58,6 +58,9 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	if global.Revision != 1 || global.BackupState != "pending_verification" || string(global.Effective["ui.timezone"]) != `"UTC"` {
 		t.Fatal("global configuration not committed")
 	}
+	if low, high, err := backend.QuotaWarningPercentages(ctx); err != nil || low != 75 || high != 92 {
+		t.Fatalf("quota warning percentages = %d, %d, %v; want 75, 92", low, high, err)
+	}
 	updatedHome := admin.call("GET", "/", nil, "", 200)
 	if !bytes.Contains(updatedHome.body, []byte(`content="UTC"`)) ||
 		bytes.Contains(updatedHome.body, []byte(timezonePlaceholder)) {
@@ -171,6 +174,7 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	agent = valueOf[config.Revision](t, write(agentPath, agent, map[string]any{
 		"agent.heartbeat_seconds": 100, "scan.max_content_file_mib": 300,
 		"agent.retry_max_attempts": 2, "agent.retry_initial_seconds": 7, "agent.retry_max_seconds": 40,
+		"agent.offline_spool_quota_mib": 128,
 	}, 200))
 	initialRetry, maxRetry, retryAttempts, err := backend.RetryPolicy(ctx, agentID)
 	if err != nil || initialRetry != 7*time.Second || maxRetry != 40*time.Second || retryAttempts != 2 {
@@ -178,6 +182,9 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	}
 	if heartbeat, err := backend.HeartbeatSeconds(ctx, agentID); err != nil || heartbeat != 100 {
 		t.Fatalf("effective heartbeat = %d, %v; want 100", heartbeat, err)
+	}
+	if quota, err := backend.SpoolQuotaMiB(ctx, agentID); err != nil || quota != 128 {
+		t.Fatalf("effective spool quota = %d, %v; want 128", quota, err)
 	}
 	write(targetPath, target, map[string]any{"scan.max_content_file_mib": 400}, 409)
 	target = valueOf[config.Revision](t, admin.call("GET", configurationPath+targetPath, nil, "", 200))

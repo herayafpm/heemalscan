@@ -1543,6 +1543,7 @@ export interface components {
             entitlement?: components["schemas"]["AgentEntitlement"];
             heartbeat_seconds?: number;
             server_time: components["schemas"]["DateTime"];
+            spool_quota_mib?: number;
         };
         /** Format: uuid */
         Id: string;
@@ -2223,6 +2224,10 @@ export interface components {
             items: components["schemas"]["UploadRecord"][];
             max_file_bytes: number;
             next_cursor?: string;
+            quota_bytes: number;
+            /** @enum {string} */
+            quota_warning: "ok" | "warning" | "critical";
+            used_bytes: number;
         };
         UploadPreview: {
             text: string;

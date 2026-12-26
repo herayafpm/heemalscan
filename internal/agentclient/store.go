@@ -32,6 +32,7 @@ type State struct {
 	UpdateKeys    map[string]ed25519.PublicKey `json:"update_keys,omitempty"`
 	Entitlement   *agentlink.Entitlement       `json:"entitlement,omitempty"`
 	LicenseSeenAt time.Time                    `json:"license_seen_at,omitzero"`
+	SpoolQuotaMiB int                          `json:"spool_quota_mib,omitempty"`
 }
 
 func OpenStore(path string, create bool) (*Store, error) {

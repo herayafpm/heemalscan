@@ -48,14 +48,15 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 			t.Fatalf("field %q missing normalized default", field.Name)
 		}
 	}
-	if counts[RuntimeApplied] != 25 || counts[RuntimePartial] != 0 || counts[RuntimePending] != 7 {
-		t.Fatalf("runtime counts = %#v, want 25 applied, 0 partial, 7 pending", counts)
+	if counts[RuntimeApplied] != 27 || counts[RuntimePartial] != 0 || counts[RuntimePending] != 5 {
+		t.Fatalf("runtime counts = %#v, want 27 applied, 0 partial, 5 pending", counts)
 	}
 	want := map[string]string{
 		"ui.timezone":                            RuntimeApplied,
 		"scan.worker_cpu_percent_of_one_core":    RuntimeApplied,
 		"scan.file_worker_concurrency_per_agent": RuntimePending,
 		"agent.heartbeat_seconds":                RuntimeApplied,
+		"agent.offline_spool_quota_mib":          RuntimeApplied,
 		"agent.stale_after_seconds":              RuntimeApplied,
 		"agent.retry_max_attempts":               RuntimeApplied,
 		"agent.retry_initial_seconds":            RuntimeApplied,
@@ -64,6 +65,7 @@ func TestNewSchemaRuntimeStatusesAndDefaults(t *testing.T) {
 		"storage.audit_retention_days":           RuntimeApplied,
 		"storage.scan_detail_retention_days":     RuntimeApplied,
 		"storage.operational_log_retention_days": RuntimeApplied,
+		"storage.quota_warning_percentages":      RuntimeApplied,
 		"backup.destination":                     RuntimePending,
 	}
 	for name, runtime := range want {

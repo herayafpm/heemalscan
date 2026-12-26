@@ -118,6 +118,28 @@ func TestNewRejectsInvalidOptionsBeforeDatabase(t *testing.T) {
 	}
 }
 
+func TestQuotaWarningThresholds(t *testing.T) {
+	const quota = int64(1000)
+	for _, tc := range []struct {
+		used int64
+		want string
+	}{
+		{0, "ok"},
+		{799, "ok"},
+		{800, "warning"},
+		{949, "warning"},
+		{950, "critical"},
+		{1000, "critical"},
+	} {
+		if got := quotaWarning(tc.used, quota, 80, 95); got != tc.want {
+			t.Errorf("quotaWarning(%d) = %q, want %q", tc.used, got, tc.want)
+		}
+	}
+	if got := quotaWarning(500, 0, 80, 95); got != "ok" {
+		t.Errorf("quotaWarning with zero quota = %q, want ok", got)
+	}
+}
+
 func TestContextualReader(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	reader := contextualReader{ctx: ctx, Reader: strings.NewReader("payload")}

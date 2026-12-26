@@ -100,7 +100,8 @@ func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	service, err := agents.New(ctx, pool, authority, license.customer,
-		agents.WithHeartbeatPolicy(settings.HeartbeatSeconds))
+		agents.WithHeartbeatPolicy(settings.HeartbeatSeconds),
+		agents.WithSpoolQuotaPolicy(settings.SpoolQuotaMiB))
 	if err != nil {
 		t.Fatal(err)
 	}

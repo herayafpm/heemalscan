@@ -4805,6 +4805,11 @@
             "type": "integer",
             "minimum": 5,
             "maximum": 1800
+          },
+          "spool_quota_mib": {
+            "type": "integer",
+            "minimum": 16,
+            "maximum": 65536
           }
         },
         "required": ["server_time"]
@@ -6991,9 +6996,27 @@
           "max_file_bytes": {
             "type": "integer",
             "minimum": 0
+          },
+          "quota_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "used_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "quota_warning": {
+            "type": "string",
+            "enum": ["ok", "warning", "critical"]
           }
         },
-        "required": ["items", "max_file_bytes"]
+        "required": [
+          "items",
+          "max_file_bytes",
+          "quota_bytes",
+          "used_bytes",
+          "quota_warning"
+        ]
       },
       "UploadPreview": {
         "type": "object",

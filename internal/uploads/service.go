@@ -34,13 +34,14 @@ var (
 )
 
 type Options struct {
-	Staging     string
-	Worker      workerbox.Options
-	FileMiB     int
-	QuotaMiB    int
-	Rules       func(context.Context) ([]byte, error)
-	Signatures  func(context.Context) (*detect.SignatureSet, error)
-	AssessImage func(context.Context, *filepipe.ImageArchive) (*vulnerabilities.ImageAssessment, error)
+	Staging       string
+	Worker        workerbox.Options
+	FileMiB       int
+	QuotaMiB      int
+	Rules         func(context.Context) ([]byte, error)
+	Signatures    func(context.Context) (*detect.SignatureSet, error)
+	AssessImage   func(context.Context, *filepipe.ImageArchive) (*vulnerabilities.ImageAssessment, error)
+	QuotaWarnings func(context.Context) (int, int, error)
 }
 
 type Service struct {
@@ -72,6 +73,23 @@ type Page struct {
 	Items        []Record `json:"items"`
 	NextCursor   string   `json:"next_cursor,omitempty"`
 	MaxFileBytes int64    `json:"max_file_bytes"`
+	QuotaBytes   int64    `json:"quota_bytes"`
+	UsedBytes    int64    `json:"used_bytes"`
+	QuotaWarning string   `json:"quota_warning"`
+}
+
+func quotaWarning(used, quota int64, low, high int) string {
+	if quota <= 0 {
+		return "ok"
+	}
+	switch {
+	case used*100 >= quota*int64(high):
+		return "critical"
+	case used*100 >= quota*int64(low):
+		return "warning"
+	default:
+		return "ok"
+	}
 }
 
 func New(ctx context.Context, db *pgxpool.Pool, options Options) (*Service, error) {

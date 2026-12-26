@@ -226,7 +226,7 @@ func run(args []string) error {
 			fmt.Println("Sertifikat belum memasuki jadwal rotasi.")
 		}
 	case "run", "sync", "schedule", "approve-target", "inspect-file", "scan-status", "quarantine-status", "inventory":
-		spool, err := store.OpenSpool(ctx, state.AgentID)
+		spool, err := store.OpenSpoolWithQuota(ctx, state.AgentID, state.SpoolQuotaMiB)
 		if err != nil {
 			return err
 		}
@@ -354,7 +354,7 @@ func runAgent(ctx context.Context, store *agentclient.Store, spool *agentclient.
 			} else if rotated {
 				current.Store(state)
 			}
-			nextInterval, err := agentclient.HeartbeatWithPolicy(ctx, store, &state, version, sampler.Sample(ctx, store, spool))
+			nextPolicy, err := agentclient.HeartbeatWithPolicy(ctx, store, &state, version, sampler.Sample(ctx, store, spool))
 			if err != nil && ctx.Err() == nil {
 				var response agentclient.HTTPError
 				if errors.As(err, &response) && response.Status == 401 {
@@ -364,9 +364,14 @@ func runAgent(ctx context.Context, store *agentclient.Store, spool *agentclient.
 				fmt.Fprintln(os.Stderr, "Heartbeat tertunda:", err)
 			} else {
 				current.Store(state)
-			}
-			if nextInterval >= 5*time.Second && nextInterval <= 30*time.Minute {
-				heartbeatInterval = nextInterval
+				if nextPolicy.Interval >= 5*time.Second && nextPolicy.Interval <= 30*time.Minute {
+					heartbeatInterval = nextPolicy.Interval
+				}
+				if nextPolicy.SpoolQuotaMiB >= 16 && nextPolicy.SpoolQuotaMiB <= 65536 {
+					if err := spool.SetQuotaMiB(ctx, nextPolicy.SpoolQuotaMiB); err != nil && ctx.Err() == nil {
+						fmt.Fprintln(os.Stderr, "Kuota antrean agent tidak dapat diterapkan:", err)
+					}
+				}
 			}
 			if !heartbeat.Stop() {
 				select {

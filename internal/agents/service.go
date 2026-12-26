@@ -29,9 +29,13 @@ var (
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.+\-]{0,63}$`)
 
-const defaultHeartbeatSeconds = 60
+const (
+	defaultHeartbeatSeconds = 60
+	defaultSpoolQuotaMiB    = 512
+)
 
 type HeartbeatPolicyFunc func(context.Context, string) (int, error)
+type SpoolQuotaPolicyFunc func(context.Context, string) (int, error)
 
 type Option func(*Service)
 
@@ -39,12 +43,17 @@ func WithHeartbeatPolicy(provider HeartbeatPolicyFunc) Option {
 	return func(service *Service) { service.heartbeatPolicy = provider }
 }
 
+func WithSpoolQuotaPolicy(provider SpoolQuotaPolicyFunc) Option {
+	return func(service *Service) { service.spoolQuotaPolicy = provider }
+}
+
 type Service struct {
-	pool            *pgxpool.Pool
-	ca              *Authority
-	installation    string
-	license         *licensing.Customer
-	heartbeatPolicy HeartbeatPolicyFunc
+	pool             *pgxpool.Pool
+	ca               *Authority
+	installation     string
+	license          *licensing.Customer
+	heartbeatPolicy  HeartbeatPolicyFunc
+	spoolQuotaPolicy SpoolQuotaPolicyFunc
 }
 
 type Token struct {

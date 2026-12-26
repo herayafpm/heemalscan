@@ -410,6 +410,29 @@ export default function UploadsPage() {
                   {(page.max_file_bytes / 1048576).toLocaleString('id-ID')} MiB
                   per file.
                 </p>
+                {page.quota_warning !== 'ok' && (
+                  <p
+                    className={
+                      page.quota_warning === 'critical'
+                        ? 'settings-error'
+                        : 'settings-notice'
+                    }
+                    role="status"
+                  >
+                    Penggunaan antrean upload{' '}
+                    {(
+                      (page.used_bytes * 100) /
+                      Math.max(page.quota_bytes, 1)
+                    ).toLocaleString('id-ID', {
+                      maximumFractionDigits: 1,
+                    })}
+                    % dari kuota{' '}
+                    {(page.quota_bytes / 1048576).toLocaleString('id-ID')} MiB.{' '}
+                    {page.quota_warning === 'critical'
+                      ? 'Kuota hampir penuh; selesaikan atau hapus upload lama.'
+                      : 'Kuota mendekati batas.'}
+                  </p>
+                )}
                 <div className="settings-actions">
                   <button
                     type="submit"

@@ -126,6 +126,7 @@ func (s *Service) Beat(ctx context.Context, agent Principal, beat agentlink.Hear
 	}
 	if err == nil {
 		ack.HeartbeatSeconds = s.heartbeatSeconds(ctx, agent.ID)
+		ack.SpoolQuotaMiB = s.spoolQuotaMiB(ctx, agent.ID)
 	}
 	return ack, err
 }
@@ -139,6 +140,17 @@ func (s *Service) heartbeatSeconds(ctx context.Context, agent string) int {
 		return defaultHeartbeatSeconds
 	}
 	return seconds
+}
+
+func (s *Service) spoolQuotaMiB(ctx context.Context, agent string) int {
+	if s.spoolQuotaPolicy == nil {
+		return defaultSpoolQuotaMiB
+	}
+	mib, err := s.spoolQuotaPolicy(ctx, agent)
+	if err != nil || mib < 16 || mib > 65536 {
+		return defaultSpoolQuotaMiB
+	}
+	return mib
 }
 
 func validMetrics(metrics *agentlink.AgentMetrics) bool {

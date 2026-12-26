@@ -17,16 +17,30 @@ import (
 
 const spoolFile = "queue.sqlite"
 const SpoolSchema = 8
+const defaultSpoolQuotaMiB = 512
+const minSpoolQuotaMiB = 16
+const maxSpoolQuotaMiB = 65536
 
 type Spool struct {
 	db         *sql.DB
 	root       *os.Root
+	pageSize   int64
 	signatures signatureCache
 }
 
 func (s *Store) OpenSpool(ctx context.Context, agentID string) (*Spool, error) {
+	return s.OpenSpoolWithQuota(ctx, agentID, defaultSpoolQuotaMiB)
+}
+
+func (s *Store) OpenSpoolWithQuota(ctx context.Context, agentID string, quotaMiB int) (*Spool, error) {
 	if !agentlink.IDPattern.MatchString(agentID) {
 		return nil, errors.New("identitas antrean tidak valid")
+	}
+	if quotaMiB == 0 {
+		quotaMiB = defaultSpoolQuotaMiB
+	}
+	if quotaMiB < minSpoolQuotaMiB || quotaMiB > maxSpoolQuotaMiB {
+		return nil, errors.New("kuota antrean SQLite di luar batas")
 	}
 	if info, err := s.root.Lstat(spoolFile); err == nil {
 		if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
@@ -61,17 +75,31 @@ func (s *Store) OpenSpool(ctx context.Context, agentID string) (*Spool, error) {
 		return nil, errors.New("SQLite tidak dapat membuka antrean")
 	}
 	var capPages int64
-	const quota = 512 * 1024 * 1024
-	if err := db.QueryRowContext(ctx, fmt.Sprintf("PRAGMA max_page_count=%d", quota/pageSize)).Scan(&capPages); err != nil || capPages*pageSize > quota {
+	pages := int64(quotaMiB) * 1024 * 1024 / pageSize
+	if err := db.QueryRowContext(ctx, fmt.Sprintf("PRAGMA max_page_count=%d", pages)).Scan(&capPages); err != nil || capPages <= 0 {
 		db.Close()
 		return nil, errors.New("antrean SQLite melebihi kuota")
 	}
-	spool := &Spool{db: db, root: s.root}
+	spool := &Spool{db: db, root: s.root, pageSize: pageSize}
 	if err := spool.init(ctx, agentID); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return spool, nil
+}
+
+// SetQuotaMiB applies a new SQLite page cap. Existing data above a lowered cap
+// stays intact and only future growth is limited until space is released.
+func (s *Spool) SetQuotaMiB(ctx context.Context, quotaMiB int) error {
+	if quotaMiB < minSpoolQuotaMiB || quotaMiB > maxSpoolQuotaMiB || s.pageSize <= 0 {
+		return errors.New("kuota antrean SQLite di luar batas")
+	}
+	var capPages int64
+	pages := int64(quotaMiB) * 1024 * 1024 / s.pageSize
+	if err := s.db.QueryRowContext(ctx, fmt.Sprintf("PRAGMA max_page_count=%d", pages)).Scan(&capPages); err != nil || capPages <= 0 {
+		return errors.New("kuota antrean SQLite tidak dapat diterapkan")
+	}
+	return nil
 }
 
 func (s *Spool) init(ctx context.Context, agentID string) error {

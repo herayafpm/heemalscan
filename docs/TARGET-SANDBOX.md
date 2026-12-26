@@ -228,7 +228,7 @@ Terapkan migrasi `0009_operations.sql` dengan `npm run db:migrate` sebelum mempe
 
 Pusat mempertahankan temuan terakhir saat laporan yang lebih baru hanya mencatat pemeriksaan parsial, dilewati, atau gagal. Timestamp temuan menunjukkan usia bukti tersebut. Laporan lengkap tanpa temuan atau laporan bahwa file sudah tidak ada membersihkan temuan terbaru untuk path itu. Daftar menampilkan observasi yang sudah diterima pusat. Riwayat scan dan hasil upload privat tetap tersedia di **Pekerjaan** dan **Periksa file**.
 
-Administrator dapat melihat CPU, RAM, ruang bebas pada filesystem antrean agent, backlog laporan lokal, dan jumlah scan yang menunggu di pusat melalui **Server & agent**. CPU muncul setelah dua sampel. Pusat menandai agent yang melampaui `agent.stale_after_seconds`, dengan nilai awal lima menit. Waktu pada halaman operasional ditampilkan dalam WIB. Setelah meninjau hasil observasi, administrator dapat mengaktifkan **Mode karantina target** melalui **Pengaturan**.
+Administrator dapat melihat CPU, RAM, ruang bebas pada filesystem antrean agent, backlog laporan lokal, dan jumlah scan yang menunggu di pusat melalui **Server & agent**. CPU muncul setelah dua sampel. Pusat menandai agent yang melampaui `agent.stale_after_seconds`, dengan nilai awal lima menit. Waktu pada halaman operasional mengikuti pengaturan `ui.timezone` (bawaan Asia/Jakarta). Setelah meninjau hasil observasi, administrator dapat mengaktifkan **Mode karantina target** melalui **Pengaturan**.
 
 ## Inventaris dependency dan runtime
 

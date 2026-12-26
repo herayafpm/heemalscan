@@ -9,6 +9,17 @@ Jalankan upgrade sebagai root pada pusat dan setiap agent Ubuntu 26.04 amd64. Gu
 - Siapkan `backup.env` dan tujuan backup privat. Snapshot pra-upgrade masuk ke subdirektori `upgrade-UUID` sehingga retensi harian tidak menghapusnya. Pastikan private key pembuka backup dapat digunakan dari perangkat pemulihan.
 - Pusat memeriksa riwayat migrasi dan checksum PostgreSQL. Kandidat boleh menambah migrasi di akhir riwayat. Agent mendukung upgrade dalam format antrean SQLite dan versi protokol yang sama. Siapkan dependensi Debian kandidat sebelum menjalankan perintah. `dpkg` hanya memasang paket yang dipilih. [Paket pembaruan](DATABASE-API.md#paket-pembaruan-bertanda-tangan)
 
+### Migrasi antrean agent skema 8 ke 9
+
+Rilis dengan concurrency scan memakai antrean SQLite skema 9 (tabel `leases` multi-lease). Preflight `upgrade apply` dari paket versi skema 8 sengaja menolak perubahan versi antrean, sehingga agent skema 8 tidak di-upgrade lewat jalur biasa. Jalankan langkah berikut dalam jendela pemeliharaan setelah backup agent sukses dan diverifikasi:
+
+1. Hentikan `heemalscan-agent.service` dan `heemalscan-quarantine.service`; pastikan tidak ada scan yang berjalan.
+2. Simpan salinan privat direktori state agent, termasuk `identity/queue.sqlite`, atau andalkan arsip `backup setup` yang sudah diverifikasi.
+3. Pasang paket agent kandidat langsung dengan `dpkg -i` (dependensi Debian sudah tersedia).
+4. Mulai layanan agent. `OpenSpool` memigrasikan antrean skema 8 ke skema 9 secara lokal tanpa menghapus lease yang masih tertunda; periksa `heemalscan-agent-admin`/health dan antrean sebelum melanjutkan scan baru.
+
+Rollback setelah migrasi antrean tidak memakai `upgrade rollback` biasa: hentikan agent, pasang kembali paket skema 8, lalu pulihkan `identity`/`queue.sqlite` dari salinan sebelum migrasi. Tanpa pemulihan salinan tersebut, binary skema 8 tidak dapat membaca tabel `leases`. [Prosedur restore](BACKUP-RESTORE.md#restore-pada-host-bersih)
+
 ## Jalankan upgrade
 
 ```sh

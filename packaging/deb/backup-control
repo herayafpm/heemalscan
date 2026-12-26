@@ -79,7 +79,9 @@ case "${1:-}" in
         if [[ "$role" == server ]]; then
             settings_file=$(mktemp "$state/.backup-settings.XXXXXX")
             if "$bin" settings --shell > "$settings_file" 2>/dev/null; then
-                destination= enabled= keep_setting=
+                destination=
+                enabled=
+                keep_setting=
                 while IFS= read -r line; do
                     case "$line" in
                         destination=*) destination=${line#destination=} ;;

@@ -124,7 +124,21 @@ func (s *Service) Beat(ctx context.Context, agent Principal, beat agentlink.Hear
 	if err == nil {
 		ack.Entitlement, err = s.license.AgentEntitlement(ctx, agent.ID)
 	}
+	if err == nil {
+		ack.HeartbeatSeconds = s.heartbeatSeconds(ctx, agent.ID)
+	}
 	return ack, err
+}
+
+func (s *Service) heartbeatSeconds(ctx context.Context, agent string) int {
+	if s.heartbeatPolicy == nil {
+		return defaultHeartbeatSeconds
+	}
+	seconds, err := s.heartbeatPolicy(ctx, agent)
+	if err != nil || seconds < 5 || seconds > 1800 {
+		return defaultHeartbeatSeconds
+	}
+	return seconds
 }
 
 func validMetrics(metrics *agentlink.AgentMetrics) bool {

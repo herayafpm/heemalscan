@@ -95,7 +95,12 @@ func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := agents.New(ctx, pool, authority, license.customer)
+	settings, err := config.New(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := agents.New(ctx, pool, authority, license.customer,
+		agents.WithHeartbeatPolicy(settings.HeartbeatSeconds))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,10 +119,6 @@ func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {
 		t.Fatal("unexpected PKI substitution")
 	}
 
-	settings, err := config.New(pool)
-	if err != nil {
-		t.Fatal(err)
-	}
 	queue := jobs.New(pool, jobs.WithRetryPolicy(func(ctx context.Context, agent string) (jobs.RetryPolicy, error) {
 		initial, maximum, attempts, err := settings.RetryPolicy(ctx, agent)
 		if err != nil {

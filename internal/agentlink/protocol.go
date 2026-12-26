@@ -47,8 +47,9 @@ type Heartbeat struct {
 }
 
 type HeartbeatAck struct {
-	ServerTime  time.Time    `json:"server_time"`
-	Entitlement *Entitlement `json:"entitlement,omitempty"`
+	ServerTime       time.Time    `json:"server_time"`
+	Entitlement      *Entitlement `json:"entitlement,omitempty"`
+	HeartbeatSeconds int          `json:"heartbeat_seconds,omitempty"`
 }
 
 type Entitlement struct {

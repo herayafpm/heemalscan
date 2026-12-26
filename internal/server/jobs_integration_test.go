@@ -227,8 +227,16 @@ func exerciseJobs(t *testing.T, ctx context.Context, db *pgxpool.Pool, drop *ato
 			"agent.retry_max_attempts":    2,
 			"agent.retry_initial_seconds": 7,
 			"agent.retry_max_seconds":     20,
+			"agent.heartbeat_seconds":     90,
 		},
 	}, session.CSRFToken, 200))
+	heartbeatSequence := state.Sequence + 2
+	beatAck := valueOf[agentlink.HeartbeatAck](t, agentA.call("POST", "/agent/v1/heartbeat", agentlink.Heartbeat{
+		Sequence: &heartbeatSequence, Version: "test", Health: "online",
+	}, "", 200))
+	if beatAck.HeartbeatSeconds != 90 {
+		t.Fatalf("heartbeat ack interval = %d, want 90", beatAck.HeartbeatSeconds)
+	}
 	retryJob := valueOf[agentlink.Job](t, makeJob(targetA, "quick", "retry-fixture-0001", 202))
 	var maxAttempts int
 	if err := db.QueryRow(ctx, "SELECT max_attempts FROM heemalscan.jobs WHERE id=$1", retryJob.ID).Scan(&maxAttempts); err != nil || maxAttempts != 2 {

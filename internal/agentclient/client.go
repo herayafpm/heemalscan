@@ -197,30 +197,44 @@ func Heartbeat(ctx context.Context, store *Store, state *State, version string) 
 }
 
 func HeartbeatWithMetrics(ctx context.Context, store *Store, state *State, version string, metrics *agentlink.AgentMetrics) error {
+	_, err := HeartbeatWithPolicy(ctx, store, state, version, metrics)
+	return err
+}
+
+// HeartbeatWithPolicy sends a heartbeat and returns the server-selected interval.
+func HeartbeatWithPolicy(ctx context.Context, store *Store, state *State, version string, metrics *agentlink.AgentMetrics) (time.Duration, error) {
 	pair, _, err := state.validatedCertificate()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if state.Sequence >= 9007199254740991 {
-		return errors.New("nomor heartbeat mencapai batas")
+		return 0, errors.New("nomor heartbeat mencapai batas")
 	}
 	client, err := connection(state.ServerCA, &pair)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	state.Sequence++
 	if err := store.Write(*state); err != nil {
-		return err
+		return 0, err
 	}
 	var ack agentlink.HeartbeatAck
 	err = post(ctx, state.Server, "/agent/v1/heartbeat", client, agentlink.Heartbeat{Sequence: &state.Sequence, Version: version, Health: "online", Metrics: metrics}, &ack)
+	interval := heartbeatInterval(ack.HeartbeatSeconds)
 	if err != nil || ack.Entitlement == nil || len(state.LicenseKeys) == 0 {
-		return err
+		return interval, err
 	}
 	if err = state.acceptEntitlement(ack.Entitlement, time.Now().UTC()); err != nil {
-		return err
+		return interval, err
 	}
-	return store.Write(*state)
+	return interval, store.Write(*state)
+}
+
+func heartbeatInterval(seconds int) time.Duration {
+	if seconds >= 5 && seconds <= 1800 {
+		return time.Duration(seconds) * time.Second
+	}
+	return time.Minute
 }
 
 func Renew(ctx context.Context, store *Store, state *State) (bool, error) {

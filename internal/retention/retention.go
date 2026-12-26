@@ -27,7 +27,9 @@ func New(db Execer, settings Settings) *Service {
 	return &Service{db: db, settings: settings}
 }
 
-// Prune deletes audit events older than storage.audit_retention_days.
+// Prune removes records older than the configured retention periods. Clean scan
+// details age out while observations carrying findings stay as evidence; outbound
+// notification delivery history only drops terminal entries so pending retries survive.
 func (s *Service) Prune(ctx context.Context) error {
 	if s == nil || s.db == nil || s.settings == nil {
 		return errors.New("layanan retensi tidak tersedia")
@@ -36,10 +38,27 @@ func (s *Service) Prune(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if policy.AuditDays < 1 || policy.AuditDays > 3650 {
+	if policy.AuditDays < 1 || policy.AuditDays > 3650 || policy.ScanDetailDays < 1 || policy.ScanDetailDays > 3650 ||
+		policy.OperationalLogDays < 1 || policy.OperationalLogDays > 3650 {
 		return config.ErrInvalid
 	}
-	_, err = s.db.Exec(ctx, `DELETE FROM heemalscan.audit_events
-		WHERE created_at < clock_timestamp() - make_interval(days => $1::integer)`, policy.AuditDays)
-	return err
+	statements := []struct {
+		query string
+		days  int
+	}{
+		{`DELETE FROM heemalscan.audit_events
+			WHERE created_at < clock_timestamp() - make_interval(days => $1::integer)`, policy.AuditDays},
+		{`DELETE FROM heemalscan.agent_scan_observations
+			WHERE observed_at < clock_timestamp() - make_interval(days => $1::integer)
+			AND jsonb_array_length(findings) = 0`, policy.ScanDetailDays},
+		{`DELETE FROM heemalscan.notification_deliveries
+			WHERE created_at < clock_timestamp() - make_interval(days => $1::integer)
+			AND status IN ('sent','failed')`, policy.OperationalLogDays},
+	}
+	for _, statement := range statements {
+		if _, err := s.db.Exec(ctx, statement.query, statement.days); err != nil {
+			return err
+		}
+	}
+	return nil
 }

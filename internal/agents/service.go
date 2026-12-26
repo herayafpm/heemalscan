@@ -29,11 +29,22 @@ var (
 
 var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.+\-]{0,63}$`)
 
+const defaultHeartbeatSeconds = 60
+
+type HeartbeatPolicyFunc func(context.Context, string) (int, error)
+
+type Option func(*Service)
+
+func WithHeartbeatPolicy(provider HeartbeatPolicyFunc) Option {
+	return func(service *Service) { service.heartbeatPolicy = provider }
+}
+
 type Service struct {
-	pool         *pgxpool.Pool
-	ca           *Authority
-	installation string
-	license      *licensing.Customer
+	pool            *pgxpool.Pool
+	ca              *Authority
+	installation    string
+	license         *licensing.Customer
+	heartbeatPolicy HeartbeatPolicyFunc
 }
 
 type Token struct {
@@ -46,11 +57,14 @@ type Principal struct {
 	fingerprint []byte
 }
 
-func New(ctx context.Context, pool *pgxpool.Pool, ca *Authority, license *licensing.Customer) (*Service, error) {
+func New(ctx context.Context, pool *pgxpool.Pool, ca *Authority, license *licensing.Customer, options ...Option) (*Service, error) {
 	if license == nil {
 		return nil, licensing.ErrDenied
 	}
 	s := &Service{pool: pool, ca: ca, license: license}
+	for _, option := range options {
+		option(s)
+	}
 	var version int
 	if err := pool.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
 		WHERE version=4 AND name='0004_agent_identity.sql'`).Scan(&version); err != nil {

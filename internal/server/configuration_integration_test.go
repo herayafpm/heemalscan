@@ -45,11 +45,13 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 		t.Fatal("dashboard did not render the default timezone")
 	}
 	globalOverrides := map[string]any{
-		"ui.timezone":                       "UTC",
-		"storage.audit_retention_days":      30,
-		"scan.max_content_file_mib":         200,
-		"storage.quota_warning_percentages": []int{75, 92},
-		"backup.destination":                privatePath,
+		"ui.timezone":                            "UTC",
+		"storage.audit_retention_days":           30,
+		"storage.scan_detail_retention_days":     30,
+		"storage.operational_log_retention_days": 14,
+		"scan.max_content_file_mib":              200,
+		"storage.quota_warning_percentages":      []int{75, 92},
+		"backup.destination":                     privatePath,
 	}
 	response := write("global", base, globalOverrides, 200)
 	global := valueOf[config.Revision](t, response)
@@ -118,6 +120,47 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 		VALUES ($1,'Configuration target','directory','/srv/config-fixture') RETURNING id::text`, agentID).Scan(&targetID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.Exec(ctx, `INSERT INTO heemalscan.agent_scan_observations(target_id,relative_path,observed_at,coverage,findings) VALUES
+		($1,'old-clean.php',clock_timestamp()-interval '60 days','complete','[]'),
+		($1,'old-finding.php',clock_timestamp()-interval '60 days','complete','[{"rule_id":"fixture"}]'),
+		($1,'recent-clean.php',clock_timestamp(),'complete','[]')`, targetID); err != nil {
+		t.Fatal(err)
+	}
+	var channelID string
+	if err := db.QueryRow(ctx, `INSERT INTO heemalscan.notification_channels(kind,name,events,settings,secret,created_by)
+		VALUES ('webhook','Retention fixture',ARRAY['finding'],'{}'::jsonb,decode('aa','hex'),$1) RETURNING id::text`, session.UserID).Scan(&channelID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO heemalscan.notification_deliveries(channel_id,event_key,event,severity,payload,status,created_at) VALUES
+		($1,'ret-old-sent','finding.detected','high','{}','sent',clock_timestamp()-interval '20 days'),
+		($1,'ret-old-pending','finding.detected','high','{}','pending',clock_timestamp()-interval '20 days'),
+		($1,'ret-recent-sent','finding.detected','high','{}','sent',clock_timestamp())`, channelID); err != nil {
+		t.Fatal(err)
+	}
+	if err := retention.New(db, &backend).Prune(ctx); err != nil {
+		t.Fatalf("second retention prune failed: %v", err)
+	}
+	var oldClean, oldFinding, recentClean, oldSent, oldPending, recentSent int
+	if err := db.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE relative_path='old-clean.php'),
+		count(*) FILTER (WHERE relative_path='old-finding.php'),
+		count(*) FILTER (WHERE relative_path='recent-clean.php')
+		FROM heemalscan.agent_scan_observations WHERE target_id=$1`, targetID).Scan(&oldClean, &oldFinding, &recentClean); err != nil {
+		t.Fatal(err)
+	}
+	if oldClean != 0 || oldFinding != 1 || recentClean != 1 {
+		t.Fatalf("scan detail retention = %d old clean, %d old finding, %d recent; want 0, 1, 1", oldClean, oldFinding, recentClean)
+	}
+	if err := db.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE event_key='ret-old-sent'),
+		count(*) FILTER (WHERE event_key='ret-old-pending'),
+		count(*) FILTER (WHERE event_key='ret-recent-sent')
+		FROM heemalscan.notification_deliveries WHERE channel_id=$1`, channelID).Scan(&oldSent, &oldPending, &recentSent); err != nil {
+		t.Fatal(err)
+	}
+	if oldSent != 0 || oldPending != 1 || recentSent != 1 {
+		t.Fatalf("notification delivery retention = %d old sent, %d old pending, %d recent; want 0, 1, 1", oldSent, oldPending, recentSent)
+	}
 	agentPath := "agent?id=" + agentID
 	targetPath := "target?id=" + targetID
 	agent := valueOf[config.Revision](t, admin.call("GET", configurationPath+agentPath, nil, "", 200))
@@ -132,6 +175,9 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	initialRetry, maxRetry, retryAttempts, err := backend.RetryPolicy(ctx, agentID)
 	if err != nil || initialRetry != 7*time.Second || maxRetry != 40*time.Second || retryAttempts != 2 {
 		t.Fatalf("effective retry policy = %v, %v, %d, %v", initialRetry, maxRetry, retryAttempts, err)
+	}
+	if heartbeat, err := backend.HeartbeatSeconds(ctx, agentID); err != nil || heartbeat != 100 {
+		t.Fatalf("effective heartbeat = %d, %v; want 100", heartbeat, err)
 	}
 	write(targetPath, target, map[string]any{"scan.max_content_file_mib": 400}, 409)
 	target = valueOf[config.Revision](t, admin.call("GET", configurationPath+targetPath, nil, "", 200))

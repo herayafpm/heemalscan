@@ -141,7 +141,8 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 			svc.retention = retention.New(pool, svc.configuration)
 		}
 		if err == nil && p.authority != nil {
-			svc.agents, err = agents.New(startup, pool, p.authority, svc.licenses)
+			svc.agents, err = agents.New(startup, pool, p.authority, svc.licenses,
+				agents.WithHeartbeatPolicy(svc.configuration.HeartbeatSeconds))
 			if err == nil && svc.agents.RequireOperationsSchema(startup) != nil {
 				err = errors.New("migrasi 0009_operations.sql belum diterapkan")
 			}

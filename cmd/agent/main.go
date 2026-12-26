@@ -344,8 +344,9 @@ func runAgent(ctx context.Context, store *agentclient.Store, spool *agentclient.
 		if !gate.WaitActive(ctx) {
 			return
 		}
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
+		heartbeatInterval := time.Minute
+		heartbeat := time.NewTimer(heartbeatInterval)
+		defer heartbeat.Stop()
 		var sampler agentclient.HealthSampler
 		for ctx.Err() == nil {
 			if rotated, err := agentclient.Renew(ctx, store, &state); err != nil && ctx.Err() == nil {
@@ -353,7 +354,8 @@ func runAgent(ctx context.Context, store *agentclient.Store, spool *agentclient.
 			} else if rotated {
 				current.Store(state)
 			}
-			if err := agentclient.HeartbeatWithMetrics(ctx, store, &state, version, sampler.Sample(ctx, store, spool)); err != nil && ctx.Err() == nil {
+			nextInterval, err := agentclient.HeartbeatWithPolicy(ctx, store, &state, version, sampler.Sample(ctx, store, spool))
+			if err != nil && ctx.Err() == nil {
 				var response agentclient.HTTPError
 				if errors.As(err, &response) && response.Status == 401 {
 					stop(err)
@@ -363,10 +365,20 @@ func runAgent(ctx context.Context, store *agentclient.Store, spool *agentclient.
 			} else {
 				current.Store(state)
 			}
+			if nextInterval >= 5*time.Second && nextInterval <= 30*time.Minute {
+				heartbeatInterval = nextInterval
+			}
+			if !heartbeat.Stop() {
+				select {
+				case <-heartbeat.C:
+				default:
+				}
+			}
+			heartbeat.Reset(heartbeatInterval)
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
+			case <-heartbeat.C:
 			}
 		}
 	})

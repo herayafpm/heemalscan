@@ -4800,6 +4800,11 @@
           },
           "entitlement": {
             "$ref": "#/components/schemas/AgentEntitlement"
+          },
+          "heartbeat_seconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1800
           }
         },
         "required": ["server_time"]

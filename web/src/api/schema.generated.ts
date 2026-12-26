@@ -1541,6 +1541,7 @@ export interface components {
         };
         HeartbeatAck: {
             entitlement?: components["schemas"]["AgentEntitlement"];
+            heartbeat_seconds?: number;
             server_time: components["schemas"]["DateTime"];
         };
         /** Format: uuid */

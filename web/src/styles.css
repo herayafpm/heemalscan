@@ -595,6 +595,12 @@ h1 {
 .pill {
   font-size: 0.75rem;
 }
+.route-loading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  color: #465e51;
+}
 .spinning {
   animation: spin 1.5s linear infinite;
 }

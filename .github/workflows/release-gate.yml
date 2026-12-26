@@ -1,0 +1,93 @@
+name: Release gate Ubuntu 26.04
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  release-gate:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-fixture-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: npm install --global npm@11.12.1
+      - run: npm ci
+      - run: npm run check
+      - run: go test -race ./cmd/... ./internal/... ./web
+      - run: npm run build:linux
+      - run: npm run build:issuer:linux
+      - run: |
+          npm run package:deb
+          cd dist/deb
+          sha256sum -c --strict SHA256SUMS
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+      - run: bash scripts/test-migrations.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only
+      - run: bash scripts/test-auth.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only
+      - run: bash scripts/test-auth.sh '^TestAgentIdentityOverHTTPSWithPostgres$'
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only
+      - run: bash scripts/test-auth.sh '^TestVulnerabilityMatchingOverHTTPSWithPostgres$'
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only
+      - run: bash scripts/test-auth.sh '^TestSignedUpdatesOverHTTPSWithPostgres$'
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only
+      - run: bash scripts/test-auth.sh '^TestOutboundNotificationsOverHTTPSWithPostgres$'
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only

@@ -206,6 +206,7 @@ try {
     case 'test':
       ensureDashboard()
       run('go', ['test', ...goPackages])
+      npm(['run', 'test', '--workspace', '@heemalscan/web'])
       break
     case 'check':
       npm(['run', 'api:check'])
@@ -213,6 +214,7 @@ try {
       format(true)
       lint()
       run('go', ['test', ...goPackages])
+      npm(['run', 'test', '--workspace', '@heemalscan/web'])
       buildGo(false)
       run(process.execPath, ['scripts/smoke.mjs'])
       break

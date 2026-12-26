@@ -27,6 +27,8 @@ func TestRoutingAndReadiness(t *testing.T) {
 		{"GET", "/masuk", 200, "text/html"},
 		{"GET", "/siapkan", 200, "text/html"},
 		{"GET", "/pengaturan", 200, "text/html"},
+		{"GET", "/pembaruan", 200, "text/html"},
+		{"GET", "/notifikasi", 200, "text/html"},
 		{"GET", "/assets/app-123.js", 200, "javascript"},
 		{"GET", "/assets/missing.js", 404, "text/plain"},
 		{"GET", "/assets/", 404, "text/plain"},

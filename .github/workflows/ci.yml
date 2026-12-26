@@ -26,6 +26,7 @@ jobs:
       - run: npm run check
       - run: go test -race ./cmd/... ./internal/... ./web
       - run: npm run build:linux
+      - run: npm run build:issuer:linux
       - run: |
           npm run package:deb
           cd dist/deb

@@ -6,20 +6,16 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
+	"io"
 	"log/slog"
-	"math"
 	"net"
-	"net/http"
 	"os"
-	"os/signal"
 	"strconv"
-	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/agentlink"
 	"heemalscan.local/heemalscan/internal/agents"
 	"heemalscan.local/heemalscan/internal/auth"
 	"heemalscan.local/heemalscan/internal/buildinfo"
@@ -35,8 +31,6 @@ import (
 	"heemalscan.local/heemalscan/internal/updatepkg"
 	"heemalscan.local/heemalscan/internal/uploads"
 	"heemalscan.local/heemalscan/internal/vulnerabilities"
-	"heemalscan.local/heemalscan/internal/workerbox"
-	"heemalscan.local/heemalscan/web"
 )
 
 func main() {
@@ -47,372 +41,202 @@ func main() {
 }
 
 func run() error {
-	address := flag.String("listen", "127.0.0.1:8080", "Alamat loopback untuk pengembangan lokal")
-	version := flag.Bool("version", false, "Cetak versi executable")
-	protocol := flag.Bool("protocol-version", false, "Cetak versi protokol agent")
-	issueBootstrap := flag.Bool("issue-bootstrap", false, "Terbitkan token admin pertama")
-	keygen := flag.Bool("generate-auth-key", false, "Buat kunci autentikasi Base64")
-	tlsCert := flag.String("tls-cert", "", "File sertifikat TLS")
-	tlsKey := flag.String("tls-key", "", "File private key TLS")
-	agentListen := flag.String("agent-listen", "", "Alamat HTTPS khusus agent")
-	agentPKI := flag.String("agent-pki-dir", "", "Direktori PKI instalasi")
-	initAgentPKI := flag.String("init-agent-pki", "", "Buat PKI agent pada direktori baru")
-	checkListeners := flag.Bool("check-listeners", false, "Periksa ketersediaan kedua alamat listener")
-	maintenanceFile := flag.String("maintenance-file", "", "Marker pemeliharaan privat operator")
-	schemaPlan := flag.String("schema-plan", "", "Daftar checksum migrasi yang diterima build ini")
-	var localLicense offlineLicense
-	localLicense.register(flag.CommandLine)
-	var updateTrust licensing.TrustFiles
-	flag.Func("update-trust", "Kunci publik paket pembaruan ID=FILE_PEM; dapat diulang", updateTrust.Add)
-	licenseOrigin := flag.String("license-origin", "", "Origin HTTPS layanan aktivasi penerbit")
-	licenseCA := flag.String("license-ca", "", "CA HTTPS privat untuk layanan penerbit")
-	advisoryOnline := flag.Bool("advisory-online", false, "Aktifkan pembaruan otomatis dari sumber OSV dan Canonical")
-	advisoryPublicKey := flag.String("advisory-public-key", "", "Kunci publik Ed25519 PEM yang dipercaya untuk paket advisori offline")
-	var uploadOptions uploads.Options
-	flag.StringVar(&uploadOptions.Staging, "upload-staging-dir", "", "Direktori privat upload dashboard (0700)")
-	flag.StringVar(&uploadOptions.Worker.Binary, "upload-worker-bin", "", "Binary worker Linux untuk scan upload")
-	flag.StringVar(&uploadOptions.Worker.Cgroup, "upload-worker-cgroup", "", "Subgrup cgroup v2 khusus worker upload")
-	uploadUID := flag.Uint("upload-worker-uid", 0, "UID sistem khusus worker upload")
-	uploadGID := flag.Uint("upload-worker-gid", 0, "GID sistem khusus worker upload")
-	flag.IntVar(&uploadOptions.FileMiB, "upload-max-mib", 100, "Ukuran upload per file dalam MiB")
-	flag.IntVar(&uploadOptions.QuotaMiB, "upload-quota-mib", 1024, "Kuota total staging upload dalam MiB")
-	flag.Parse()
-	if flag.NArg() != 0 {
-		return errors.New("argumen tidak dikenal")
-	}
-	if *version {
-		return json.NewEncoder(os.Stdout).Encode(buildinfo.Current())
-	}
-	if *protocol {
-		_, err := fmt.Fprintln(os.Stdout, agentlink.ProtocolVersion)
-		return err
-	}
-	if localLicense.requested() {
-		if *keygen || *initAgentPKI != "" || *issueBootstrap || *agentListen != "" {
-			return errors.New("jalankan perintah lisensi offline secara terpisah")
-		}
-		return localLicense.run(*agentPKI, time.Now(), os.Stdout)
-	}
-	if *keygen {
-		_, err := fmt.Fprintln(os.Stdout, generateAuthKey())
-		return err
-	}
-	if *initAgentPKI != "" {
-		return agents.GeneratePKI(*initAgentPKI)
-	}
-	if err := server.ValidateListen(*address); err != nil {
-		return err
-	}
-	if *checkListeners {
-		return verifyListenerAddresses(*address, *agentListen)
-	}
-	databaseURL := os.Getenv("HEEMALSCAN_DATABASE_URL")
-	if len(updateTrust) > 0 && (databaseURL == "" || *issueBootstrap || *agentPKI == "") {
-		return errors.New("pembaruan bertanda tangan memerlukan PostgreSQL, TLS dan PKI instalasi")
-	}
-	if (len(localLicense.trust) > 0 || *licenseOrigin != "" || *licenseCA != "") &&
-		(databaseURL == "" || *issueBootstrap || *agentPKI == "") {
-		return errors.New("konfigurasi lisensi memerlukan PostgreSQL, TLS, dan --agent-pki-dir")
-	}
-	if *licenseCA != "" && *licenseOrigin == "" {
-		return errors.New("--license-ca memerlukan --license-origin")
-	}
-	if (*advisoryOnline || *advisoryPublicKey != "") && (databaseURL == "" || *issueBootstrap) {
-		return errors.New("pembaruan advisori memerlukan PostgreSQL dan TLS")
-	}
-	var advisoryKey ed25519.PublicKey
-	if *advisoryPublicKey != "" {
-		var err error
-		advisoryKey, err = advisories.ReadPublicKey(*advisoryPublicKey)
-		if err != nil {
-			return errors.New("kunci publik paket advisori tidak dapat dimuat")
-		}
-	}
-	uploadEnabled := uploadOptions.Staging != "" || uploadOptions.Worker.Binary != "" || uploadOptions.Worker.Cgroup != "" || *uploadUID != 0 || *uploadGID != 0
-	if uploadEnabled {
-		if err := workerbox.PrepareController(); err != nil {
-			return err
-		}
-		if databaseURL == "" || *issueBootstrap || *uploadUID >= math.MaxUint32 || *uploadGID >= math.MaxUint32 {
-			return errors.New("upload dashboard memerlukan PostgreSQL, TLS, dan UID/GID worker Linux")
-		}
-		uploadOptions.Worker = workerbox.Options{Binary: uploadOptions.Worker.Binary, Cgroup: uploadOptions.Worker.Cgroup,
-			UID: uint32(*uploadUID), GID: uint32(*uploadGID), CPUPercent: 50, MemoryMiB: 512, Timeout: 60 * time.Second, DiskGiB: 1, DiskPercent: 10}
-	}
-	if (*agentListen != "" && *agentPKI == "") || (*agentPKI != "" && (databaseURL == "" || *issueBootstrap)) {
-		return errors.New("listener agent memerlukan --agent-listen, --agent-pki-dir, PostgreSQL, dan TLS")
-	}
-	var authority *agents.Authority
-	if *agentListen != "" {
-		host, _, err := net.SplitHostPort(*agentListen)
-		if err != nil || net.ParseIP(host) == nil {
-			return errors.New("alamat listener agent harus berupa IP dan port")
-		}
-		authority, err = agents.LoadAuthority(*agentPKI)
-		if err != nil {
-			return err
-		}
-	}
-	if *issueBootstrap && databaseURL == "" {
-		return errors.New("tetapkan HEEMALSCAN_DATABASE_URL untuk menerbitkan token bootstrap")
-	}
-	if !*issueBootstrap && ((*tlsCert == "") != (*tlsKey == "") || (databaseURL != "" && *tlsCert == "")) {
-		return errors.New("konfigurasikan --tls-cert dan --tls-key untuk mode autentikasi")
-	}
-	var service *auth.Service
-	var configuration *config.Service
-	var agentService *agents.Service
-	var queue *jobs.Service
-	var scope *targets.Service
-	var upload *uploads.Service
-	var life *containment.Service
-	var updates *advisories.Service
-	var matches *vulnerabilities.Service
-	var licenses *licensing.Customer
-	var packages *updatepkg.Service
-	var notifications *notify.Service
-	if databaseURL != "" {
-		startup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		configured, pool, installationKey, err := newAuthService(startup, databaseURL)
-		if err != nil {
-			cancel()
-			return err
-		}
-		defer clear(installationKey)
-		defer pool.Close()
-		service = configured
-		if *schemaPlan != "" && !*issueBootstrap {
-			plan, err := schemaplan.Open(*schemaPlan)
-			if err == nil {
-				err = schemaplan.Require(startup, pool, plan)
-			}
-			if err != nil {
-				cancel()
-				return err
-			}
-		}
-		if !*issueBootstrap {
-			configuration, err = config.New(pool)
-			if err == nil && *agentPKI != "" {
-				licenses, err = customerLicense(startup, pool, *agentPKI, localLicense.trust, *licenseOrigin, *licenseCA)
-			}
-			if err == nil && configuration.RequireSchema(startup) != nil {
-				err = errors.New("migrasi 0003_configuration.sql belum diterapkan")
-			}
-			if err == nil && authority != nil {
-				agentService, err = agents.New(startup, pool, authority, licenses)
-				if err == nil && agentService.RequireOperationsSchema(startup) != nil {
-					err = errors.New("migrasi 0009_operations.sql belum diterapkan")
-				}
-				if err == nil && agentService.RequireInventorySchema(startup) != nil {
-					err = errors.New("migrasi 0010_component_inventory.sql belum diterapkan")
-				}
-			}
-			if err == nil {
-				queue = jobs.New(pool)
-				if queue.RequireSchema(startup) != nil {
-					err = errors.New("migrasi 0005_job_queue.sql belum diterapkan")
-				}
-			}
-			if err == nil {
-				scope = targets.New(pool, configuration)
-				if scope.RequireSchema(startup) != nil {
-					err = errors.New("migrasi 0006_target_sandbox.sql belum diterapkan")
-				}
-			}
-			if err == nil {
-				life = containment.New(pool)
-				if life.RequireSchema(startup) != nil {
-					err = errors.New("migrasi 0008_quarantine_lifecycle.sql belum diterapkan")
-				}
-			}
-			if err == nil {
-				updates = advisories.New(pool, func(ctx context.Context) (advisories.Settings, error) {
-					interval, stale, err := configuration.AdvisoryTiming(ctx)
-					return advisories.Settings{Interval: interval, StaleAfter: stale}, err
-				}, *advisoryOnline, advisoryKey)
-				if updates.RequireSchema(startup) != nil {
-					err = errors.New("migrasi 0017_ubuntu_image_advisories.sql belum diterapkan")
-				}
-			}
-			if err == nil && len(updateTrust) > 0 {
-				var updateKeys, licenseKeys map[string]ed25519.PublicKey
-				updateKeys, err = updateTrust.Load()
-				if err == nil {
-					licenseKeys, err = localLicense.trust.Load()
-				}
-				if err == nil && !updatepkg.SeparateKeys(updateKeys, licenseKeys) {
-					err = errors.New("kunci paket pembaruan harus terpisah dari kunci lisensi")
-				}
-				if err == nil {
-					packages, err = updatepkg.NewService(startup, pool, buildinfo.Current().Version, updateKeys, licenses, updates)
-				}
-			}
-			if err == nil {
-				matches = vulnerabilities.New(pool, func(ctx context.Context) (time.Duration, error) {
-					_, stale, err := configuration.AdvisoryTiming(ctx)
-					return stale, err
-				})
-				if matches.RequireSchema(startup) != nil {
-					err = errors.New("migrasi 0013_remediation_tracking.sql belum diterapkan")
-				}
-			}
-			if err == nil {
-				notifications, err = notify.New(startup, pool, installationKey, notify.Options{})
-			}
-			clear(installationKey)
-			if err == nil && uploadEnabled {
-				if packages != nil {
-					uploadOptions.Rules = packages.Rules
-					uploadOptions.Signatures = packages.Signatures
-				}
-				uploadOptions.AssessImage = matches.AssessImage
-				upload, err = uploads.New(startup, pool, uploadOptions)
-				if err == nil {
-					defer upload.Close()
-				}
-			}
-		}
-		cancel()
-		if err != nil {
-			return err
-		}
-	}
-	if *issueBootstrap {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		token, err := service.IssueBootstrap(ctx)
-		if errors.Is(err, auth.ErrConflict) {
-			return errors.New("akun admin pertama sudah dibuat")
-		}
-		if err != nil {
-			return errors.New("token bootstrap tidak dapat diterbitkan")
-		}
-		return json.NewEncoder(os.Stdout).Encode(token)
-	}
-	var certificates []tls.Certificate
-	if *tlsCert != "" {
-		certificate, err := tls.LoadX509KeyPair(*tlsCert, *tlsKey)
-		if err != nil {
-			return errors.New("sertifikat atau private key TLS tidak dapat dimuat")
-		}
-		certificates = []tls.Certificate{certificate}
-	}
-	listener, err := net.Listen("tcp", *address)
+	opts, err := parseOptions()
 	if err != nil {
 		return err
 	}
-	defer listener.Close()
-	gate := &maintenance.Gate{Path: *maintenanceFile}
-	srv := &http.Server{
-		Handler: gate.Wrap(server.NewNotificationDashboardHandler(web.Files(), service, configuration, agentService, queue, scope, upload, life, updates, matches, licenses, packages, notifications), false), ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
-		MaxHeaderBytes: 1 << 20,
-		TLSConfig:      &tls.Config{MinVersion: tls.VersionTLS12, Certificates: certificates},
-	}
-	defer srv.Close()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	start := func(work func()) {
-		if gate.WaitActive(ctx) {
-			work()
-		}
-	}
-	if service != nil {
-		go start(func() { pruneAuth(ctx, service) })
-	}
-	if licenses != nil {
-		licenseDone := make(chan struct{})
-		go func() {
-			defer close(licenseDone)
-			start(func() { licenses.Run(ctx, func(err error) { slog.Warn("pemeriksaan lisensi tertunda", "error", err) }) })
-		}()
-		defer func() { stop(); <-licenseDone }()
-	}
-	if queue != nil {
-		go start(func() { maintainJobs(ctx, queue) })
-	}
-	if notifications != nil {
-		notifyDone := make(chan struct{})
-		go func() {
-			defer close(notifyDone)
-			start(func() {
-				notifications.Run(ctx, func(err error) { slog.Warn("notifikasi keluar tertunda", "error", err) })
-			})
-		}()
-		defer func() { stop(); <-notifyDone }()
-	}
-	if updates != nil && *advisoryOnline {
-		advisoryDone := make(chan struct{})
-		go func() {
-			defer close(advisoryDone)
-			start(func() { updates.Run(ctx, func(err error) { slog.Warn("pembaruan advisori tertunda", "error", err) }) })
-		}()
-		defer func() { stop(); <-advisoryDone }()
-	}
-	if matches != nil {
-		matchDone := make(chan struct{})
-		go func() {
-			defer close(matchDone)
-			start(func() {
-				matches.Run(ctx, func(err error) { slog.Warn("pencocokan kerentanan tertunda", "error", err) })
-			})
-		}()
-		defer func() { stop(); <-matchDone }()
-	}
-	if upload != nil {
-		uploadDone := make(chan struct{})
-		go func() { defer close(uploadDone); start(func() { maintainUploads(ctx, upload, gate) }) }()
-		defer func() { stop(); <-uploadDone }()
-	}
-	done := make(chan error, 2)
-	var agentServer *http.Server
-	if agentService != nil {
-		connection, err := net.Listen("tcp", *agentListen)
-		if err != nil {
-			return err
-		}
-		defer connection.Close()
-		agentServer = &http.Server{
-			Handler:           gate.Wrap(server.NewUpdateAgentHandler(service, agentService, queue, scope, life, packages), true),
-			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
-			WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 * 1024,
-			TLSConfig: &tls.Config{
-				MinVersion: tls.VersionTLS12, Certificates: certificates, ClientCAs: authority.ClientRoots(),
-				ClientAuth: tls.VerifyClientCertIfGiven, SessionTicketsDisabled: true,
-			},
-		}
-		defer agentServer.Close()
-		go func() { done <- agentServer.ServeTLS(connection, "", "") }()
-		fmt.Fprintf(os.Stdout, "HeemalScan agent: https://%s\n", connection.Addr())
-	}
-	scheme := "http"
-	if len(certificates) > 0 {
-		scheme = "https"
-		go func() { done <- srv.ServeTLS(listener, "", "") }()
-	} else {
-		go func() { done <- srv.Serve(listener) }()
-	}
-	fmt.Fprintf(os.Stdout, "HeemalScan: %s://%s\n", scheme, listener.Addr())
-	select {
-	case err := <-done:
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
-		}
+	if handled, err := opts.early(os.Stdout); handled {
 		return err
-	case <-ctx.Done():
-		shutdownContext, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var agentErr error
-		if agentServer != nil {
-			agentErr = agentServer.Shutdown(shutdownContext)
-		}
-		if err := srv.Shutdown(shutdownContext); err != nil {
-			_ = srv.Close()
-			return err
-		}
-		return agentErr
 	}
+	if err := server.ValidateListen(opts.address); err != nil {
+		return err
+	}
+	if opts.checkListeners {
+		return verifyListenerAddresses(opts.address, opts.agentListen)
+	}
+	prepared, err := opts.prepare()
+	if err != nil {
+		return err
+	}
+	svc, err := buildServices(context.Background(), prepared)
+	if err != nil {
+		return err
+	}
+	defer svc.close()
+	if opts.issueBootstrap {
+		return issueBootstrap(svc.auth, os.Stdout)
+	}
+	certificates, err := loadCertificates(opts.tlsCert, opts.tlsKey)
+	if err != nil {
+		return err
+	}
+	gate := &maintenance.Gate{Path: opts.maintenanceFile}
+	return serve(opts, gate, svc, certificates, prepared.authority)
+}
+
+type services struct {
+	pool            *pgxpool.Pool
+	auth            *auth.Service
+	configuration   *config.Service
+	agents          *agents.Service
+	jobs            *jobs.Service
+	targets         *targets.Service
+	uploads         *uploads.Service
+	containment     *containment.Service
+	advisories      *advisories.Service
+	vulnerabilities *vulnerabilities.Service
+	licenses        *licensing.Customer
+	packages        *updatepkg.Service
+	notifications   *notify.Service
+}
+
+func (s *services) close() {
+	if s == nil {
+		return
+	}
+	if s.uploads != nil {
+		_ = s.uploads.Close()
+	}
+	if s.pool != nil {
+		s.pool.Close()
+	}
+}
+
+func buildServices(ctx context.Context, p *prepared) (*services, error) {
+	svc := &services{}
+	if p.databaseURL == "" {
+		return svc, nil
+	}
+	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	configured, pool, installationKey, err := newAuthService(startup, p.databaseURL)
+	if err != nil {
+		return nil, err
+	}
+	svc.pool = pool
+	defer clear(installationKey)
+	svc.auth = configured
+	o := p.options
+	if o.schemaPlan != "" && !o.issueBootstrap {
+		plan, err := schemaplan.Open(o.schemaPlan)
+		if err == nil {
+			err = schemaplan.Require(startup, pool, plan)
+		}
+		if err != nil {
+			svc.close()
+			return nil, err
+		}
+	}
+	if !o.issueBootstrap {
+		svc.configuration, err = config.New(pool)
+		if err == nil && o.agentPKI != "" {
+			svc.licenses, err = customerLicense(startup, pool, o.agentPKI, o.localLicense.trust, o.licenseOrigin, o.licenseCA)
+		}
+		if err == nil && svc.configuration.RequireSchema(startup) != nil {
+			err = errors.New("migrasi 0003_configuration.sql belum diterapkan")
+		}
+		if err == nil && p.authority != nil {
+			svc.agents, err = agents.New(startup, pool, p.authority, svc.licenses)
+			if err == nil && svc.agents.RequireOperationsSchema(startup) != nil {
+				err = errors.New("migrasi 0009_operations.sql belum diterapkan")
+			}
+			if err == nil && svc.agents.RequireInventorySchema(startup) != nil {
+				err = errors.New("migrasi 0010_component_inventory.sql belum diterapkan")
+			}
+		}
+		if err == nil {
+			svc.jobs = jobs.New(pool)
+			if svc.jobs.RequireSchema(startup) != nil {
+				err = errors.New("migrasi 0005_job_queue.sql belum diterapkan")
+			}
+		}
+		if err == nil {
+			svc.targets = targets.New(pool, svc.configuration)
+			if svc.targets.RequireSchema(startup) != nil {
+				err = errors.New("migrasi 0006_target_sandbox.sql belum diterapkan")
+			}
+		}
+		if err == nil {
+			svc.containment = containment.New(pool)
+			if svc.containment.RequireSchema(startup) != nil {
+				err = errors.New("migrasi 0008_quarantine_lifecycle.sql belum diterapkan")
+			}
+		}
+		if err == nil {
+			configuration := svc.configuration
+			svc.advisories = advisories.New(pool, func(ctx context.Context) (advisories.Settings, error) {
+				interval, stale, err := configuration.AdvisoryTiming(ctx)
+				return advisories.Settings{Interval: interval, StaleAfter: stale}, err
+			}, o.advisoryOnline, p.advisoryKey)
+			if svc.advisories.RequireSchema(startup) != nil {
+				err = errors.New("migrasi 0017_ubuntu_image_advisories.sql belum diterapkan")
+			}
+		}
+		if err == nil && len(o.updateTrust) > 0 {
+			var updateKeys, licenseKeys map[string]ed25519.PublicKey
+			updateKeys, err = o.updateTrust.Load()
+			if err == nil {
+				licenseKeys, err = o.localLicense.trust.Load()
+			}
+			if err == nil && !updatepkg.SeparateKeys(updateKeys, licenseKeys) {
+				err = errors.New("kunci paket pembaruan harus terpisah dari kunci lisensi")
+			}
+			if err == nil {
+				svc.packages, err = updatepkg.NewService(startup, pool, buildinfo.Current().Version, updateKeys, svc.licenses, svc.advisories)
+			}
+		}
+		if err == nil {
+			configuration := svc.configuration
+			svc.vulnerabilities = vulnerabilities.New(pool, func(ctx context.Context) (time.Duration, error) {
+				_, stale, err := configuration.AdvisoryTiming(ctx)
+				return stale, err
+			})
+			if svc.vulnerabilities.RequireSchema(startup) != nil {
+				err = errors.New("migrasi 0013_remediation_tracking.sql belum diterapkan")
+			}
+		}
+		if err == nil {
+			svc.notifications, err = notify.New(startup, pool, installationKey, notify.Options{})
+		}
+		clear(installationKey)
+		if err == nil && p.uploadEnabled {
+			if svc.packages != nil {
+				o.uploadOptions.Rules = svc.packages.Rules
+				o.uploadOptions.Signatures = svc.packages.Signatures
+			}
+			o.uploadOptions.AssessImage = svc.vulnerabilities.AssessImage
+			svc.uploads, err = uploads.New(startup, pool, o.uploadOptions)
+		}
+	}
+	if err != nil {
+		svc.close()
+		return nil, err
+	}
+	return svc, nil
+}
+
+func issueBootstrap(service *auth.Service, stdout io.Writer) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	token, err := service.IssueBootstrap(ctx)
+	if errors.Is(err, auth.ErrConflict) {
+		return errors.New("akun admin pertama sudah dibuat")
+	}
+	if err != nil {
+		return errors.New("token bootstrap tidak dapat diterbitkan")
+	}
+	return json.NewEncoder(stdout).Encode(token)
+}
+
+func loadCertificates(certFile, keyFile string) ([]tls.Certificate, error) {
+	if certFile == "" {
+		return nil, nil
+	}
+	certificate, err := tls.LoadX509KeyPair(certFile, keyFile)
+	if err != nil {
+		return nil, errors.New("sertifikat atau private key TLS tidak dapat dimuat")
+	}
+	return []tls.Certificate{certificate}, nil
 }
 
 func verifyListenerAddresses(addresses ...string) error {

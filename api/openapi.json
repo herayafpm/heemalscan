@@ -5707,6 +5707,10 @@
               "boolean"
             ]
           },
+          "runtime": {
+            "type": "string",
+            "enum": ["applied", "partial", "pending"]
+          },
           "scopes": {
             "type": "array",
             "items": {
@@ -5726,7 +5730,7 @@
             "minimum": 0
           }
         },
-        "required": ["name", "kind", "scopes", "default"]
+        "required": ["name", "kind", "runtime", "scopes", "default"]
       },
       "ConfigurationSchema": {
         "type": "object",

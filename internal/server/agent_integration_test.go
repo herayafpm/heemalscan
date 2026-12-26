@@ -130,7 +130,10 @@ func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {
 	if err := lifecycle.RequireSchema(ctx); err != nil {
 		t.Fatal(err)
 	}
-	dashboard := httptest.NewTLSServer(NewUpdateDashboardHandler(fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}}, authentication, settings, service, queue, scope, nil, lifecycle, nil, nil, license.customer, packages))
+	dashboard := httptest.NewTLSServer(New(fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}}, Dependencies{
+		Auth: authentication, Configuration: settings, Agents: service, Jobs: queue, Targets: scope,
+		Containment: lifecycle, Licenses: license.customer, Packages: packages,
+	}))
 	defer dashboard.Close()
 	admin := fixtureClient(t, dashboard)
 	bootstrap, err := authentication.IssueBootstrap(ctx)

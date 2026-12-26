@@ -24,9 +24,16 @@ const (
 
 type Values map[string]json.RawMessage
 
+const (
+	RuntimeApplied = "applied"
+	RuntimePartial = "partial"
+	RuntimePending = "pending"
+)
+
 type Field struct {
 	Name    string          `json:"name"`
 	Kind    string          `json:"kind"`
+	Runtime string          `json:"runtime"`
 	Scopes  []Scope         `json:"scopes"`
 	Default json.RawMessage `json:"default"`
 	Min     *int            `json:"min,omitempty"`
@@ -90,6 +97,35 @@ func NewSchema() (*Schema, error) {
 		{Name: "backup.destination", Kind: "backup_path", Scopes: global, private: true},
 		number("backup.interval_hours_after_setup", global, 1, 720),
 		number("backup.retain_successful_snapshots", global, 1, 365),
+	}
+	applied := map[string]bool{
+		"scan.worker_cpu_percent_of_one_core":   true,
+		"scan.worker_memory_total_mib":          true,
+		"scan.max_content_file_mib":             true,
+		"scan.archive_total_expanded_mib":       true,
+		"scan.archive_max_entries":              true,
+		"scan.archive_max_depth":                true,
+		"scan.per_file_timeout_seconds":         true,
+		"scan.file_stability_seconds":           true,
+		"scan.reconciliation_interval_hours":    true,
+		"scan.exclude_paths":                    true,
+		"agent.stale_after_seconds":             true,
+		"updates.advisory_check_interval_hours": true,
+		"updates.advisory_stale_after_hours":    true,
+		"quarantine.quota_gib_per_agent":        true,
+		"quarantine.auto_enabled":               true,
+		"storage.minimum_disk_headroom_gib":     true,
+		"storage.minimum_disk_headroom_percent": true,
+	}
+	for i := range fields {
+		switch {
+		case applied[fields[i].Name]:
+			fields[i].Runtime = RuntimeApplied
+		case fields[i].Name == "ui.timezone":
+			fields[i].Runtime = RuntimePartial
+		default:
+			fields[i].Runtime = RuntimePending
+		}
 	}
 	var source map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(defaults.Example()), &source); err != nil {

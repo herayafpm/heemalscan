@@ -75,8 +75,8 @@ func TestDashboardUploadsOverHTTPSWithPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer upload.Close()
-	dashboard := httptest.NewTLSServer(NewUploadDashboardHandler(fstest.MapFS{"index.html": {Data: []byte("dashboard fixture")}},
-		authentication, nil, nil, queue, nil, upload))
+	dashboard := httptest.NewTLSServer(New(fstest.MapFS{"index.html": {Data: []byte("dashboard fixture")}},
+		Dependencies{Auth: authentication, Jobs: queue, Uploads: upload}))
 	defer dashboard.Close()
 	admin := fixtureClient(t, dashboard)
 	bootstrap, err := authentication.IssueBootstrap(ctx)

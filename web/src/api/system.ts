@@ -18,16 +18,34 @@ export async function getSystemStatus(
   return data
 }
 
+const stages = ['foundation', 'authenticated'] as const
+const protections = ['not_active', 'per_target'] as const
+const componentStates = [
+  'available',
+  'not_configured',
+  'not_implemented',
+  'unavailable',
+] as const
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function oneOf<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+): value is T {
+  return (
+    typeof value === 'string' && (allowed as readonly string[]).includes(value)
+  )
 }
 
 function isSystemStatus(value: unknown): value is SystemStatus {
   if (!isRecord(value) || !isRecord(value.build)) return false
   const build = value.build
   return (
-    (value.stage === 'foundation' || value.stage === 'authenticated') &&
-    value.protection === 'not_active' &&
+    oneOf(value.stage, stages) &&
+    oneOf(value.protection, protections) &&
     ['version', 'commit', 'go', 'os', 'arch'].every(
       (key) => typeof build[key] === 'string',
     ) &&
@@ -38,9 +56,7 @@ function isSystemStatus(value: unknown): value is SystemStatus {
       (component: unknown) =>
         isRecord(component) &&
         typeof component.id === 'string' &&
-        ['available', 'not_configured', 'not_implemented', 'unavailable'].some(
-          (state) => state === component.status,
-        ),
+        oneOf(component.status, componentStates),
     )
   )
 }

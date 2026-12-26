@@ -44,55 +44,39 @@ func ValidateListen(address string) error {
 	return nil
 }
 
+// Dependencies groups the optional services exposed by the dashboard API.
+type Dependencies struct {
+	Auth            *auth.Service
+	Configuration   *config.Service
+	Agents          *agents.Service
+	Jobs            *jobs.Service
+	Targets         *targets.Service
+	Uploads         *uploads.Service
+	Containment     *containment.Service
+	Advisories      *advisories.Service
+	Vulnerabilities *vulnerabilities.Service
+	Licenses        *licensing.Customer
+	Packages        *updatepkg.Service
+	Notifications   *notify.Service
+}
+
 func NewHandler(assets fs.FS) http.Handler {
-	return NewAuthenticatedHandler(assets, nil)
+	return New(assets, Dependencies{})
 }
 
-func NewAuthenticatedHandler(assets fs.FS, service *auth.Service) http.Handler {
-	return NewConfiguredHandler(assets, service, nil)
-}
-
-func NewConfiguredHandler(assets fs.FS, service *auth.Service, configuration *config.Service) http.Handler {
-	return NewDashboardHandler(assets, service, configuration, nil)
-}
-
-func NewDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service) http.Handler {
-	return NewJobDashboardHandler(assets, service, configuration, agentService, nil)
-}
-
-func NewJobDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service) http.Handler {
-	return NewTargetDashboardHandler(assets, service, configuration, agentService, queue, nil)
-}
-
-func NewTargetDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service) http.Handler {
-	return NewUploadDashboardHandler(assets, service, configuration, agentService, queue, scope, nil)
-}
-
-func NewUploadDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service) http.Handler {
-	return NewLifecycleDashboardHandler(assets, service, configuration, agentService, queue, scope, upload, nil)
-}
-
-func NewLifecycleDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service) http.Handler {
-	return NewAdvisoryDashboardHandler(assets, service, configuration, agentService, queue, scope, upload, life, nil)
-}
-
-func NewAdvisoryDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service, updates *advisories.Service) http.Handler {
-	return NewVulnerabilityDashboardHandler(assets, service, configuration, agentService, queue, scope, upload, life, updates, nil)
-}
-
-func NewVulnerabilityDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service, updates *advisories.Service, matches *vulnerabilities.Service) http.Handler {
-	return NewLicensedDashboardHandler(assets, service, configuration, agentService, queue, scope, upload, life, updates, matches, nil)
-}
-
-func NewLicensedDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service, updates *advisories.Service, matches *vulnerabilities.Service, licenses *licensing.Customer) http.Handler {
-	return NewUpdateDashboardHandler(assets, service, configuration, agentService, queue, scope, upload, life, updates, matches, licenses, nil)
-}
-
-func NewUpdateDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service, updates *advisories.Service, matches *vulnerabilities.Service, licenses *licensing.Customer, packages *updatepkg.Service) http.Handler {
-	return NewNotificationDashboardHandler(assets, service, configuration, agentService, queue, scope, upload, life, updates, matches, licenses, packages, nil)
-}
-
-func NewNotificationDashboardHandler(assets fs.FS, service *auth.Service, configuration *config.Service, agentService *agents.Service, queue *jobs.Service, scope *targets.Service, upload *uploads.Service, life *containment.Service, updates *advisories.Service, matches *vulnerabilities.Service, licenses *licensing.Customer, packages *updatepkg.Service, notifications *notify.Service) http.Handler {
+func New(assets fs.FS, deps Dependencies) http.Handler {
+	service := deps.Auth
+	configuration := deps.Configuration
+	agentService := deps.Agents
+	queue := deps.Jobs
+	scope := deps.Targets
+	upload := deps.Uploads
+	life := deps.Containment
+	updates := deps.Advisories
+	matches := deps.Vulnerabilities
+	licenses := deps.Licenses
+	packages := deps.Packages
+	notifications := deps.Notifications
 	mux := http.NewServeMux()
 	if service != nil {
 		registerAuth(mux, service)
@@ -193,7 +177,7 @@ func NewNotificationDashboardHandler(assets fs.FS, service *auth.Service, config
 			return
 		}
 		name := strings.TrimPrefix(r.URL.Path, "/")
-		if r.URL.Path == "/" || r.URL.Path == "/setup" || r.URL.Path == "/masuk" || r.URL.Path == "/siapkan" || r.URL.Path == "/pengaturan" || r.URL.Path == "/server" || r.URL.Path == "/pekerjaan" || r.URL.Path == "/target" || r.URL.Path == "/unggah" || r.URL.Path == "/karantina" || r.URL.Path == "/temuan" || r.URL.Path == "/inventaris" || r.URL.Path == "/advisori" || r.URL.Path == "/kerentanan" || r.URL.Path == "/perbaikan" || r.URL.Path == "/lisensi" || r.URL.Path == "/pembaruan" {
+		if dashboardPage(r.URL.Path) {
 			name = "index.html"
 		}
 		// No generic SPA fallback: missing assets and API URLs must stay 404.
@@ -223,6 +207,16 @@ func NewNotificationDashboardHandler(assets fs.FS, service *auth.Service, config
 		mux.ServeHTTP(w, r)
 	})
 }
+
+var dashboardPages = map[string]bool{
+	"/": true, "/setup": true, "/masuk": true, "/siapkan": true,
+	"/pengaturan": true, "/server": true, "/pekerjaan": true, "/target": true,
+	"/unggah": true, "/karantina": true, "/temuan": true, "/inventaris": true,
+	"/advisori": true, "/kerentanan": true, "/perbaikan": true, "/lisensi": true,
+	"/pembaruan": true, "/notifikasi": true,
+}
+
+func dashboardPage(path string) bool { return dashboardPages[path] }
 
 func readOnly(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

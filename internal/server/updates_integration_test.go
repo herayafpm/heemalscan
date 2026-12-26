@@ -226,8 +226,9 @@ func TestSignedUpdatesOverHTTPSWithPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewTLSServer(NewUpdateDashboardHandler(
-		fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}}, account, nil, nil, nil, nil, nil, nil, advice, nil, license.customer, manager))
+	server := httptest.NewTLSServer(New(
+		fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}},
+		Dependencies{Auth: account, Advisories: advice, Licenses: license.customer, Packages: manager}))
 	defer server.Close()
 	admin := fixtureClient(t, server)
 	_, codes, _ := setupAccount(t, admin, "updates.admin", token.Token)

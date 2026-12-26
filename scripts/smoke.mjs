@@ -78,6 +78,7 @@ try {
   assert.equal((await request('/perbaikan')).status, 200)
   assert.equal((await request('/lisensi')).status, 200)
   assert.equal((await request('/pembaruan')).status, 200)
+  assert.equal((await request('/notifikasi')).status, 200)
   assert.equal((await request('/assets/missing.js')).status, 404)
   const missingAPI = await request('/api/v1/does-not-exist')
   assert.equal(missingAPI.status, 404)

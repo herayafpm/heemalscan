@@ -53,6 +53,12 @@ const labels: Record<string, string> = {
   'backup.retain_successful_snapshots': 'Jumlah snapshot yang dipertahankan',
 }
 
+const runtimeLabels: Record<Field['runtime'], string> = {
+  applied: 'Diterapkan',
+  partial: 'Diterapkan sebagian',
+  pending: 'Belum diterapkan',
+}
+
 function label(field: string) {
   return labels[field] ?? field
 }
@@ -351,6 +357,9 @@ export default function SettingsPage() {
                       {fields.map((field) => (
                         <option key={field.name} value={field.name}>
                           {label(field.name)}
+                          {field.runtime === 'applied'
+                            ? ''
+                            : ` (${runtimeLabels[field.runtime]})`}
                         </option>
                       ))}
                     </select>
@@ -367,6 +376,12 @@ export default function SettingsPage() {
                           {display(revision.inherited[selected.name])}
                         </strong>
                       </p>
+                      {selected.runtime !== 'applied' && (
+                        <p className="settings-notice" role="status">
+                          {runtimeLabels[selected.runtime]}: nilai disimpan dan
+                          diaudit, tetapi belum dipakai penuh oleh runtime.
+                        </p>
+                      )}
                       <label>
                         Override
                         {selected.kind === 'boolean' ? (

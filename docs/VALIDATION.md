@@ -487,3 +487,10 @@ Sampel uji yang menyerupai webshell disusun dari penanda saat runtime. Windows D
 | Pengelolaan | Viewer ditolak. Uji kirim sampai ke webhook. Perubahan dan penghapusan memeriksa versi, rotasi kunci menghasilkan kunci baru, rotasi untuk saluran email ditolak, penghapusan ikut menghapus riwayat, dan audit mencatat pembuatan, perubahan, rotasi, serta uji kirim. |
 
 Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan ke job `database` di CI. Pengiriman ke layanan email atau webhook pihak ketiga yang sebenarnya belum diuji; pengujian memakai server HTTPS dan SMTP lokal.
+
+## Validasi ulang lokal 26 Desember 2026
+
+- `scripts/test-migrations.sh` lulus terhadap PostgreSQL 16.16 pada container Docker di WSL Ubuntu 24.04: migrasi bersamaan, pengulangan, constraints, backup/restore, dan deteksi drift checksum.
+- `scripts/test-auth.sh` serta `TestAgentIdentityOverHTTPSWithPostgres`, `TestVulnerabilityMatchingOverHTTPSWithPostgres`, `TestSignedUpdatesOverHTTPSWithPostgres`, dan `TestOutboundNotificationsOverHTTPSWithPostgres` lulus terhadap PostgreSQL 16.16.
+- Uji unit baru `cmd/server` untuk validasi opsi, penolakan URL PostgreSQL yang tidak aman, dan perintah awal lulus di Windows serta Linux.
+- `go vet ./...`, `go test ./...`, dan `go test -race ./...` di WSL Ubuntu 24.04 lulus untuk seluruh paket kecuali pengujian arsip ZIP `internal/filepipe` dan corpus yang bergantung padanya. Kernel WSL 5.15 belum mendukung `MFD_NOEXEC_SEAL` untuk staging arsip; bukti Ubuntu 26.04 tetap menjadi gate rilis.

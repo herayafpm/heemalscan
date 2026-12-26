@@ -43,8 +43,9 @@ func TestVulnerabilityMatchingOverHTTPSWithPostgres(t *testing.T) {
 	if err := matcher.RequireSchema(ctx); err != nil {
 		t.Fatal(err)
 	}
-	tls := httptest.NewTLSServer(NewVulnerabilityDashboardHandler(
-		fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}}, service, nil, nil, nil, nil, nil, nil, nil, matcher))
+	tls := httptest.NewTLSServer(New(
+		fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}},
+		Dependencies{Auth: service, Vulnerabilities: matcher}))
 	defer tls.Close()
 	admin := fixtureClient(t, tls)
 	_, codes, _ := setupAccount(t, admin, "matches.admin", bootstrap.Token)

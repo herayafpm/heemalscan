@@ -60,8 +60,8 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dashboard := httptest.NewTLSServer(NewNotificationDashboardHandler(fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}},
-		account, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, service))
+	dashboard := httptest.NewTLSServer(New(fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}},
+		Dependencies{Auth: account, Notifications: service}))
 	defer dashboard.Close()
 	admin := fixtureClient(t, dashboard)
 	token, err := account.IssueBootstrap(ctx)

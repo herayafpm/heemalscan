@@ -199,7 +199,9 @@ func TestAuthOverHTTPSWithPostgres(t *testing.T) {
 	updates := advisories.New(pool, func(context.Context) (advisories.Settings, error) {
 		return advisories.Settings{Interval: time.Hour, StaleAfter: 24 * time.Hour}, nil
 	}, false, public)
-	handler := NewAdvisoryDashboardHandler(fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}}, service, configuration, nil, nil, nil, nil, nil, updates)
+	handler := New(fstest.MapFS{"index.html": {Data: []byte("<title>HeemalScan</title>")}}, Dependencies{
+		Auth: service, Configuration: configuration, Advisories: updates,
+	})
 	tlsServer := httptest.NewTLSServer(handler)
 	defer tlsServer.Close()
 	httpServer := httptest.NewServer(handler)

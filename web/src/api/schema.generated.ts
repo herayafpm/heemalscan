@@ -1449,6 +1449,8 @@ export interface components {
             max?: number;
             min?: number;
             name: string;
+            /** @enum {string} */
+            runtime: "applied" | "partial" | "pending";
             scopes: components["schemas"]["ConfigurationScope"][];
         };
         ConfigurationRevision: {

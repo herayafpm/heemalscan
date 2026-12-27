@@ -127,222 +127,255 @@ export default function AccountPage({ setup }: { setup: boolean }) {
   }[step.kind]
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
+    <div className="account-shell account-shell-auth">
+      <aside className="account-aside">
+        <a href="/" className="account-brand account-brand-light">
+          <span className="account-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 3 20 6v6c0 5-8 9-8 9s-8-4-8-9V6z M8 12h8 M12 8v8"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
           HeemalScan
         </a>
-        <a href="/" className="account-link">
-          Ringkasan layanan
-        </a>
-      </header>
-      <main className="account-main">
-        <section className="account-card" aria-labelledby="account-title">
-          <h1 id="account-title">{title}</h1>
-          {availability === 'insecure' && (
-            <p role="status">
-              Buka alamat HTTPS instalasi HeemalScan untuk mengelola akun.
-            </p>
-          )}
-          {availability === 'checking' && (
-            <p role="status">Memeriksa layanan akun…</p>
-          )}
-          {availability === 'unavailable' && (
-            <p role="status">
-              Layanan akun belum tersedia. Periksa konfigurasi PostgreSQL dan
-              server HTTPS.
-            </p>
-          )}
-          {error && (
-            <p className="account-error" role="alert">
-              {error}
-            </p>
-          )}
-          {availability === 'available' && step.kind === 'recovery' && (
-            <>
-              <p>
-                Setiap kode hanya bisa digunakan sekali. Simpan kode ini sebelum
-                menutup halaman.
+        <div className="account-aside-copy">
+          <p className="eyebrow">PUSAT KEAMANAN</p>
+          <h2>Keamanan server dan proyek, lebih tenang dan terkendali.</h2>
+          <p>
+            Satu ruang kerja untuk memantau agent, meninjau temuan, dan
+            menangani insiden tanpa membebani tim Anda.
+          </p>
+          <ul className="account-points">
+            <li>Agent Linux dengan isolasi worker</li>
+            <li>Observasi sebelum karantina otomatis</li>
+            <li>Backup terenkripsi dan pembaruan bertanda tangan</li>
+          </ul>
+        </div>
+        <span className="account-aside-foot">SELF-HOSTED · LOCAL-FIRST</span>
+      </aside>
+      <div className="account-content">
+        <header className="account-header">
+          <a href="/" className="account-brand account-brand-mobile">
+            HeemalScan
+          </a>
+          <a href="/" className="account-link">
+            Ringkasan layanan
+          </a>
+        </header>
+        <main className="account-main">
+          <section className="account-card" aria-labelledby="account-title">
+            <p className="account-kicker">AKSES AMAN</p>
+            <h1 id="account-title">{title}</h1>
+            {availability === 'insecure' && (
+              <p role="status">
+                Buka alamat HTTPS instalasi HeemalScan untuk mengelola akun.
               </p>
-              <ul className="recovery-list">
-                {step.codes.map((code) => (
-                  <li key={code}>
-                    <code>{code}</code>
-                  </li>
-                ))}
-              </ul>
-              <a className="button button-primary" href="/masuk">
-                Lanjut ke halaman masuk
-              </a>
-            </>
-          )}
-          {availability === 'available' && step.kind !== 'recovery' && (
-            <form key={step.kind} onSubmit={submit} className="account-form">
-              {step.kind === 'login' && (
-                <>
-                  <label>
-                    Nama akun
-                    <input
-                      name="login"
-                      autoComplete="username"
-                      required
-                      maxLength={64}
-                    />
-                  </label>
-                  <label>
-                    Kata sandi
-                    <input
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                      maxLength={1024}
-                    />
-                  </label>
-                  <button className="button button-primary" disabled={busy}>
-                    {busy ? 'Memeriksa…' : 'Lanjutkan'}
-                  </button>
-                  <a className="account-link" href="/siapkan">
-                    Saya memiliki token penyiapan
-                  </a>
-                </>
-              )}
-              {step.kind === 'mfa' && (
-                <>
-                  <label>
-                    Metode
-                    <select
-                      value={method}
+            )}
+            {availability === 'checking' && (
+              <p role="status">Memeriksa layanan akun…</p>
+            )}
+            {availability === 'unavailable' && (
+              <p role="status">
+                Layanan akun belum tersedia. Periksa konfigurasi PostgreSQL dan
+                server HTTPS.
+              </p>
+            )}
+            {error && (
+              <p className="account-error" role="alert">
+                {error}
+              </p>
+            )}
+            {availability === 'available' && step.kind === 'recovery' && (
+              <>
+                <p>
+                  Setiap kode hanya bisa digunakan sekali. Simpan kode ini
+                  sebelum menutup halaman.
+                </p>
+                <ul className="recovery-list">
+                  {step.codes.map((code) => (
+                    <li key={code}>
+                      <code>{code}</code>
+                    </li>
+                  ))}
+                </ul>
+                <a className="button button-primary" href="/masuk">
+                  Lanjut ke halaman masuk
+                </a>
+              </>
+            )}
+            {availability === 'available' && step.kind !== 'recovery' && (
+              <form key={step.kind} onSubmit={submit} className="account-form">
+                {step.kind === 'login' && (
+                  <>
+                    <label>
+                      Nama akun
+                      <input
+                        name="login"
+                        autoComplete="username"
+                        required
+                        maxLength={64}
+                      />
+                    </label>
+                    <label>
+                      Kata sandi
+                      <input
+                        name="password"
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        maxLength={1024}
+                      />
+                    </label>
+                    <button className="button button-primary" disabled={busy}>
+                      {busy ? 'Memeriksa…' : 'Lanjutkan'}
+                    </button>
+                    <a className="account-link" href="/siapkan">
+                      Saya memiliki token penyiapan
+                    </a>
+                  </>
+                )}
+                {step.kind === 'mfa' && (
+                  <>
+                    <label>
+                      Metode
+                      <select
+                        value={method}
+                        disabled={busy}
+                        onChange={(event) => {
+                          setMethod(
+                            event.target.value === 'totp'
+                              ? 'totp'
+                              : 'recovery_code',
+                          )
+                          setError('')
+                        }}
+                      >
+                        <option value="totp">Aplikasi autentikator</option>
+                        <option value="recovery_code">Kode pemulihan</option>
+                      </select>
+                    </label>
+                    <label>
+                      {method === 'totp' ? 'Kode enam digit' : 'Kode pemulihan'}
+                      <input
+                        key={method}
+                        name="code"
+                        inputMode={method === 'totp' ? 'numeric' : 'text'}
+                        autoComplete="one-time-code"
+                        required
+                        pattern={
+                          method === 'totp' ? '[0-9]{6}' : '[A-Za-z2-7]{26}'
+                        }
+                      />
+                    </label>
+                    <button className="button button-primary" disabled={busy}>
+                      {busy ? 'Memeriksa…' : 'Verifikasi'}
+                    </button>
+                    <button
+                      type="button"
+                      className="account-link account-text-button"
                       disabled={busy}
-                      onChange={(event) => {
-                        setMethod(
-                          event.target.value === 'totp'
-                            ? 'totp'
-                            : 'recovery_code',
-                        )
+                      onClick={() => {
                         setError('')
+                        setStep({ kind: 'login' })
                       }}
                     >
-                      <option value="totp">Aplikasi autentikator</option>
-                      <option value="recovery_code">Kode pemulihan</option>
-                    </select>
-                  </label>
-                  <label>
-                    {method === 'totp' ? 'Kode enam digit' : 'Kode pemulihan'}
-                    <input
-                      key={method}
-                      name="code"
-                      inputMode={method === 'totp' ? 'numeric' : 'text'}
-                      autoComplete="one-time-code"
-                      required
-                      pattern={
-                        method === 'totp' ? '[0-9]{6}' : '[A-Za-z2-7]{26}'
-                      }
-                    />
-                  </label>
-                  <button className="button button-primary" disabled={busy}>
-                    {busy ? 'Memeriksa…' : 'Verifikasi'}
-                  </button>
-                  <button
-                    type="button"
-                    className="account-link account-text-button"
-                    disabled={busy}
-                    onClick={() => {
-                      setError('')
-                      setStep({ kind: 'login' })
-                    }}
-                  >
-                    Kembali ke login
-                  </button>
-                </>
-              )}
-              {step.kind === 'token' && (
-                <>
-                  <p>
-                    Masukkan token satu kali dari administrator atau terminal
-                    instalasi.
-                  </p>
-                  <label>
-                    Token penyiapan
-                    <input
-                      name="token"
-                      type="password"
-                      autoComplete="off"
-                      required
-                      minLength={43}
-                      maxLength={43}
-                    />
-                  </label>
-                  <button className="button button-primary" disabled={busy}>
-                    {busy ? 'Memeriksa…' : 'Lanjutkan'}
-                  </button>
-                  <a className="account-link" href="/masuk">
-                    Kembali ke halaman masuk
-                  </a>
-                </>
-              )}
-              {step.kind === 'setup' && (
-                <>
-                  <p>
-                    Tambahkan kunci ini ke aplikasi autentikator dengan
-                    pengaturan TOTP enam digit dan interval 30 detik.
-                  </p>
-                  <code className="totp-secret">{step.secret}</code>
-                  <label>
-                    Nama akun
-                    <input
-                      name="login"
-                      autoComplete="username"
-                      required
-                      minLength={3}
-                      maxLength={64}
-                      pattern="[A-Za-z0-9][A-Za-z0-9_.@\-]{2,63}"
-                    />
-                  </label>
-                  <label>
-                    Kata sandi baru
-                    <input
-                      name="password"
-                      type="password"
-                      autoComplete="new-password"
-                      required
-                      minLength={12}
-                      maxLength={1024}
-                    />
-                  </label>
-                  <label>
-                    Kode dari autentikator
-                    <input
-                      name="code"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      required
-                      pattern="[0-9]{6}"
-                    />
-                  </label>
-                  <button className="button button-primary" disabled={busy}>
-                    {busy ? 'Membuat akun…' : 'Buat akun'}
-                  </button>
-                </>
-              )}
-              {step.kind === 'session' && (
-                <>
-                  <p>
-                    Anda masuk sebagai{' '}
-                    <strong>{roles[step.session.role]}</strong>.
-                  </p>
-                  <a className="button button-primary" href="/">
-                    Buka ringkasan
-                  </a>
-                  <button className="button button-secondary" disabled={busy}>
-                    {busy ? 'Menutup sesi…' : 'Keluar'}
-                  </button>
-                </>
-              )}
-            </form>
-          )}
-        </section>
-      </main>
+                      Kembali ke login
+                    </button>
+                  </>
+                )}
+                {step.kind === 'token' && (
+                  <>
+                    <p>
+                      Masukkan token satu kali dari administrator atau terminal
+                      instalasi.
+                    </p>
+                    <label>
+                      Token penyiapan
+                      <input
+                        name="token"
+                        type="password"
+                        autoComplete="off"
+                        required
+                        minLength={43}
+                        maxLength={43}
+                      />
+                    </label>
+                    <button className="button button-primary" disabled={busy}>
+                      {busy ? 'Memeriksa…' : 'Lanjutkan'}
+                    </button>
+                    <a className="account-link" href="/masuk">
+                      Kembali ke halaman masuk
+                    </a>
+                  </>
+                )}
+                {step.kind === 'setup' && (
+                  <>
+                    <p>
+                      Tambahkan kunci ini ke aplikasi autentikator dengan
+                      pengaturan TOTP enam digit dan interval 30 detik.
+                    </p>
+                    <code className="totp-secret">{step.secret}</code>
+                    <label>
+                      Nama akun
+                      <input
+                        name="login"
+                        autoComplete="username"
+                        required
+                        minLength={3}
+                        maxLength={64}
+                        pattern="[A-Za-z0-9][A-Za-z0-9_.@\-]{2,63}"
+                      />
+                    </label>
+                    <label>
+                      Kata sandi baru
+                      <input
+                        name="password"
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        minLength={12}
+                        maxLength={1024}
+                      />
+                    </label>
+                    <label>
+                      Kode dari autentikator
+                      <input
+                        name="code"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        required
+                        pattern="[0-9]{6}"
+                      />
+                    </label>
+                    <button className="button button-primary" disabled={busy}>
+                      {busy ? 'Membuat akun…' : 'Buat akun'}
+                    </button>
+                  </>
+                )}
+                {step.kind === 'session' && (
+                  <>
+                    <p>
+                      Anda masuk sebagai{' '}
+                      <strong>{roles[step.session.role]}</strong>.
+                    </p>
+                    <a className="button button-primary" href="/">
+                      Buka ringkasan
+                    </a>
+                    <button className="button button-secondary" disabled={busy}>
+                      {busy ? 'Menutup sesi…' : 'Keluar'}
+                    </button>
+                  </>
+                )}
+              </form>
+            )}
+          </section>
+        </main>
+      </div>
     </div>
   )
 }

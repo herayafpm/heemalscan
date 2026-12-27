@@ -130,7 +130,7 @@ export default function App() {
           <span className="workspace-avatar">H</span>
           <div>
             <strong>Instalasi lokal</strong>
-            <span>Lingkungan pengembangan</span>
+            <span>Ruang kerja self-hosted</span>
           </div>
         </div>
         <nav aria-label="Navigasi utama">
@@ -224,9 +224,11 @@ export default function App() {
           </div>
           <div className="sidebar-actions">
             <a className="environment" href="/pengaturan">
+              <Icon name="settings" />
               Pengaturan
             </a>
             <a className="environment" href="/masuk">
+              <Icon name="key" />
               Akun
             </a>
           </div>

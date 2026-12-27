@@ -28,7 +28,7 @@ opener = urllib.request.build_opener(
 )
 
 
-def request(route, status, body=None, csrf=None, content_type="application/json", key=None):
+def request(route, status, body=None, csrf=None, content_type="application/json", key=None, method=None):
     headers = {"Origin": origin, "Content-Type": content_type}
     if csrf:
         headers["X-CSRF-Token"] = csrf
@@ -36,7 +36,8 @@ def request(route, status, body=None, csrf=None, content_type="application/json"
         headers["Idempotency-Key"] = key
     if isinstance(body, dict):
         body = json.dumps(body).encode()
-    with opener.open(urllib.request.Request(origin + "/api/v1/" + route, body, headers), timeout=10) as response:
+    request = urllib.request.Request(origin + "/api/v1/" + route, body, headers, method=method)
+    with opener.open(request, timeout=10) as response:
         assert response.status == status, f"{route} returned HTTP {response.status}"
         return json.load(response)
 
@@ -195,3 +196,44 @@ for _ in range(80):
 else:
     raise AssertionError("agent belum mengirim heartbeat melalui mTLS")
 print("PASS: enrollment, sandbox agent dan heartbeat mTLS dalam unit systemd.", flush=True)
+if len(sys.argv) == 2 and not os.environ.get("HEEMALSCAN_TEST_UPGRADE"):
+    config_path = f"configuration/agent?id={agent}"
+    current_config = request(config_path, 200)
+    request(config_path, 200, {
+        "expected_version": current_config["version"],
+        "overrides": {"scan.full_scan_concurrency_per_agent": 2, "scan.file_worker_concurrency_per_agent": 2},
+    }, csrf, method="PUT")
+    for index in range(120):
+        extra = root / f"parallel-{index:03d}.txt"
+        extra.write_text("clean parallel fixture\n")
+        extra.chmod(0o644)
+    subprocess.run(["systemctl", "restart", "heemalscan-agent.service"], check=True, timeout=30)
+    for _ in range(100):
+        state = json.loads(Path("/var/lib/heemalscan-agent/identity/identity.json").read_text())
+        if state.get("full_scan_concurrency") == 2 and state.get("file_worker_concurrency") == 2:
+            break
+        time.sleep(0.2)
+    else:
+        raise AssertionError("agent tidak menerapkan concurrency dari heartbeat")
+    first = request("scans", 202, {"target_id": target["id"], "profile": "quick"}, csrf, key="parallel-scan-fixture-0001")
+    second = request("scans", 202, {"target_id": target["id"], "profile": "full"}, csrf, key="parallel-scan-fixture-0002")
+    both = {first["id"], second["id"]}
+    overlapping = False
+    for _ in range(600):
+        page = request("jobs?limit=100", 200)
+        statuses = {item["id"]: item["status"] for item in page["items"] if item["id"] in both}
+        if statuses.get(first["id"]) == "running" and statuses.get(second["id"]) == "running":
+            overlapping = True
+            break
+        if all(statuses.get(job_id) in ("completed", "partial", "failed", "canceled") for job_id in both):
+            break
+        time.sleep(0.05)
+    assert overlapping, f"dua scan tidak pernah berjalan bersamaan: {statuses}"
+    for _ in range(1200):
+        page = request("jobs?limit=100", 200)
+        statuses = {item["id"]: item["status"] for item in page["items"] if item["id"] in both}
+        if all(statuses.get(job_id) in ("completed", "partial", "failed", "canceled") for job_id in both):
+            break
+        time.sleep(0.1)
+    assert all(statuses.get(job_id) == "completed" for job_id in both), f"scan paralel selesai tidak lengkap: {statuses}"
+    print("PASS: dua scan paralel berjalan bersamaan dengan worker nyata.", flush=True)

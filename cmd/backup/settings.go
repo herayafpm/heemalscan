@@ -38,7 +38,7 @@ func printSettings(args []string) error {
 	if err != nil {
 		return errors.New("pengaturan backup tidak tersedia")
 	}
-	if len(args) == 1 {
+	if len(args) == 0 {
 		return json.NewEncoder(os.Stdout).Encode(struct {
 			Destination   string `json:"destination"`
 			Enabled       bool   `json:"enabled"`

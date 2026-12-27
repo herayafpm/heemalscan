@@ -40,6 +40,34 @@ create_backups() {
     reject heemalscan-server-admin backup coverage "$work/server-latest.json" "$work/agent-latest.json" "$work/agent-failed.json"
     [[ $(find "$work/agent" -maxdepth 1 -name '*.hsbackup' | wc -l) == 2 && -f $(field "$work/agent-latest.json" archive) ]]
     mv -- "$work/blob-away" "$blob"
+    local settings_dir="$work/server-db"
+    install -d -m 0700 -- "$settings_dir"
+    psql -Xq -v ON_ERROR_STOP=1 -v dest="$settings_dir" <<'SQL'
+INSERT INTO heemalscan.configuration_revisions(installation_id, agent_id, target_id, revision, settings, created_by)
+SELECT NULL, NULL, NULL, COALESCE(max(revision), 0) + 1,
+    jsonb_build_object('backup.destination', :'dest', 'backup.enabled', false,
+        'backup.interval_hours_after_setup', 6, 'backup.retain_successful_snapshots', 1),
+    (SELECT id FROM heemalscan.users WHERE role_code='admin' LIMIT 1)
+FROM heemalscan.configuration_revisions WHERE agent_id IS NULL AND target_id IS NULL;
+SQL
+    heemalscan-server-admin backup setup > "$work/server-settings.json"
+    [[ $(field "$work/server-settings.json" status) == complete ]]
+    [[ $(find "$settings_dir" -maxdepth 1 -name '*.hsbackup' | wc -l) == 1 ]]
+    [[ $(psql -XqAt -c "SELECT count(*) FROM heemalscan.backup_verifications WHERE destination='$settings_dir'") == 1 ]]
+    grep -qx 'OnUnitActiveSec=6h' /etc/systemd/system/heemalscan-server-backup.timer.d/override.conf
+    before_settings=$(field "$work/server-settings.json" sha256)
+    systemctl start heemalscan-server-backup.service
+    [[ $(field "$server_state/.backup-last-success.json" sha256) == "$before_settings" ]]
+    psql -Xq -v ON_ERROR_STOP=1 -v dest="$settings_dir" <<'SQL'
+INSERT INTO heemalscan.configuration_revisions(installation_id, agent_id, target_id, revision, settings, created_by)
+SELECT NULL, NULL, NULL, COALESCE(max(revision), 0) + 1,
+    jsonb_build_object('backup.destination', :'dest', 'backup.enabled', true,
+        'backup.interval_hours_after_setup', 6, 'backup.retain_successful_snapshots', 1),
+    (SELECT id FROM heemalscan.users WHERE role_code='admin' LIMIT 1)
+FROM heemalscan.configuration_revisions WHERE agent_id IS NULL AND target_id IS NULL;
+SQL
+    systemctl start heemalscan-server-backup.service
+    [[ $(field "$server_state/.backup-last-success.json" sha256) != "$before_settings" ]]
     systemctl stop heemalscan-server-backup.timer heemalscan-agent-backup.timer
     if [[ -n ${HEEMALSCAN_TEST_EXPORT:-} ]]; then
         mkdir -m 0700 -- "$HEEMALSCAN_TEST_EXPORT"

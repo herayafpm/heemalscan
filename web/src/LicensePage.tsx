@@ -9,6 +9,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type License = components['schemas']['License']
 
@@ -108,191 +109,180 @@ export default function LicensePage() {
   const status = data?.status
   const claim = status?.claims
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/server" className="account-link">
-          Server &amp; agent
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Lisensi</h1>
-        {!secure && <p>Pengelolaan lisensi memerlukan HTTPS.</p>}
-        {secure && !data && !error && !login && (
-          <p role="status">Memuat lisensi…</p>
-        )}
-        {login && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk sebagai administrator
-            </a>{' '}
-            untuk mengelola lisensi.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="settings-error">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="settings-notice">
-            {notice}
-          </p>
-        )}
-        {status && (
-          <>
-            <section className="settings-card">
-              <h2>{labels[status.status]}</h2>
-              {claim && (
-                <p>
-                  {plans[claim.plan]} · Revisi {claim.revision}
-                </p>
-              )}
+    <AdminLayout page="license">
+      <h1>Lisensi</h1>
+      {!secure && <p>Pengelolaan lisensi memerlukan HTTPS.</p>}
+      {secure && !data && !error && !login && (
+        <p role="status">Memuat lisensi…</p>
+      )}
+      {login && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk sebagai administrator
+          </a>{' '}
+          untuk mengelola lisensi.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="settings-error">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="settings-notice">
+          {notice}
+        </p>
+      )}
+      {status && (
+        <>
+          <section className="settings-card">
+            <h2>{labels[status.status]}</h2>
+            {claim && (
               <p>
-                {status.agent_count}
-                {claim && ` dari ${claim.max_agents}`} agent aktif
-              </p>
-              {status.over_limit && (
-                <p className="settings-notice">
-                  Jumlah agent aktif melampaui kuota lisensi. Pendaftaran baru
-                  dibatasi.
-                </p>
-              )}
-              {claim?.expires_at && (
-                <p>Berlaku hingga {formatDate(claim.expires_at)}</p>
-              )}
-              {claim && (
-                <p>
-                  Hak rilis pembaruan hingga {formatDate(claim.updates_until)}
-                </p>
-              )}
-              {claim && claim.features.length > 0 && (
-                <p>Fitur {claim.features.join(', ')}</p>
-              )}
-              {status.clock_anomaly && (
-                <p role="alert" className="settings-notice">
-                  Jam pusat mundur. Pemeriksaan memakai waktu tertinggi yang
-                  tercatat.
-                </p>
-              )}
-              {status.remote_failed && (
-                <p className="settings-notice">
-                  Layanan penerbit belum dapat dihubungi.
-                </p>
-              )}
-              {status.remote_success_at && (
-                <p>
-                  Pemeriksaan penerbit terakhir{' '}
-                  {formatDate(status.remote_success_at)}
-                </p>
-              )}
-              <p className="settings-values">
-                Fingerprint instalasi{' '}
-                <code>{status.installation_public_key_hash}</code>
-              </p>
-              <button
-                type="button"
-                className="button button-secondary"
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(status.installation_public_key_hash)
-                    .then(() => setNotice('Fingerprint disalin.'))
-                    .catch(() =>
-                      setError('Salin fingerprint dari teks yang ditampilkan.'),
-                    )
-                }}
-              >
-                Salin fingerprint
-              </button>
-            </section>
-            {!status.trust_configured && (
-              <p className="settings-notice">
-                Konfigurasikan kunci publik penerbit sebelum mengaktifkan
-                lisensi.
+                {plans[claim.plan]} · Revisi {claim.revision}
               </p>
             )}
-            {status.trust_configured && (
-              <section className="settings-card">
-                <h2>Aktivasi dan revokasi</h2>
-                <div className="settings-editor">
-                  {status.online_configured && (
-                    <form
-                      className="account-form"
-                      onSubmit={(event) => void submit(event, 'activate')}
-                    >
-                      <label>
-                        Kode aktivasi
-                        <input
-                          type="password"
-                          name="code"
-                          required
-                          autoComplete="off"
-                          minLength={43}
-                          maxLength={43}
-                        />
-                      </label>
-                      <button
-                        type="submit"
-                        className="button button-primary"
-                        disabled={busy}
-                      >
-                        Aktifkan
-                      </button>
-                    </form>
-                  )}
+            <p>
+              {status.agent_count}
+              {claim && ` dari ${claim.max_agents}`} agent aktif
+            </p>
+            {status.over_limit && (
+              <p className="settings-notice">
+                Jumlah agent aktif melampaui kuota lisensi. Pendaftaran baru
+                dibatasi.
+              </p>
+            )}
+            {claim?.expires_at && (
+              <p>Berlaku hingga {formatDate(claim.expires_at)}</p>
+            )}
+            {claim && (
+              <p>
+                Hak rilis pembaruan hingga {formatDate(claim.updates_until)}
+              </p>
+            )}
+            {claim && claim.features.length > 0 && (
+              <p>Fitur {claim.features.join(', ')}</p>
+            )}
+            {status.clock_anomaly && (
+              <p role="alert" className="settings-notice">
+                Jam pusat mundur. Pemeriksaan memakai waktu tertinggi yang
+                tercatat.
+              </p>
+            )}
+            {status.remote_failed && (
+              <p className="settings-notice">
+                Layanan penerbit belum dapat dihubungi.
+              </p>
+            )}
+            {status.remote_success_at && (
+              <p>
+                Pemeriksaan penerbit terakhir{' '}
+                {formatDate(status.remote_success_at)}
+              </p>
+            )}
+            <p className="settings-values">
+              Fingerprint instalasi{' '}
+              <code>{status.installation_public_key_hash}</code>
+            </p>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(status.installation_public_key_hash)
+                  .then(() => setNotice('Fingerprint disalin.'))
+                  .catch(() =>
+                    setError('Salin fingerprint dari teks yang ditampilkan.'),
+                  )
+              }}
+            >
+              Salin fingerprint
+            </button>
+          </section>
+          {!status.trust_configured && (
+            <p className="settings-notice">
+              Konfigurasikan kunci publik penerbit sebelum mengaktifkan lisensi.
+            </p>
+          )}
+          {status.trust_configured && (
+            <section className="settings-card">
+              <h2>Aktivasi dan revokasi</h2>
+              <div className="settings-editor">
+                {status.online_configured && (
                   <form
                     className="account-form"
-                    onSubmit={(event) => void submit(event, 'import')}
+                    onSubmit={(event) => void submit(event, 'activate')}
                   >
                     <label>
-                      Berkas lisensi
-                      <input type="file" name="artifact" required />
+                      Kode aktivasi
+                      <input
+                        type="password"
+                        name="code"
+                        required
+                        autoComplete="off"
+                        minLength={43}
+                        maxLength={43}
+                      />
                     </label>
                     <button
                       type="submit"
                       className="button button-primary"
                       disabled={busy}
                     >
-                      Impor lisensi
+                      Aktifkan
                     </button>
                   </form>
-                  <form
-                    className="account-form"
-                    onSubmit={(event) => void submit(event, 'revocations')}
+                )}
+                <form
+                  className="account-form"
+                  onSubmit={(event) => void submit(event, 'import')}
+                >
+                  <label>
+                    Berkas lisensi
+                    <input type="file" name="artifact" required />
+                  </label>
+                  <button
+                    type="submit"
+                    className="button button-primary"
+                    disabled={busy}
                   >
-                    <label>
-                      Berkas revokasi
-                      <input type="file" name="artifact" required />
-                    </label>
-                    <button
-                      type="submit"
-                      className="button button-secondary"
-                      disabled={busy}
-                    >
-                      Periksa revokasi
-                    </button>
-                  </form>
-                </div>
-              </section>
-            )}
-            {status.reminders.length > 0 && (
-              <section className="settings-card">
-                <h2>Pengingat masa berlaku</h2>
-                <ul>
-                  {status.reminders.map((reminder) => (
-                    <li key={reminder.id}>
-                      Ambang {reminder.days} hari ·{' '}
-                      {formatDate(reminder.created_at)}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
-        )}
-      </main>
-    </div>
+                    Impor lisensi
+                  </button>
+                </form>
+                <form
+                  className="account-form"
+                  onSubmit={(event) => void submit(event, 'revocations')}
+                >
+                  <label>
+                    Berkas revokasi
+                    <input type="file" name="artifact" required />
+                  </label>
+                  <button
+                    type="submit"
+                    className="button button-secondary"
+                    disabled={busy}
+                  >
+                    Periksa revokasi
+                  </button>
+                </form>
+              </div>
+            </section>
+          )}
+          {status.reminders.length > 0 && (
+            <section className="settings-card">
+              <h2>Pengingat masa berlaku</h2>
+              <ul>
+                {status.reminders.map((reminder) => (
+                  <li key={reminder.id}>
+                    Ambang {reminder.days} hari ·{' '}
+                    {formatDate(reminder.created_at)}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      )}
+    </AdminLayout>
   )
 }

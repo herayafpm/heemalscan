@@ -4,6 +4,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Page = components['schemas']['VulnerabilityPage']
 type Group = components['schemas']['VulnerabilityGroup']
@@ -178,182 +179,169 @@ export default function VulnerabilitiesPage() {
   }
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/target" className="account-link">
-          Target
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Kerentanan dependency</h1>
-        {!secure && <p>Pencocokan kerentanan memerlukan HTTPS.</p>}
-        {secure && !ready && <p>Pilih target dari daftar Target.</p>}
-        {ready && view.kind === 'loading' && (
-          <p role="status">Memuat pencocokan…</p>
-        )}
-        {view.kind === 'login' && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk
-            </a>{' '}
-            untuk melihat kerentanan.
-          </p>
-        )}
-        {view.kind === 'error' && (
-          <p className="settings-error" role="alert">
-            {view.message}
-          </p>
-        )}
-        {notice && (
-          <p className="settings-error" role="alert">
-            {notice}
-          </p>
-        )}
-        {view.kind === 'ready' && (
-          <>
+    <AdminLayout page="vulnerabilities">
+      <h1>Kerentanan dependency</h1>
+      {!secure && <p>Pencocokan kerentanan memerlukan HTTPS.</p>}
+      {secure && !ready && <p>Pilih target dari daftar Target.</p>}
+      {ready && view.kind === 'loading' && (
+        <p role="status">Memuat pencocokan…</p>
+      )}
+      {view.kind === 'login' && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk
+          </a>{' '}
+          untuk melihat kerentanan.
+        </p>
+      )}
+      {view.kind === 'error' && (
+        <p className="settings-error" role="alert">
+          {view.message}
+        </p>
+      )}
+      {notice && (
+        <p className="settings-error" role="alert">
+          {notice}
+        </p>
+      )}
+      {view.kind === 'ready' && (
+        <>
+          <section className="settings-card">
+            <h2>{view.target.name}</h2>
+            <div className="settings-actions">
+              <button
+                className="button button-secondary"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setNotice('')
+                  setView({ kind: 'loading' })
+                  setRefresh((value) => value + 1)
+                }}
+              >
+                Muat ulang hasil
+              </button>
+              <a
+                className="account-link"
+                href={`/inventaris?target=${encodeURIComponent(target)}`}
+              >
+                Buka inventaris
+              </a>
+              <a className="account-link" href="/advisori">
+                Status advisori
+              </a>
+              <a className="account-link" href={`/perbaikan?target=${target}`}>
+                Rencana perbaikan
+              </a>
+            </div>
+            {view.page.state === 'waiting_inventory' && (
+              <p>Menunggu inventaris target dari agent.</p>
+            )}
+            {view.page.state === 'pending' && (
+              <p className="settings-notice">
+                Pencocokan terbaru menunggu. Hasil terakhir ditampilkan jika
+                tersedia.
+              </p>
+            )}
+            {view.page.snapshot_at && (
+              <p>
+                {coverage[view.page.inventory_coverage ?? '']} ·{' '}
+                {formatDate(view.page.snapshot_at)}
+              </p>
+            )}
+            {view.page.inventory_stale && (
+              <p className="settings-notice">
+                Inventaris usang atau cakupan target telah berubah.
+              </p>
+            )}
+            <ul>
+              {view.page.catalog.map((item) => (
+                <li key={item.ecosystem}>
+                  {item.ecosystem} · {catalogStatus[item.status]}
+                </li>
+              ))}
+            </ul>
+          </section>
+          {view.page.checked_at && (
             <section className="settings-card">
-              <h2>{view.target.name}</h2>
-              <div className="settings-actions">
-                <button
-                  className="button button-secondary"
-                  type="button"
-                  disabled={busy}
-                  onClick={() => {
-                    setNotice('')
-                    setView({ kind: 'loading' })
-                    setRefresh((value) => value + 1)
-                  }}
-                >
-                  Muat ulang hasil
-                </button>
-                <a
-                  className="account-link"
-                  href={`/inventaris?target=${encodeURIComponent(target)}`}
-                >
-                  Buka inventaris
-                </a>
-                <a className="account-link" href="/advisori">
-                  Status advisori
-                </a>
-                <a
-                  className="account-link"
-                  href={`/perbaikan?target=${target}`}
-                >
-                  Rencana perbaikan
-                </a>
-              </div>
-              {view.page.state === 'waiting_inventory' && (
-                <p>Menunggu inventaris target dari agent.</p>
+              <h2>Hasil pencocokan</h2>
+              <p>
+                {view.page.affected} terdampak · {view.page.unknown} perlu
+                verifikasi · {formatDate(view.page.checked_at)}
+              </p>
+              {view.page.uncovered_packages > 0 && (
+                <p>
+                  {view.page.uncovered_packages} identitas komponen belum
+                  memiliki cakupan feed yang sesuai.
+                </p>
               )}
-              {view.page.state === 'pending' && (
+              {view.page.limited && (
                 <p className="settings-notice">
-                  Pencocokan terbaru menunggu. Hasil terakhir ditampilkan jika
+                  Batas pencocokan tercapai. Sebagian paket atau bukti belum
+                  tercakup.
+                </p>
+              )}
+              {!view.page.items.length && (
+                <p>
+                  Belum ada kecocokan advisori yang dilaporkan dari cakupan yang
                   tersedia.
                 </p>
               )}
-              {view.page.snapshot_at && (
-                <p>
-                  {coverage[view.page.inventory_coverage ?? '']} ·{' '}
-                  {formatDate(view.page.snapshot_at)}
-                </p>
+              {view.page.items.map((group) => (
+                <FindingsGroup key={group.id} group={group} target={target} />
+              ))}
+              {view.page.next_offset !== undefined && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => void more()}
+                >
+                  Muat hasil berikutnya
+                </button>
               )}
-              {view.page.inventory_stale && (
-                <p className="settings-notice">
-                  Inventaris usang atau cakupan target telah berubah.
-                </p>
-              )}
-              <ul>
-                {view.page.catalog.map((item) => (
-                  <li key={item.ecosystem}>
-                    {item.ecosystem} · {catalogStatus[item.status]}
-                  </li>
-                ))}
-              </ul>
             </section>
-            {view.page.checked_at && (
-              <section className="settings-card">
-                <h2>Hasil pencocokan</h2>
-                <p>
-                  {view.page.affected} terdampak · {view.page.unknown} perlu
-                  verifikasi · {formatDate(view.page.checked_at)}
-                </p>
-                {view.page.uncovered_packages > 0 && (
+          )}
+          {view.page.runtimes.length > 0 && (
+            <section className="settings-card">
+              <h2>Dukungan upstream runtime</h2>
+              <p>
+                Jadwal upstream ditampilkan terpisah dari advisori paket
+                distribusi.
+              </p>
+              {view.page.runtimes.map((runtime) => (
+                <article
+                  className="settings-audit"
+                  key={JSON.stringify(runtime)}
+                >
+                  <h3>
+                    {runtime.ecosystem} {runtime.version}
+                  </h3>
                   <p>
-                    {view.page.uncovered_packages} identitas komponen belum
-                    memiliki cakupan feed yang sesuai.
+                    {runtimeLabels[runtime.status]} ·{' '}
+                    {evidenceSources[runtime.evidence_source]} ·{' '}
+                    <code>{runtime.evidence_location}</code>
                   </p>
-                )}
-                {view.page.limited && (
-                  <p className="settings-notice">
-                    Batas pencocokan tercapai. Sebagian paket atau bukti belum
-                    tercakup.
-                  </p>
-                )}
-                {!view.page.items.length && (
-                  <p>
-                    Belum ada kecocokan advisori yang dilaporkan dari cakupan
-                    yang tersedia.
-                  </p>
-                )}
-                {view.page.items.map((group) => (
-                  <FindingsGroup key={group.id} group={group} target={target} />
-                ))}
-                {view.page.next_offset !== undefined && (
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    disabled={busy}
-                    onClick={() => void more()}
-                  >
-                    Muat hasil berikutnya
-                  </button>
-                )}
-              </section>
-            )}
-            {view.page.runtimes.length > 0 && (
-              <section className="settings-card">
-                <h2>Dukungan upstream runtime</h2>
-                <p>
-                  Jadwal upstream ditampilkan terpisah dari advisori paket
-                  distribusi.
-                </p>
-                {view.page.runtimes.map((runtime) => (
-                  <article
-                    className="settings-audit"
-                    key={JSON.stringify(runtime)}
-                  >
-                    <h3>
-                      {runtime.ecosystem} {runtime.version}
-                    </h3>
+                  {runtime.support_until && (
+                    <p>Akhir dukungan {runtime.support_until}</p>
+                  )}
+                  {runtime.status === 'end_of_life' && (
                     <p>
-                      {runtimeLabels[runtime.status]} ·{' '}
-                      {evidenceSources[runtime.evidence_source]} ·{' '}
-                      <code>{runtime.evidence_location}</code>
+                      Pilih seri yang masih didukung pada jadwal resmi dan uji
+                      kompatibilitas aplikasi sebelum upgrade manual.
                     </p>
-                    {runtime.support_until && (
-                      <p>Akhir dukungan {runtime.support_until}</p>
-                    )}
-                    {runtime.status === 'end_of_life' && (
-                      <p>
-                        Pilih seri yang masih didukung pada jadwal resmi dan uji
-                        kompatibilitas aplikasi sebelum upgrade manual.
-                      </p>
-                    )}
-                    {runtime.reference && (
-                      <a className="account-link" href={runtime.reference}>
-                        Jadwal resmi
-                      </a>
-                    )}
-                  </article>
-                ))}
-              </section>
-            )}
-          </>
-        )}
-      </main>
-    </div>
+                  )}
+                  {runtime.reference && (
+                    <a className="account-link" href={runtime.reference}>
+                      Jadwal resmi
+                    </a>
+                  )}
+                </article>
+              ))}
+            </section>
+          )}
+        </>
+      )}
+    </AdminLayout>
   )
 }

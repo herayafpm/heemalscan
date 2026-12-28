@@ -9,6 +9,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Workspace = components['schemas']['RemediationWorkspace']
 type Plan = components['schemas']['RemediationPlan']
@@ -288,213 +289,201 @@ export default function RemediationPage() {
   const selected = page?.selected_plan
   const advisory = page?.finding
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/target" className="account-link">
-          Target
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Rencana perbaikan</h1>
-        {eligible && (
-          <div className="settings-actions">
-            <a className="account-link" href={`/kerentanan?target=${target}`}>
-              Kerentanan target
+    <AdminLayout page="remediation">
+      <h1>Rencana perbaikan</h1>
+      {eligible && (
+        <div className="settings-actions">
+          <a className="account-link" href={`/kerentanan?target=${target}`}>
+            Kerentanan target
+          </a>
+          {finding && (
+            <a className="account-link" href={link()}>
+              Semua rencana
             </a>
-            {finding && (
-              <a className="account-link" href={link()}>
-                Semua rencana
-              </a>
-            )}
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={busy}
-              onClick={refresh}
-            >
-              Muat ulang
-            </button>
-          </div>
-        )}
-        {!secure && <p>Buka dashboard melalui HTTPS.</p>}
-        {secure && !eligible && (
-          <p>Pilih target dan temuan dari halaman kerentanan.</p>
-        )}
-        {eligible && !data && !error && !login && (
-          <p role="status">Memuat rencana…</p>
-        )}
-        {login && (
-          <p>
-            <a className="account-link" href="/masuk">
-              Masuk
-            </a>{' '}
-            untuk melihat rencana.
-          </p>
-        )}
-        {error && (
-          <p className="settings-error" role="alert">
-            {error}
-          </p>
-        )}
-        {feedback && <p role="status">{feedback}</p>}
-        {page && data && !login && (
-          <>
-            {finding && (advisory || selected) && (
-              <section className="settings-card">
-                <h2>
-                  {advisory?.package_name ?? selected?.package_name} ·{' '}
-                  {advisory?.advisory_id ?? selected?.advisory_id}
-                </h2>
-                {advisory?.summary && <p>{advisory.summary}</p>}
-                {advisory?.fixed_version ? (
-                  <p>
-                    Advisori mencatat perbaikan pada versi{' '}
-                    <code>{advisory.fixed_version}</code>. Periksa
-                    kompatibilitas proyek sebelum memilih versi untuk upgrade
-                    manual.
-                  </p>
-                ) : (
-                  advisory && (
-                    <p>
-                      Tinjau bukti versi dan sumber vendor. Versi perbaikan
-                      belum dapat dipastikan dari data yang tersedia.
-                    </p>
-                  )
-                )}
-                {advisory && (
-                  <ol>
-                    <li>
-                      Periksa versi terpasang dan lockfile. Untuk dependency
-                      transitif, identifikasi paket yang membawanya.
-                    </li>
-                    <li>
-                      Uji perubahan di lingkungan pengujian dan siapkan rollback
-                      sebelum deployment.
-                    </li>
-                    <li>
-                      Setelah deployment, pilih Menunggu verifikasi lalu
-                      kumpulkan inventaris baru dari agent.
-                    </li>
-                  </ol>
-                )}
-                <a
-                  className="account-link"
-                  href={`https://osv.dev/vulnerability/${encodeURIComponent(advisory?.advisory_id ?? selected?.advisory_id ?? '')}`}
-                >
-                  Buka advisori OSV
-                </a>
-                {selected && (
-                  <div>
-                    <p>
-                      <strong>{statuses[selected.status]}</strong>
-                      {selected.owner && ` · ${selected.owner}`}
-                    </p>
-                    {selected.due_at && (
-                      <p>Tenggat {formatDate(selected.due_at)}</p>
-                    )}
-                    {selected.risk_expires_at && (
-                      <p>
-                        Penerimaan berakhir{' '}
-                        {formatDate(selected.risk_expires_at)}
-                      </p>
-                    )}
-                    {selected.reason && <p>{selected.reason}</p>}
-                    {selected.verified_at && (
-                      <p>Diverifikasi {formatDate(selected.verified_at)}</p>
-                    )}
-                    {selected.applicability === 'affected' && (
-                      <p>Status advisori masih terdampak.</p>
-                    )}
-                    {selected.status === 'awaiting_verification' && (
-                      <p>
-                        Agent perlu melaporkan inventaris lengkap dengan bukti
-                        versi terpasang setelah permintaan ini.
-                      </p>
-                    )}
-                  </div>
-                )}
-                {page.can_edit && selected?.status !== 'verified_fixed' && (
-                  <PlanForm
-                    key={selected?.version ?? finding}
-                    page={page}
-                    session={data.session}
-                    target={target}
-                    finding={finding}
-                    changed={() => {
-                      setFeedback('Rencana disimpan.')
-                      refresh()
-                    }}
-                  />
-                )}
-              </section>
-            )}
-            {!finding && (
-              <section className="settings-card">
-                <h2>Rencana target</h2>
-                {page.items.length === 0 && (
-                  <p>
-                    Belum ada rencana. Pilih temuan dari halaman kerentanan
-                    untuk membuatnya.
-                  </p>
-                )}
-                <ul>
-                  {page.items.map((plan) => (
-                    <li key={plan.id}>
-                      <a className="account-link" href={link(plan.finding_id)}>
-                        {plan.package_name} · {plan.advisory_id}
-                      </a>
-                      {' · '}
-                      {statuses[plan.status]}
-                      {plan.owner && ` · ${plan.owner}`}
-                      {plan.due_at && ` · Tenggat ${formatDate(plan.due_at)}`}
-                    </li>
-                  ))}
-                </ul>
-                {page.next_cursor && (
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    disabled={busy}
-                    onClick={() => void loadMore()}
-                  >
-                    Muat rencana berikutnya
-                  </button>
-                )}
-              </section>
-            )}
+          )}
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={refresh}
+          >
+            Muat ulang
+          </button>
+        </div>
+      )}
+      {!secure && <p>Buka dashboard melalui HTTPS.</p>}
+      {secure && !eligible && (
+        <p>Pilih target dan temuan dari halaman kerentanan.</p>
+      )}
+      {eligible && !data && !error && !login && (
+        <p role="status">Memuat rencana…</p>
+      )}
+      {login && (
+        <p>
+          <a className="account-link" href="/masuk">
+            Masuk
+          </a>{' '}
+          untuk melihat rencana.
+        </p>
+      )}
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {feedback && <p role="status">{feedback}</p>}
+      {page && data && !login && (
+        <>
+          {finding && (advisory || selected) && (
             <section className="settings-card">
-              <h2>Notifikasi perbaikan</h2>
-              {page.notices.length === 0 && (
-                <p>Belum ada notifikasi untuk akun ini pada target ini.</p>
+              <h2>
+                {advisory?.package_name ?? selected?.package_name} ·{' '}
+                {advisory?.advisory_id ?? selected?.advisory_id}
+              </h2>
+              {advisory?.summary && <p>{advisory.summary}</p>}
+              {advisory?.fixed_version ? (
+                <p>
+                  Advisori mencatat perbaikan pada versi{' '}
+                  <code>{advisory.fixed_version}</code>. Periksa kompatibilitas
+                  proyek sebelum memilih versi untuk upgrade manual.
+                </p>
+              ) : (
+                advisory && (
+                  <p>
+                    Tinjau bukti versi dan sumber vendor. Versi perbaikan belum
+                    dapat dipastikan dari data yang tersedia.
+                  </p>
+                )
+              )}
+              {advisory && (
+                <ol>
+                  <li>
+                    Periksa versi terpasang dan lockfile. Untuk dependency
+                    transitif, identifikasi paket yang membawanya.
+                  </li>
+                  <li>
+                    Uji perubahan di lingkungan pengujian dan siapkan rollback
+                    sebelum deployment.
+                  </li>
+                  <li>
+                    Setelah deployment, pilih Menunggu verifikasi lalu kumpulkan
+                    inventaris baru dari agent.
+                  </li>
+                </ol>
+              )}
+              <a
+                className="account-link"
+                href={`https://osv.dev/vulnerability/${encodeURIComponent(advisory?.advisory_id ?? selected?.advisory_id ?? '')}`}
+              >
+                Buka advisori OSV
+              </a>
+              {selected && (
+                <div>
+                  <p>
+                    <strong>{statuses[selected.status]}</strong>
+                    {selected.owner && ` · ${selected.owner}`}
+                  </p>
+                  {selected.due_at && (
+                    <p>Tenggat {formatDate(selected.due_at)}</p>
+                  )}
+                  {selected.risk_expires_at && (
+                    <p>
+                      Penerimaan berakhir {formatDate(selected.risk_expires_at)}
+                    </p>
+                  )}
+                  {selected.reason && <p>{selected.reason}</p>}
+                  {selected.verified_at && (
+                    <p>Diverifikasi {formatDate(selected.verified_at)}</p>
+                  )}
+                  {selected.applicability === 'affected' && (
+                    <p>Status advisori masih terdampak.</p>
+                  )}
+                  {selected.status === 'awaiting_verification' && (
+                    <p>
+                      Agent perlu melaporkan inventaris lengkap dengan bukti
+                      versi terpasang setelah permintaan ini.
+                    </p>
+                  )}
+                </div>
+              )}
+              {page.can_edit && selected?.status !== 'verified_fixed' && (
+                <PlanForm
+                  key={selected?.version ?? finding}
+                  page={page}
+                  session={data.session}
+                  target={target}
+                  finding={finding}
+                  changed={() => {
+                    setFeedback('Rencana disimpan.')
+                    refresh()
+                  }}
+                />
+              )}
+            </section>
+          )}
+          {!finding && (
+            <section className="settings-card">
+              <h2>Rencana target</h2>
+              {page.items.length === 0 && (
+                <p>
+                  Belum ada rencana. Pilih temuan dari halaman kerentanan untuk
+                  membuatnya.
+                </p>
               )}
               <ul>
-                {page.notices.map((notice) => (
-                  <li key={notice.id} className="settings-values">
-                    <a className="account-link" href={link(notice.finding_id)}>
-                      {notices[notice.kind] ?? 'Rencana berubah'}
+                {page.items.map((plan) => (
+                  <li key={plan.id}>
+                    <a className="account-link" href={link(plan.finding_id)}>
+                      {plan.package_name} · {plan.advisory_id}
                     </a>
                     {' · '}
-                    {formatDate(notice.created_at)}
-                    {!notice.read_at && (
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        disabled={busy}
-                        onClick={() => void markRead(notice.id)}
-                      >
-                        Tandai dibaca
-                      </button>
-                    )}
+                    {statuses[plan.status]}
+                    {plan.owner && ` · ${plan.owner}`}
+                    {plan.due_at && ` · Tenggat ${formatDate(plan.due_at)}`}
                   </li>
                 ))}
               </ul>
+              {page.next_cursor && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => void loadMore()}
+                >
+                  Muat rencana berikutnya
+                </button>
+              )}
             </section>
-          </>
-        )}
-      </main>
-    </div>
+          )}
+          <section className="settings-card">
+            <h2>Notifikasi perbaikan</h2>
+            {page.notices.length === 0 && (
+              <p>Belum ada notifikasi untuk akun ini pada target ini.</p>
+            )}
+            <ul>
+              {page.notices.map((notice) => (
+                <li key={notice.id} className="settings-values">
+                  <a className="account-link" href={link(notice.finding_id)}>
+                    {notices[notice.kind] ?? 'Rencana berubah'}
+                  </a>
+                  {' · '}
+                  {formatDate(notice.created_at)}
+                  {!notice.read_at && (
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={busy}
+                      onClick={() => void markRead(notice.id)}
+                    >
+                      Tandai dibaca
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </AdminLayout>
   )
 }

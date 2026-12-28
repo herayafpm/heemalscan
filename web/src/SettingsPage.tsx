@@ -11,6 +11,7 @@ import {
 } from './api/configuration'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 const scopeLabels: Record<Scope, string> = {
   global: 'Global',
@@ -245,247 +246,232 @@ export default function SettingsPage() {
     catalog?.fields.filter((field) => field.scopes.includes(scope)) ?? []
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/masuk" className="account-link">
-          Akun
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Pengaturan</h1>
-        {access === 'loading' && <p role="status">Memuat pengaturan…</p>}
-        {access === 'login' && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk sebagai administrator
-            </a>{' '}
-            untuk membuka pengaturan.
-          </p>
-        )}
-        {access === 'forbidden' && (
-          <p role="status">Halaman ini memerlukan akses administrator.</p>
-        )}
-        {access === 'unavailable' && (
-          <p role="status">
-            Buka dashboard HTTPS dengan PostgreSQL terkonfigurasi untuk
-            mengelola pengaturan.
-          </p>
-        )}
-        {error && (
-          <p className="settings-error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="settings-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {access === 'ready' && (
-          <>
-            <form className="settings-scope" onSubmit={load}>
+    <AdminLayout page="settings">
+      <h1>Pengaturan</h1>
+      {access === 'loading' && <p role="status">Memuat pengaturan…</p>}
+      {access === 'login' && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk sebagai administrator
+          </a>{' '}
+          untuk membuka pengaturan.
+        </p>
+      )}
+      {access === 'forbidden' && (
+        <p role="status">Halaman ini memerlukan akses administrator.</p>
+      )}
+      {access === 'unavailable' && (
+        <p role="status">
+          Buka dashboard HTTPS dengan PostgreSQL terkonfigurasi untuk mengelola
+          pengaturan.
+        </p>
+      )}
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="settings-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {access === 'ready' && (
+        <>
+          <form className="settings-scope" onSubmit={load}>
+            <label>
+              Cakupan
+              <select
+                disabled={busy}
+                value={scope}
+                onChange={(event) => {
+                  setScope(event.target.value as Scope)
+                  setId('')
+                  setRevision(undefined)
+                  setSelected(undefined)
+                }}
+              >
+                {(Object.keys(scopeLabels) as Scope[]).map((item) => (
+                  <option value={item} key={item}>
+                    {scopeLabels[item]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {scope !== 'global' && (
               <label>
-                Cakupan
-                <select
+                ID {scopeLabels[scope]}
+                <input
+                  value={id}
                   disabled={busy}
-                  value={scope}
+                  required
                   onChange={(event) => {
-                    setScope(event.target.value as Scope)
-                    setId('')
+                    setId(event.target.value)
                     setRevision(undefined)
                     setSelected(undefined)
                   }}
-                >
-                  {(Object.keys(scopeLabels) as Scope[]).map((item) => (
-                    <option value={item} key={item}>
-                      {scopeLabels[item]}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
-              {scope !== 'global' && (
-                <label>
-                  ID {scopeLabels[scope]}
-                  <input
-                    value={id}
-                    disabled={busy}
-                    required
-                    onChange={(event) => {
-                      setId(event.target.value)
-                      setRevision(undefined)
-                      setSelected(undefined)
-                    }}
-                  />
-                </label>
-              )}
-              <button className="button button-secondary" disabled={busy}>
-                Muat pengaturan
-              </button>
-            </form>
-            {revision && (
-              <section className="settings-card">
-                <h2>Konfigurasi {scopeLabels[revision.scope]}</h2>
-                <p>
-                  Revisi {revision.revision} · Backup{' '}
-                  {revision.backup_state === 'pending_verification'
-                    ? 'menunggu verifikasi tujuan'
-                    : 'belum dikonfigurasi'}
-                </p>
-                <form
-                  className="settings-editor"
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    void save(false)
-                  }}
-                >
-                  <label>
-                    Pengaturan
-                    <select
-                      value={selected?.name ?? ''}
-                      disabled={busy}
-                      onChange={(event) => {
-                        const field = fields.find(
-                          (item) => item.name === event.target.value,
-                        )
-                        if (field) selectField(field, revision)
-                        else setSelected(undefined)
-                      }}
-                    >
-                      <option value="">Pilih pengaturan</option>
-                      {fields.map((field) => (
-                        <option key={field.name} value={field.name}>
-                          {label(field.name)}
-                          {field.runtime === 'applied'
-                            ? ''
-                            : ` (${runtimeLabels[field.runtime]})`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {selected && (
-                    <>
-                      <p className="settings-values">
-                        Nilai efektif{' '}
-                        <strong>
-                          {display(revision.effective[selected.name])}
-                        </strong>{' '}
-                        · Warisan{' '}
-                        <strong>
-                          {display(revision.inherited[selected.name])}
-                        </strong>
-                      </p>
-                      {selected.runtime !== 'applied' && (
-                        <p className="settings-notice" role="status">
-                          {runtimeLabels[selected.runtime]}: nilai disimpan dan
-                          diaudit, tetapi belum dipakai penuh oleh runtime.
-                        </p>
-                      )}
-                      <label>
-                        Override
-                        {selected.kind === 'boolean' ? (
-                          <select
-                            value={input}
-                            disabled={busy}
-                            onChange={(event) => setInput(event.target.value)}
-                          >
-                            <option value="false">Observasi</option>
-                            <option value="true">Karantina otomatis</option>
-                          </select>
-                        ) : selected.kind === 'relative_paths' ? (
-                          <textarea
-                            value={input}
-                            disabled={busy}
-                            onChange={(event) => setInput(event.target.value)}
-                            placeholder="Satu path relatif per baris"
-                            rows={4}
-                          />
-                        ) : (
-                          <input
-                            value={input}
-                            disabled={busy}
-                            type={
-                              selected.kind === 'integer' ? 'number' : 'text'
-                            }
-                            min={selected.min}
-                            max={selected.max}
-                            step={selected.kind === 'integer' ? 1 : undefined}
-                            required={selected.kind !== 'backup_path'}
-                            onChange={(event) => setInput(event.target.value)}
-                            placeholder={
-                              selected.kind === 'percent_pair'
-                                ? '80, 95'
-                                : undefined
-                            }
-                          />
-                        )}
-                      </label>
-                      <div className="settings-actions">
-                        <button
-                          className="button button-primary"
-                          disabled={busy}
-                        >
-                          Simpan override
-                        </button>
-                        <button
-                          type="button"
-                          className="button button-secondary"
-                          disabled={
-                            busy || !(selected.name in revision.overrides)
-                          }
-                          onClick={() => void save(true)}
-                        >
-                          Gunakan nilai warisan
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </form>
-              </section>
             )}
-            <section className="settings-card" aria-labelledby="audit-title">
-              <h2 id="audit-title">Audit perubahan</h2>
-              {!audit?.items.length && <p>Belum ada perubahan konfigurasi.</p>}
-              {audit?.items.map((event) => (
-                <article key={event.id} className="settings-audit">
-                  <h3>
-                    {scopeLabels[event.details.scope]} · Revisi{' '}
-                    {event.details.revision}
-                  </h3>
-                  <p>
-                    <time dateTime={event.created_at}>
-                      {auditTime(event.created_at, timezone)}
-                    </time>{' '}
-                    · {event.actor_id}
-                    {event.object_id ? ` · ${event.object_id}` : ''}
-                  </p>
-                  <ul>
-                    {event.details.changes.map((change) => (
-                      <li key={change.field}>
-                        {label(change.field)} ·{' '}
-                        {change.redacted
-                          ? 'Nilai disamarkan'
-                          : `${display(change.before)} menjadi ${display(change.after)}`}
-                      </li>
+            <button className="button button-secondary" disabled={busy}>
+              Muat pengaturan
+            </button>
+          </form>
+          {revision && (
+            <section className="settings-card">
+              <h2>Konfigurasi {scopeLabels[revision.scope]}</h2>
+              <p>
+                Revisi {revision.revision} · Backup{' '}
+                {revision.backup_state === 'pending_verification'
+                  ? 'menunggu verifikasi tujuan'
+                  : 'belum dikonfigurasi'}
+              </p>
+              <form
+                className="settings-editor"
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  void save(false)
+                }}
+              >
+                <label>
+                  Pengaturan
+                  <select
+                    value={selected?.name ?? ''}
+                    disabled={busy}
+                    onChange={(event) => {
+                      const field = fields.find(
+                        (item) => item.name === event.target.value,
+                      )
+                      if (field) selectField(field, revision)
+                      else setSelected(undefined)
+                    }}
+                  >
+                    <option value="">Pilih pengaturan</option>
+                    {fields.map((field) => (
+                      <option key={field.name} value={field.name}>
+                        {label(field.name)}
+                        {field.runtime === 'applied'
+                          ? ''
+                          : ` (${runtimeLabels[field.runtime]})`}
+                      </option>
                     ))}
-                  </ul>
-                </article>
-              ))}
-              {audit?.next_cursor && (
-                <button
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => void moreAudit()}
-                >
-                  Muat audit berikutnya
-                </button>
-              )}
+                  </select>
+                </label>
+                {selected && (
+                  <>
+                    <p className="settings-values">
+                      Nilai efektif{' '}
+                      <strong>
+                        {display(revision.effective[selected.name])}
+                      </strong>{' '}
+                      · Warisan{' '}
+                      <strong>
+                        {display(revision.inherited[selected.name])}
+                      </strong>
+                    </p>
+                    {selected.runtime !== 'applied' && (
+                      <p className="settings-notice" role="status">
+                        {runtimeLabels[selected.runtime]}: nilai disimpan dan
+                        diaudit, tetapi belum dipakai penuh oleh runtime.
+                      </p>
+                    )}
+                    <label>
+                      Override
+                      {selected.kind === 'boolean' ? (
+                        <select
+                          value={input}
+                          disabled={busy}
+                          onChange={(event) => setInput(event.target.value)}
+                        >
+                          <option value="false">Observasi</option>
+                          <option value="true">Karantina otomatis</option>
+                        </select>
+                      ) : selected.kind === 'relative_paths' ? (
+                        <textarea
+                          value={input}
+                          disabled={busy}
+                          onChange={(event) => setInput(event.target.value)}
+                          placeholder="Satu path relatif per baris"
+                          rows={4}
+                        />
+                      ) : (
+                        <input
+                          value={input}
+                          disabled={busy}
+                          type={selected.kind === 'integer' ? 'number' : 'text'}
+                          min={selected.min}
+                          max={selected.max}
+                          step={selected.kind === 'integer' ? 1 : undefined}
+                          required={selected.kind !== 'backup_path'}
+                          onChange={(event) => setInput(event.target.value)}
+                          placeholder={
+                            selected.kind === 'percent_pair'
+                              ? '80, 95'
+                              : undefined
+                          }
+                        />
+                      )}
+                    </label>
+                    <div className="settings-actions">
+                      <button className="button button-primary" disabled={busy}>
+                        Simpan override
+                      </button>
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        disabled={
+                          busy || !(selected.name in revision.overrides)
+                        }
+                        onClick={() => void save(true)}
+                      >
+                        Gunakan nilai warisan
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
             </section>
-          </>
-        )}
-      </main>
-    </div>
+          )}
+          <section className="settings-card" aria-labelledby="audit-title">
+            <h2 id="audit-title">Audit perubahan</h2>
+            {!audit?.items.length && <p>Belum ada perubahan konfigurasi.</p>}
+            {audit?.items.map((event) => (
+              <article key={event.id} className="settings-audit">
+                <h3>
+                  {scopeLabels[event.details.scope]} · Revisi{' '}
+                  {event.details.revision}
+                </h3>
+                <p>
+                  <time dateTime={event.created_at}>
+                    {auditTime(event.created_at, timezone)}
+                  </time>{' '}
+                  · {event.actor_id}
+                  {event.object_id ? ` · ${event.object_id}` : ''}
+                </p>
+                <ul>
+                  {event.details.changes.map((change) => (
+                    <li key={change.field}>
+                      {label(change.field)} ·{' '}
+                      {change.redacted
+                        ? 'Nilai disamarkan'
+                        : `${display(change.before)} menjadi ${display(change.after)}`}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            ))}
+            {audit?.next_cursor && (
+              <button
+                className="button button-secondary"
+                disabled={busy}
+                onClick={() => void moreAudit()}
+              >
+                Muat audit berikutnya
+              </button>
+            )}
+          </section>
+        </>
+      )}
+    </AdminLayout>
   )
 }

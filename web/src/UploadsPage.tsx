@@ -9,6 +9,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Schema = components['schemas']
 type Page = Schema['UploadPage']
@@ -348,300 +349,276 @@ export default function UploadsPage() {
     media === 'application/json' ||
     media === 'application/xml'
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/pekerjaan" className="account-link">
-          Pekerjaan
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Periksa file</h1>
-        {access === 'loading' && <p role="status">Memuat riwayat upload…</p>}
-        {access === 'login' && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk
-            </a>{' '}
-            untuk mengunggah file.
-          </p>
-        )}
-        {access === 'forbidden' && (
-          <p role="status">
-            Upload memerlukan akses administrator atau operator.
-          </p>
-        )}
-        {access === 'inactive' && (
-          <p role="status">
-            Upload memerlukan HTTPS dan staging privat pada server pusat.
-          </p>
-        )}
-        {error && (
-          <p className="settings-error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="settings-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {access === 'ready' && page && (
-          <>
-            <section className="settings-card">
-              <h2>Unggah satu file</h2>
-              <form
-                className="settings-editor"
-                onSubmit={(event) => void upload(event)}
-              >
-                <label>
-                  File untuk diperiksa
-                  <input
-                    name="file"
-                    type="file"
-                    required
-                    disabled={uploading}
-                  />
-                </label>
-                <p>
-                  Maksimum{' '}
-                  {(page.max_file_bytes / 1048576).toLocaleString('id-ID')} MiB
-                  per file.
+    <AdminLayout page="uploads">
+      <h1>Periksa file</h1>
+      {access === 'loading' && <p role="status">Memuat riwayat upload…</p>}
+      {access === 'login' && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk
+          </a>{' '}
+          untuk mengunggah file.
+        </p>
+      )}
+      {access === 'forbidden' && (
+        <p role="status">
+          Upload memerlukan akses administrator atau operator.
+        </p>
+      )}
+      {access === 'inactive' && (
+        <p role="status">
+          Upload memerlukan HTTPS dan staging privat pada server pusat.
+        </p>
+      )}
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="settings-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {access === 'ready' && page && (
+        <>
+          <section className="settings-card">
+            <h2>Unggah satu file</h2>
+            <form
+              className="settings-editor"
+              onSubmit={(event) => void upload(event)}
+            >
+              <label>
+                File untuk diperiksa
+                <input name="file" type="file" required disabled={uploading} />
+              </label>
+              <p>
+                Maksimum{' '}
+                {(page.max_file_bytes / 1048576).toLocaleString('id-ID')} MiB
+                per file.
+              </p>
+              {page.quota_warning !== 'ok' && (
+                <p
+                  className={
+                    page.quota_warning === 'critical'
+                      ? 'settings-error'
+                      : 'settings-notice'
+                  }
+                  role="status"
+                >
+                  Penggunaan antrean upload{' '}
+                  {(
+                    (page.used_bytes * 100) /
+                    Math.max(page.quota_bytes, 1)
+                  ).toLocaleString('id-ID', {
+                    maximumFractionDigits: 1,
+                  })}
+                  % dari kuota{' '}
+                  {(page.quota_bytes / 1048576).toLocaleString('id-ID')} MiB.{' '}
+                  {page.quota_warning === 'critical'
+                    ? 'Kuota hampir penuh; selesaikan atau hapus upload lama.'
+                    : 'Kuota mendekati batas.'}
                 </p>
-                {page.quota_warning !== 'ok' && (
-                  <p
-                    className={
-                      page.quota_warning === 'critical'
-                        ? 'settings-error'
-                        : 'settings-notice'
-                    }
-                    role="status"
-                  >
-                    Penggunaan antrean upload{' '}
-                    {(
-                      (page.used_bytes * 100) /
-                      Math.max(page.quota_bytes, 1)
-                    ).toLocaleString('id-ID', {
-                      maximumFractionDigits: 1,
-                    })}
-                    % dari kuota{' '}
-                    {(page.quota_bytes / 1048576).toLocaleString('id-ID')} MiB.{' '}
-                    {page.quota_warning === 'critical'
-                      ? 'Kuota hampir penuh; selesaikan atau hapus upload lama.'
-                      : 'Kuota mendekati batas.'}
-                  </p>
-                )}
-                <div className="settings-actions">
+              )}
+              <div className="settings-actions">
+                <button
+                  type="submit"
+                  className="button button-primary"
+                  disabled={uploading}
+                >
+                  {uploading ? 'Mengunggah…' : 'Unggah dan periksa'}
+                </button>
+                {uploading && (
                   <button
-                    type="submit"
-                    className="button button-primary"
-                    disabled={uploading}
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => uploadRequest.current?.abort()}
                   >
-                    {uploading ? 'Mengunggah…' : 'Unggah dan periksa'}
+                    Batalkan upload
                   </button>
-                  {uploading && (
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      onClick={() => uploadRequest.current?.abort()}
-                    >
-                      Batalkan upload
-                    </button>
-                  )}
-                </div>
-              </form>
-            </section>
-            <section className="settings-card">
-              <h2>Riwayat upload</h2>
+                )}
+              </div>
+            </form>
+          </section>
+          <section className="settings-card">
+            <h2>Riwayat upload</h2>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={busy || uploading}
+              onClick={() => void update()}
+            >
+              Muat ulang
+            </button>
+            {page.items.length === 0 && <p>Belum ada upload.</p>}
+            {page.items.map((item) => (
+              <article className="settings-audit" key={item.id}>
+                <h3>{item.filename}</h3>
+                <p>
+                  {labels[item.status]} ·{' '}
+                  {item.size_bytes.toLocaleString('id-ID')} byte
+                </p>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  aria-expanded={active === item.id}
+                  onClick={() => {
+                    setActive(active === item.id ? '' : item.id)
+                    setPreview(undefined)
+                  }}
+                >
+                  Lihat detail
+                </button>
+              </article>
+            ))}
+            {page.next_cursor && (
               <button
                 type="button"
                 className="button button-secondary"
                 disabled={busy || uploading}
-                onClick={() => void update()}
+                onClick={() => void update(page.next_cursor)}
               >
-                Muat ulang
+                Muat riwayat lainnya
               </button>
-              {page.items.length === 0 && <p>Belum ada upload.</p>}
-              {page.items.map((item) => (
-                <article className="settings-audit" key={item.id}>
-                  <h3>{item.filename}</h3>
+            )}
+          </section>
+          {selected && (
+            <section className="settings-card">
+              <h2>{selected.filename}</h2>
+              <p role="status">{labels[selected.status]}</p>
+              <p>File tersedia sampai {formatDate(selected.expires_at)}.</p>
+              <p>
+                SHA-256 <span className="upload-hash">{selected.sha256}</span>
+              </p>
+              {selected.result?.reason && (
+                <p>Cakupan {selected.result.reason}</p>
+              )}
+              {selected.result?.image_archive && (
+                <>
+                  <h3>
+                    {selected.result.image_archive.format === 'oci_layout'
+                      ? 'Arsip image OCI'
+                      : 'Arsip image Docker'}
+                  </h3>
+                  <p>Temuan dapat berasal dari layer yang sudah tertimpa.</p>
+                  {selected.result.image_advisories?.checked_at && (
+                    <p>
+                      Katalog advisori diperiksa pada{' '}
+                      {formatDate(selected.result.image_advisories.checked_at)}.
+                    </p>
+                  )}
+                  {selected.result.image_advisories?.status ===
+                    'unavailable' && (
+                    <p>
+                      Pencocokan dengan katalog advisori lokal tidak tersedia.
+                    </p>
+                  )}
+                  {selected.result.image_advisories?.catalog?.map((source) => (
+                    <p key={source.ecosystem}>
+                      Katalog{' '}
+                      {source.ecosystem === ubuntuEcosystem
+                        ? 'Ubuntu 26.04 LTS'
+                        : source.ecosystem}{' '}
+                      {catalogStatus[source.status]}.
+                    </p>
+                  ))}
+                  {selected.result.image_archive.images.map((image, index) => (
+                    <article
+                      className="settings-audit"
+                      key={`${image.manifest_digest ?? image.config_digest}-${index}`}
+                    >
+                      <h4>{image.reference ?? 'Image tanpa tag'}</h4>
+                      <p>
+                        {image.os}/{image.architecture}
+                        {image.variant && `/${image.variant}`} ·{' '}
+                        {image.layer_count} layer
+                      </p>
+                      {image.manifest_digest && (
+                        <p>
+                          Digest manifest{' '}
+                          <span className="upload-hash">
+                            {image.manifest_digest}
+                          </span>
+                        </p>
+                      )}
+                      <p>
+                        Digest konfigurasi{' '}
+                        <span className="upload-hash">
+                          {image.config_digest}
+                        </span>
+                      </p>
+                      {image.inventory && (
+                        <ImagePackages
+                          inventory={image.inventory}
+                          check={
+                            selected.result?.image_advisories?.images?.[index]
+                          }
+                        />
+                      )}
+                    </article>
+                  ))}
+                </>
+              )}
+              {selected.result?.analysis && (
+                <>
                   <p>
-                    {labels[item.status]} ·{' '}
-                    {item.size_bytes.toLocaleString('id-ID')} byte
+                    Aturan {selected.result.analysis.rule_set_version} ·{' '}
+                    {selected.result.analysis.findings.length} temuan
                   </p>
+                  {selected.result.analysis.findings.length === 0 && (
+                    <p>Tidak ada temuan dalam cakupan yang diperiksa.</p>
+                  )}
+                  {selected.result.analysis.findings.map((finding, index) => (
+                    <article
+                      className="settings-audit"
+                      key={`${finding.rule_id}-${index}`}
+                    >
+                      <h3>{finding.rule_id}</h3>
+                      <p>
+                        {finding.severity} · {finding.confidence} ·{' '}
+                        {finding.action}
+                      </p>
+                      <p>
+                        {finding.evidence.code}
+                        {finding.evidence.line
+                          ? ` · Baris ${finding.evidence.line}`
+                          : ''}
+                      </p>
+                    </article>
+                  ))}
+                </>
+              )}
+              <div className="settings-actions">
+                {previewable && (
                   <button
                     type="button"
                     className="button button-secondary"
-                    aria-expanded={active === item.id}
-                    onClick={() => {
-                      setActive(active === item.id ? '' : item.id)
-                      setPreview(undefined)
-                    }}
+                    disabled={previewBusy}
+                    onClick={() => void showPreview(selected.id)}
                   >
-                    Lihat detail
+                    Pratinjau sebagai teks
                   </button>
-                </article>
-              ))}
-              {page.next_cursor && (
-                <button
-                  type="button"
+                )}
+                <a
                   className="button button-secondary"
-                  disabled={busy || uploading}
-                  onClick={() => void update(page.next_cursor)}
+                  href={`/api/v1/uploads/${selected.id}/blob`}
+                  download
                 >
-                  Muat riwayat lainnya
-                </button>
+                  Unduh file asli
+                </a>
+              </div>
+              {preview?.id === selected.id && (
+                <>
+                  <pre className="upload-preview">{preview.value.text}</pre>
+                  {preview.value.truncated && (
+                    <p>Pratinjau dibatasi hingga 4 KiB.</p>
+                  )}
+                </>
               )}
             </section>
-            {selected && (
-              <section className="settings-card">
-                <h2>{selected.filename}</h2>
-                <p role="status">{labels[selected.status]}</p>
-                <p>File tersedia sampai {formatDate(selected.expires_at)}.</p>
-                <p>
-                  SHA-256 <span className="upload-hash">{selected.sha256}</span>
-                </p>
-                {selected.result?.reason && (
-                  <p>Cakupan {selected.result.reason}</p>
-                )}
-                {selected.result?.image_archive && (
-                  <>
-                    <h3>
-                      {selected.result.image_archive.format === 'oci_layout'
-                        ? 'Arsip image OCI'
-                        : 'Arsip image Docker'}
-                    </h3>
-                    <p>Temuan dapat berasal dari layer yang sudah tertimpa.</p>
-                    {selected.result.image_advisories?.checked_at && (
-                      <p>
-                        Katalog advisori diperiksa pada{' '}
-                        {formatDate(
-                          selected.result.image_advisories.checked_at,
-                        )}
-                        .
-                      </p>
-                    )}
-                    {selected.result.image_advisories?.status ===
-                      'unavailable' && (
-                      <p>
-                        Pencocokan dengan katalog advisori lokal tidak tersedia.
-                      </p>
-                    )}
-                    {selected.result.image_advisories?.catalog?.map(
-                      (source) => (
-                        <p key={source.ecosystem}>
-                          Katalog{' '}
-                          {source.ecosystem === ubuntuEcosystem
-                            ? 'Ubuntu 26.04 LTS'
-                            : source.ecosystem}{' '}
-                          {catalogStatus[source.status]}.
-                        </p>
-                      ),
-                    )}
-                    {selected.result.image_archive.images.map(
-                      (image, index) => (
-                        <article
-                          className="settings-audit"
-                          key={`${image.manifest_digest ?? image.config_digest}-${index}`}
-                        >
-                          <h4>{image.reference ?? 'Image tanpa tag'}</h4>
-                          <p>
-                            {image.os}/{image.architecture}
-                            {image.variant && `/${image.variant}`} ·{' '}
-                            {image.layer_count} layer
-                          </p>
-                          {image.manifest_digest && (
-                            <p>
-                              Digest manifest{' '}
-                              <span className="upload-hash">
-                                {image.manifest_digest}
-                              </span>
-                            </p>
-                          )}
-                          <p>
-                            Digest konfigurasi{' '}
-                            <span className="upload-hash">
-                              {image.config_digest}
-                            </span>
-                          </p>
-                          {image.inventory && (
-                            <ImagePackages
-                              inventory={image.inventory}
-                              check={
-                                selected.result?.image_advisories?.images?.[
-                                  index
-                                ]
-                              }
-                            />
-                          )}
-                        </article>
-                      ),
-                    )}
-                  </>
-                )}
-                {selected.result?.analysis && (
-                  <>
-                    <p>
-                      Aturan {selected.result.analysis.rule_set_version} ·{' '}
-                      {selected.result.analysis.findings.length} temuan
-                    </p>
-                    {selected.result.analysis.findings.length === 0 && (
-                      <p>Tidak ada temuan dalam cakupan yang diperiksa.</p>
-                    )}
-                    {selected.result.analysis.findings.map((finding, index) => (
-                      <article
-                        className="settings-audit"
-                        key={`${finding.rule_id}-${index}`}
-                      >
-                        <h3>{finding.rule_id}</h3>
-                        <p>
-                          {finding.severity} · {finding.confidence} ·{' '}
-                          {finding.action}
-                        </p>
-                        <p>
-                          {finding.evidence.code}
-                          {finding.evidence.line
-                            ? ` · Baris ${finding.evidence.line}`
-                            : ''}
-                        </p>
-                      </article>
-                    ))}
-                  </>
-                )}
-                <div className="settings-actions">
-                  {previewable && (
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      disabled={previewBusy}
-                      onClick={() => void showPreview(selected.id)}
-                    >
-                      Pratinjau sebagai teks
-                    </button>
-                  )}
-                  <a
-                    className="button button-secondary"
-                    href={`/api/v1/uploads/${selected.id}/blob`}
-                    download
-                  >
-                    Unduh file asli
-                  </a>
-                </div>
-                {preview?.id === selected.id && (
-                  <>
-                    <pre className="upload-preview">{preview.value.text}</pre>
-                    {preview.value.truncated && (
-                      <p>Pratinjau dibatasi hingga 4 KiB.</p>
-                    )}
-                  </>
-                )}
-              </section>
-            )}
-          </>
-        )}
-      </main>
-    </div>
+          )}
+        </>
+      )}
+    </AdminLayout>
   )
 }

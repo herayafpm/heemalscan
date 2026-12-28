@@ -9,6 +9,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type AgentPage = components['schemas']['AgentPage']
 type EnrollmentToken = components['schemas']['EnrollmentToken']
@@ -135,196 +136,186 @@ export default function AgentsPage() {
   }
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/masuk" className="account-link">
-          Akun
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Server &amp; agent</h1>
-        {access === 'loading' && <p role="status">Memuat agent…</p>}
-        {access === 'login' && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk sebagai administrator
-            </a>{' '}
-            untuk mengelola agent.
-          </p>
-        )}
-        {access === 'forbidden' && (
-          <p role="status">Halaman ini memerlukan akses administrator.</p>
-        )}
-        {access === 'inactive' && (
-          <p role="status">
-            Pengelolaan agent tersedia setelah dashboard HTTPS dan listener
-            agent dikonfigurasi.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="settings-error">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="settings-notice">
-            {notice}
-          </p>
-        )}
-        {access === 'ready' && (
-          <>
-            <section className="settings-card">
-              <h2>Daftarkan agent</h2>
-              <p>
-                Pendaftaran memerlukan lisensi aktif dan slot yang tersedia.
-                Masukkan token sekali pakai melalui stdin dan gunakan kunci
-                publik penerbit tepercaya saat mendaftarkan agent di Linux.
-              </p>
-              <div className="settings-actions">
-                <a href="/lisensi" className="account-link">
-                  Lihat lisensi
-                </a>
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={busy}
-                  onClick={() => void issueToken()}
-                >
-                  Buat token
-                </button>
+    <AdminLayout page="agents">
+      <h1>Server &amp; agent</h1>
+      {access === 'loading' && <p role="status">Memuat agent…</p>}
+      {access === 'login' && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk sebagai administrator
+          </a>{' '}
+          untuk mengelola agent.
+        </p>
+      )}
+      {access === 'forbidden' && (
+        <p role="status">Halaman ini memerlukan akses administrator.</p>
+      )}
+      {access === 'inactive' && (
+        <p role="status">
+          Pengelolaan agent tersedia setelah dashboard HTTPS dan listener agent
+          dikonfigurasi.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="settings-error">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="settings-notice">
+          {notice}
+        </p>
+      )}
+      {access === 'ready' && (
+        <>
+          <section className="settings-card">
+            <h2>Daftarkan agent</h2>
+            <p>
+              Pendaftaran memerlukan lisensi aktif dan slot yang tersedia.
+              Masukkan token sekali pakai melalui stdin dan gunakan kunci publik
+              penerbit tepercaya saat mendaftarkan agent di Linux.
+            </p>
+            <div className="settings-actions">
+              <a href="/lisensi" className="account-link">
+                Lihat lisensi
+              </a>
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={busy}
+                onClick={() => void issueToken()}
+              >
+                Buat token
+              </button>
+              <button
+                type="button"
+                className="button button-secondary"
+                disabled={busy}
+                onClick={() => window.location.reload()}
+              >
+                Perbarui daftar
+              </button>
+            </div>
+            {token && (
+              <div className="settings-editor">
+                <p>
+                  Token ini ditampilkan di sini sampai Anda menutupnya.
+                  Kedaluwarsa {formatDate(token.expires_at)}.
+                </p>
+                <label>
+                  Token pendaftaran
+                  <input
+                    readOnly
+                    value={token.token}
+                    autoComplete="off"
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </label>
                 <button
                   type="button"
                   className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => window.location.reload()}
+                  onClick={() => setToken(undefined)}
                 >
-                  Perbarui daftar
+                  Tutup token
                 </button>
               </div>
-              {token && (
-                <div className="settings-editor">
+            )}
+          </section>
+          <section className="settings-card">
+            <h2>Agent terdaftar</h2>
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => void refresh()}
+            >
+              Muat ulang
+            </button>
+            {!page?.items.length && <p>Belum ada agent terdaftar.</p>}
+            {page?.items.map((item) => (
+              <article key={item.id} className="settings-audit">
+                <h3>{item.name}</h3>
+                <p>
+                  {item.id} · {item.version}
+                </p>
+                <p>
+                  {item.revoked_at
+                    ? 'Akses dicabut'
+                    : item.last_heartbeat_at
+                      ? `Heartbeat terakhir ${formatDate(item.last_heartbeat_at)}`
+                      : 'Menunggu heartbeat pertama'}
+                  {!item.revoked_at && item.health === 'degraded'
+                    ? ' · Gangguan dilaporkan'
+                    : ''}
+                  {!item.revoked_at && item.health === 'stale'
+                    ? ' · Terlambat melapor'
+                    : ''}
+                </p>
+                {!item.revoked_at && (
                   <p>
-                    Token ini ditampilkan di sini sampai Anda menutupnya.
-                    Kedaluwarsa {formatDate(token.expires_at)}.
+                    {item.queued_scans.toLocaleString('id-ID')} scan menunggu di
+                    pusat
+                    {item.metrics?.local_backlog !== undefined &&
+                      ` · ${item.metrics.local_backlog.toLocaleString('id-ID')} laporan tertunda di agent`}
+                    {item.metrics?.cpu_percent !== undefined &&
+                      ` · CPU ${item.metrics.cpu_percent}%`}
+                    {item.metrics?.memory_used_percent !== undefined &&
+                      ` · RAM ${item.metrics.memory_used_percent}%`}
+                    {item.metrics?.disk_free_bytes !== undefined &&
+                      ` · Disk antrean bebas ${(item.metrics.disk_free_bytes / 1073741824).toLocaleString('id-ID', { maximumFractionDigits: 2 })} GiB`}
                   </p>
-                  <label>
-                    Token pendaftaran
-                    <input
-                      readOnly
-                      value={token.token}
-                      autoComplete="off"
-                      onFocus={(event) => event.currentTarget.select()}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    onClick={() => setToken(undefined)}
-                  >
-                    Tutup token
-                  </button>
-                </div>
-              )}
-            </section>
-            <section className="settings-card">
-              <h2>Agent terdaftar</h2>
+                )}
+                {!item.revoked_at &&
+                  (revoking === item.id ? (
+                    <>
+                      <p>
+                        Agent ini akan kehilangan akses ke pusat. Pendaftaran
+                        ulang memerlukan token baru.
+                      </p>
+                      <div className="settings-actions">
+                        <button
+                          type="button"
+                          className="button button-primary"
+                          disabled={busy}
+                          onClick={() => void revoke(item.id)}
+                        >
+                          Cabut akses
+                        </button>
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          disabled={busy}
+                          onClick={() => setRevoking('')}
+                        >
+                          Batal
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      disabled={busy}
+                      onClick={() => setRevoking(item.id)}
+                    >
+                      Kelola pencabutan
+                    </button>
+                  ))}
+              </article>
+            ))}
+            {page?.next_cursor && (
               <button
-                className="button button-secondary"
                 type="button"
+                className="button button-secondary"
                 disabled={busy}
-                onClick={() => void refresh()}
+                onClick={() => void more()}
               >
-                Muat ulang
+                Muat agent berikutnya
               </button>
-              {!page?.items.length && <p>Belum ada agent terdaftar.</p>}
-              {page?.items.map((item) => (
-                <article key={item.id} className="settings-audit">
-                  <h3>{item.name}</h3>
-                  <p>
-                    {item.id} · {item.version}
-                  </p>
-                  <p>
-                    {item.revoked_at
-                      ? 'Akses dicabut'
-                      : item.last_heartbeat_at
-                        ? `Heartbeat terakhir ${formatDate(item.last_heartbeat_at)}`
-                        : 'Menunggu heartbeat pertama'}
-                    {!item.revoked_at && item.health === 'degraded'
-                      ? ' · Gangguan dilaporkan'
-                      : ''}
-                    {!item.revoked_at && item.health === 'stale'
-                      ? ' · Terlambat melapor'
-                      : ''}
-                  </p>
-                  {!item.revoked_at && (
-                    <p>
-                      {item.queued_scans.toLocaleString('id-ID')} scan menunggu
-                      di pusat
-                      {item.metrics?.local_backlog !== undefined &&
-                        ` · ${item.metrics.local_backlog.toLocaleString('id-ID')} laporan tertunda di agent`}
-                      {item.metrics?.cpu_percent !== undefined &&
-                        ` · CPU ${item.metrics.cpu_percent}%`}
-                      {item.metrics?.memory_used_percent !== undefined &&
-                        ` · RAM ${item.metrics.memory_used_percent}%`}
-                      {item.metrics?.disk_free_bytes !== undefined &&
-                        ` · Disk antrean bebas ${(item.metrics.disk_free_bytes / 1073741824).toLocaleString('id-ID', { maximumFractionDigits: 2 })} GiB`}
-                    </p>
-                  )}
-                  {!item.revoked_at &&
-                    (revoking === item.id ? (
-                      <>
-                        <p>
-                          Agent ini akan kehilangan akses ke pusat. Pendaftaran
-                          ulang memerlukan token baru.
-                        </p>
-                        <div className="settings-actions">
-                          <button
-                            type="button"
-                            className="button button-primary"
-                            disabled={busy}
-                            onClick={() => void revoke(item.id)}
-                          >
-                            Cabut akses
-                          </button>
-                          <button
-                            type="button"
-                            className="button button-secondary"
-                            disabled={busy}
-                            onClick={() => setRevoking('')}
-                          >
-                            Batal
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        disabled={busy}
-                        onClick={() => setRevoking(item.id)}
-                      >
-                        Kelola pencabutan
-                      </button>
-                    ))}
-                </article>
-              ))}
-              {page?.next_cursor && (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => void more()}
-                >
-                  Muat agent berikutnya
-                </button>
-              )}
-            </section>
-          </>
-        )}
-      </main>
-    </div>
+            )}
+          </section>
+        </>
+      )}
+    </AdminLayout>
   )
 }

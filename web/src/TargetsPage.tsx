@@ -8,6 +8,7 @@ import {
 import type { components } from './api/schema.generated'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Schema = components['schemas']
 type TargetPage = Schema['TargetPage']
@@ -174,205 +175,193 @@ export default function TargetsPage() {
   }
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/pekerjaan" className="account-link">
-          Pekerjaan
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Target pemindaian</h1>
-        {access === 'loading' && <p role="status">Memuat target…</p>}
-        {access === 'login' && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk
-            </a>{' '}
-            untuk melihat target.
-          </p>
-        )}
-        {access === 'inactive' && (
-          <p role="status">
-            Pengelolaan target memerlukan dashboard HTTPS dan database aktif.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="settings-error">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="settings-notice">
-            {notice}
-          </p>
-        )}
-        {access === 'ready' && session?.role === 'admin' && (
-          <section className="settings-card">
-            <h2>Daftarkan target</h2>
-            {agents?.length ? (
-              <form
-                className="settings-editor"
-                onSubmit={(event) => void create(event)}
-              >
-                <label>
-                  Nama target
-                  <input name="name" required maxLength={128} />
-                </label>
-                <label>
-                  Server
-                  <select name="agent" required defaultValue="">
-                    <option disabled value="">
-                      Pilih server
-                    </option>
-                    {agents.map((agent) => (
-                      <option key={agent.id} value={agent.id}>
-                        {agent.name} · {agent.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Jenis
-                  <select name="kind">
-                    <option value="directory">Direktori</option>
-                    <option value="project">Proyek</option>
-                  </select>
-                </label>
-                <label>
-                  Direktori absolut di server
-                  <input
-                    name="root"
-                    required
-                    maxLength={4096}
-                    placeholder="/srv/proyek"
-                  />
-                </label>
-                <button
-                  className="button button-primary"
-                  type="submit"
-                  disabled={busy}
-                >
-                  Daftarkan
-                </button>
-              </form>
-            ) : (
-              <p>
-                <a href="/server" className="account-link">
-                  Kelola agent Linux
-                </a>{' '}
-                sebelum mendaftarkan target.
-              </p>
-            )}
-          </section>
-        )}
-        {access === 'ready' && (
-          <section className="settings-card">
-            <h2>Daftar target</h2>
-            <button
-              className="button button-secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => void update()}
+    <AdminLayout page="targets">
+      <h1>Target pemindaian</h1>
+      {access === 'loading' && <p role="status">Memuat target…</p>}
+      {access === 'login' && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk
+          </a>{' '}
+          untuk melihat target.
+        </p>
+      )}
+      {access === 'inactive' && (
+        <p role="status">
+          Pengelolaan target memerlukan dashboard HTTPS dan database aktif.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="settings-error">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="settings-notice">
+          {notice}
+        </p>
+      )}
+      {access === 'ready' && session?.role === 'admin' && (
+        <section className="settings-card">
+          <h2>Daftarkan target</h2>
+          {agents?.length ? (
+            <form
+              className="settings-editor"
+              onSubmit={(event) => void create(event)}
             >
-              Muat ulang status
-            </button>
-            {!page?.items.length && (
-              <p>Belum ada target pada cakupan akun ini.</p>
-            )}
-            {page?.items.map((item) => (
-              <article className="settings-audit" key={item.id}>
-                <h3>{item.name}</h3>
+              <label>
+                Nama target
+                <input name="name" required maxLength={128} />
+              </label>
+              <label>
+                Server
+                <select name="agent" required defaultValue="">
+                  <option disabled value="">
+                    Pilih server
+                  </option>
+                  {agents.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.name} · {agent.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Jenis
+                <select name="kind">
+                  <option value="directory">Direktori</option>
+                  <option value="project">Proyek</option>
+                </select>
+              </label>
+              <label>
+                Direktori absolut di server
+                <input
+                  name="root"
+                  required
+                  maxLength={4096}
+                  placeholder="/srv/proyek"
+                />
+              </label>
+              <button
+                className="button button-primary"
+                type="submit"
+                disabled={busy}
+              >
+                Daftarkan
+              </button>
+            </form>
+          ) : (
+            <p>
+              <a href="/server" className="account-link">
+                Kelola agent Linux
+              </a>{' '}
+              sebelum mendaftarkan target.
+            </p>
+          )}
+        </section>
+      )}
+      {access === 'ready' && (
+        <section className="settings-card">
+          <h2>Daftar target</h2>
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => void update()}
+          >
+            Muat ulang status
+          </button>
+          {!page?.items.length && (
+            <p>Belum ada target pada cakupan akun ini.</p>
+          )}
+          {page?.items.map((item) => (
+            <article className="settings-audit" key={item.id}>
+              <h3>{item.name}</h3>
+              <p>
+                {statusLabels[item.status]} · <code>{item.id}</code>
+              </p>
+              {item.agent_id && (
                 <p>
-                  {statusLabels[item.status]} · <code>{item.id}</code>
+                  Server{' '}
+                  {agents?.find((agent) => agent.id === item.agent_id)?.name ??
+                    item.agent_id}
                 </p>
-                {item.agent_id && (
-                  <p>
-                    Server{' '}
-                    {agents?.find((agent) => agent.id === item.agent_id)
-                      ?.name ?? item.agent_id}
-                  </p>
-                )}
-                {item.root_path && (
-                  <p>
-                    <code>{item.root_path}</code>
-                  </p>
-                )}
-                {item.status === 'pending' && item.validation_reason && (
-                  <p>{reasons[item.validation_reason]}</p>
-                )}
-                {(item.kind === 'project' || item.kind === 'directory') && (
-                  <p>
-                    <a
-                      className="account-link"
-                      href={`/inventaris?target=${encodeURIComponent(item.id)}`}
-                    >
-                      Buka inventaris
-                    </a>
-                    {' · '}
-                    <a
-                      className="account-link"
-                      href={`/kerentanan?target=${encodeURIComponent(item.id)}`}
-                    >
-                      Buka kerentanan
-                    </a>
-                  </p>
-                )}
-                {session?.role === 'admin' &&
-                  item.status !== 'disabled' &&
-                  item.kind !== 'dashboard_upload' && (
-                    <div className="settings-actions">
-                      {confirm === item.id ? (
-                        <>
-                          <p>
-                            Nonaktifkan target ini dan batalkan pekerjaannya?
-                          </p>
-                          <button
-                            className="button button-primary"
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void disable(item.id)}
-                          >
-                            Ya, nonaktifkan
-                          </button>
-                          <button
-                            className="button button-secondary"
-                            type="button"
-                            disabled={busy}
-                            onClick={() => setConfirm('')}
-                          >
-                            Kembali
-                          </button>
-                        </>
-                      ) : (
+              )}
+              {item.root_path && (
+                <p>
+                  <code>{item.root_path}</code>
+                </p>
+              )}
+              {item.status === 'pending' && item.validation_reason && (
+                <p>{reasons[item.validation_reason]}</p>
+              )}
+              {(item.kind === 'project' || item.kind === 'directory') && (
+                <p>
+                  <a
+                    className="account-link"
+                    href={`/inventaris?target=${encodeURIComponent(item.id)}`}
+                  >
+                    Buka inventaris
+                  </a>
+                  {' · '}
+                  <a
+                    className="account-link"
+                    href={`/kerentanan?target=${encodeURIComponent(item.id)}`}
+                  >
+                    Buka kerentanan
+                  </a>
+                </p>
+              )}
+              {session?.role === 'admin' &&
+                item.status !== 'disabled' &&
+                item.kind !== 'dashboard_upload' && (
+                  <div className="settings-actions">
+                    {confirm === item.id ? (
+                      <>
+                        <p>Nonaktifkan target ini dan batalkan pekerjaannya?</p>
+                        <button
+                          className="button button-primary"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void disable(item.id)}
+                        >
+                          Ya, nonaktifkan
+                        </button>
                         <button
                           className="button button-secondary"
                           type="button"
                           disabled={busy}
-                          onClick={() => setConfirm(item.id)}
+                          onClick={() => setConfirm('')}
                         >
-                          Nonaktifkan
+                          Kembali
                         </button>
-                      )}
-                    </div>
-                  )}
-              </article>
-            ))}
-            {page?.next_cursor && (
-              <button
-                className="button button-secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => void update(page.next_cursor)}
-              >
-                Muat target lainnya
-              </button>
-            )}
-          </section>
-        )}
-      </main>
-    </div>
+                      </>
+                    ) : (
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setConfirm(item.id)}
+                      >
+                        Nonaktifkan
+                      </button>
+                    )}
+                  </div>
+                )}
+            </article>
+          ))}
+          {page?.next_cursor && (
+            <button
+              className="button button-secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => void update(page.next_cursor)}
+            >
+              Muat target lainnya
+            </button>
+          )}
+        </section>
+      )}
+    </AdminLayout>
   )
 }

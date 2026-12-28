@@ -2,6 +2,18 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.3.1] - 2026-12-28
+
+### English
+
+- Fixed the release asset pipeline for the signed Aprensec hash catalog by tracking `packaging/update-trust/update-1.pem` and deriving the public key from the signing key during workflow runs.
+- 0.3.1 supersedes 0.3.0, whose release asset workflow stopped before uploading assets.
+
+### Bahasa Indonesia
+
+- Memperbaiki pipeline aset rilis untuk katalog hash Aprensec bertanda tangan dengan melacak `packaging/update-trust/update-1.pem` dan menurunkan kunci publik dari kunci penandatangan saat workflow berjalan.
+- 0.3.1 menggantikan 0.3.0 yang workflow aset rilisnya berhenti sebelum mengunggah aset.
+
 ## [0.3.0] - 2026-12-28
 
 ### English

@@ -6,11 +6,11 @@ The central and agent packages are intended for Ubuntu Server 26.04 LTS and Debi
 
 ## Prepare packages
 
-Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include `.deb` packages for amd64 and arm64, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, CycloneDX and SPDX SBOMs, the signed Aprensec hash catalog (`heemalscan-malware-hashes.hsupdate`), feed metadata, the public key `heemalscan-update-1.pem`, the APT keyring, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`; for arm64 run `npm run build:linux:arm64` and `npm run package:deb:arm64`. The outputs are in `dist/deb` (amd64) and `dist/deb-arm64` (arm64). The application version `0.3.0` becomes Debian version `0.3.0`. Release SBOMs are generated with `npm run sbom` and written to `dist/sbom/`.
+Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include `.deb` packages for amd64 and arm64, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, CycloneDX and SPDX SBOMs, the signed Aprensec hash catalog (`heemalscan-malware-hashes.hsupdate`), feed metadata, the public key `heemalscan-update-1.pem`, the APT keyring, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`; for arm64 run `npm run build:linux:arm64` and `npm run package:deb:arm64`. The outputs are in `dist/deb` (amd64) and `dist/deb-arm64` (arm64). The application version `0.3.1` becomes Debian version `0.3.1`. Release SBOMs are generated with `npm run sbom` and written to `dist/sbom/`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.3.0_amd64.deb
+sudo apt install ./heemalscan-server_0.3.1_amd64.deb
 ```
 
 Verify the Sigstore signature and provenance attestation (requires `cosign` and the GitHub CLI):
@@ -20,10 +20,10 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
-gh attestation verify heemalscan-server_0.3.0_amd64.deb --repo herayafpm/heemalscan
+gh attestation verify heemalscan-server_0.3.1_amd64.deb --repo herayafpm/heemalscan
 ```
 
-Release SBOMs are available as `heemalscan-0.3.0.cdx.json` (CycloneDX 1.5) and `heemalscan-0.3.0.spdx.json` (SPDX 2.3). They list the Go modules linked into the release binaries and the npm packages locked in `package-lock.json`.
+Release SBOMs are available as `heemalscan-0.3.1.cdx.json` (CycloneDX 1.5) and `heemalscan-0.3.1.spdx.json` (SPDX 2.3). They list the Go modules linked into the release binaries and the npm packages locked in `package-lock.json`.
 
 ### APT repository
 
@@ -83,7 +83,7 @@ Open `https://127.0.0.1:8080/siapkan`, enter the one-time token, create a passwo
 Prepare the packages as for a standalone central host. In multi-VPS mode, run the following steps on each VPS.
 
 ```sh
-sudo apt install ./heemalscan-agent_0.3.0_amd64.deb
+sudo apt install ./heemalscan-agent_0.3.1_amd64.deb
 sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
 sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
 ```
@@ -122,8 +122,8 @@ Prepare a fresh Ubuntu 26.04 or Debian 13 amd64 VM with PostgreSQL, Python 3, an
 
 ```sh
 sudo bash lifecycle.sh --disposable-vm \
-  heemalscan-server_0.3.0_amd64.deb \
-  heemalscan-agent_0.3.0_amd64.deb \
+  heemalscan-server_0.3.1_amd64.deb \
+  heemalscan-agent_0.3.1_amd64.deb \
   heemalscan-license-issuer \
   heemalscan-update-package
 ```

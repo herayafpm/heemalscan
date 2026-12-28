@@ -71,7 +71,7 @@ Respons 2xx dianggap terkirim. Respons 408, 429, 5xx, galat jaringan, waktu habi
 
 ## Email
 
-Isi server SMTP, port, keamanan (`starttls` untuk port 587 atau `tls` untuk port 465), nama pengguna, kata sandi, alamat pengirim, dan hingga sepuluh penerima. Pusat mewajibkan TLS: server yang tidak menawarkan STARTTLS ditolak dengan kode `starttls_unavailable`, dan autentikasi PLAIN hanya dikirim setelah TLS aktif. Pesan berupa teks biasa UTF-8 dengan waktu dalam WIB. Saat mengubah saluran email, kosongkan kata sandi untuk mempertahankan nilai lama.
+Isi server SMTP, port, keamanan (`starttls` untuk port 587 atau `tls` untuk port 465), nama pengguna, kata sandi, alamat pengirim, dan hingga sepuluh penerima. Pusat mewajibkan TLS: server yang tidak menawarkan STARTTLS ditolak dengan kode `starttls_unavailable`, dan autentikasi PLAIN hanya dikirim setelah TLS aktif. Pesan berupa teks biasa UTF-8 dengan waktu mengikuti pengaturan global `ui.timezone` (bawaan Asia/Jakarta). Saat mengubah saluran email, kosongkan kata sandi untuk mempertahankan nilai lama.
 
 Kode kegagalan SMTP: `smtp_auth` untuk kredensial ditolak (balasan 530, 534, atau 535), `starttls_unavailable` untuk server tanpa STARTTLS, dan `smtp_` diikuti kode balasan server untuk penolakan lain, misalnya `smtp_550` (permanen) atau `smtp_451` (sementara, dicoba ulang).
 

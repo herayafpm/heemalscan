@@ -213,7 +213,9 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 			}
 		}
 		if err == nil {
-			svc.notifications, err = notify.New(startup, pool, installationKey, notify.Options{})
+			svc.notifications, err = notify.New(startup, pool, installationKey, notify.Options{
+				Timezone: svc.configuration.DisplayTimezone,
+			})
 		}
 		clear(installationKey)
 		if err == nil && p.uploadEnabled {

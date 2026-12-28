@@ -23,6 +23,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"github.com/jackc/pgx/v5"
 	"heemalscan.local/heemalscan/internal/agentlink"
@@ -161,6 +162,17 @@ var jakarta = func() *time.Location {
 	return location
 }()
 
+func (s *Service) emailLocation(ctx context.Context) *time.Location {
+	if s.options.Timezone != nil {
+		if name, err := s.options.Timezone(ctx); err == nil && name != "" {
+			if location, err := time.LoadLocation(name); err == nil {
+				return location
+			}
+		}
+	}
+	return jakarta
+}
+
 func plain(value string) string {
 	return strings.Map(func(r rune) rune {
 		if r < 0x20 || r == 0x7f {
@@ -172,14 +184,14 @@ func plain(value string) string {
 
 // emailMessage menyusun email teks biasa. Nilai header sudah divalidasi tanpa CR/LF; judul yang
 // berasal dari nama target dibersihkan dari karakter kontrol.
-func emailMessage(m message, settings Settings, now time.Time) []byte {
+func emailMessage(m message, settings Settings, now time.Time, location *time.Location) []byte {
 	content := body(m, settings)
 	title, _ := content["title"].(string)
 	var text strings.Builder
 	fmt.Fprintf(&text, "%s\n\nTingkat: %s\nPeristiwa: %s\n", plain(title), m.Severity, m.Event)
 	if occurred, ok := content["occurred_at"].(string); ok {
 		if at, err := time.Parse(time.RFC3339Nano, occurred); err == nil {
-			occurred = at.In(jakarta).Format("02 Jan 2006 15.04 WIB")
+			occurred = at.In(location).Format("02 Jan 2006 15.04 MST")
 		}
 		fmt.Fprintf(&text, "Waktu: %s\n", plain(occurred))
 	}
@@ -285,7 +297,7 @@ func (s *Service) sendEmail(ctx context.Context, t target, m message) error {
 	if err != nil {
 		return smtpCode(err)
 	}
-	if _, err := data.Write(emailMessage(m, settings, s.options.Now())); err != nil {
+	if _, err := data.Write(emailMessage(m, settings, s.options.Now(), s.emailLocation(ctx))); err != nil {
 		return smtpCode(err)
 	}
 	if err := data.Close(); err != nil {

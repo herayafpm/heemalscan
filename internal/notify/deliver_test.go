@@ -301,6 +301,17 @@ func TestEmailOverStartTLSAndImplicitTLS(t *testing.T) {
 	}
 }
 
+func TestEmailMessageFollowsConfiguredTimezone(t *testing.T) {
+	data := string(emailMessage(testMessage(), Settings{From: "heemalscan@example.test", To: []string{"admin@example.test"}}, fixedNow(), time.UTC))
+	if !strings.Contains(data, "01 Dec 2026 03.04 UTC") || strings.Contains(data, "WIB") {
+		t.Fatalf("email UTC tidak sesuai:\n%s", data)
+	}
+	defaultZone := string(emailMessage(testMessage(), Settings{From: "heemalscan@example.test", To: []string{"admin@example.test"}}, fixedNow(), jakarta))
+	if !strings.Contains(defaultZone, "01 Dec 2026 10.04 WIB") {
+		t.Fatalf("email Asia/Jakarta tidak sesuai:\n%s", defaultZone)
+	}
+}
+
 func TestEmailRequiresStartTLS(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

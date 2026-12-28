@@ -85,8 +85,9 @@ type Channel struct {
 
 // Options memungkinkan pengujian memakai CA sendiri; nilai kosong memakai CA sistem.
 type Options struct {
-	RootCAs *x509.CertPool
-	Now     func() time.Time
+	RootCAs  *x509.CertPool
+	Now      func() time.Time
+	Timezone func(context.Context) (string, error)
 }
 
 type Service struct {

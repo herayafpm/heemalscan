@@ -71,6 +71,8 @@ jobs:
           git clone --quiet --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$site"
           rm -rf "$site/catalog"
           cp -a "$stage" "$site/catalog"
+          install -m 0644 packaging/pages/index.html "$site/index.html"
+          touch "$site/.nojekyll"
           git -C "$site" config user.name "github-actions[bot]"
           git -C "$site" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C "$site" add -A

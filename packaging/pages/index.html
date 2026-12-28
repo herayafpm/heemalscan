@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="index, follow" />
+    <title>HeemalScan packages and signed hash catalog</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #17202a;
+        --muted: #4b5563;
+        --line: #d7dce2;
+        --bg: #f6f8fa;
+        --card: #ffffff;
+        --accent: #0f6b4f;
+        --code: #f0f3f6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        line-height: 1.55;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      main {
+        max-width: 920px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 3rem;
+      }
+      header {
+        padding: 1rem 0 1.5rem;
+      }
+      h1 {
+        margin: 0 0 0.35rem;
+        font-size: clamp(1.7rem, 4vw, 2.4rem);
+        letter-spacing: -0.02em;
+      }
+      h2 {
+        margin-top: 0;
+        font-size: 1.2rem;
+      }
+      p {
+        color: var(--muted);
+      }
+      a {
+        color: var(--accent);
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 1.25rem;
+        margin: 1rem 0;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, SFMono-Regular, Consolas, Menlo, monospace;
+        font-size: 0.9em;
+      }
+      code {
+        background: var(--code);
+        padding: 0.12em 0.3em;
+        border-radius: 4px;
+      }
+      pre {
+        overflow-x: auto;
+        margin: 0.75rem 0 0;
+        padding: 0.9rem;
+        background: var(--code);
+        border-radius: 8px;
+        line-height: 1.45;
+      }
+      ul {
+        padding-left: 1.25rem;
+      }
+      li {
+        margin: 0.35rem 0;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        gap: 0.35rem 1rem;
+        margin: 0.75rem 0 0;
+      }
+      dt {
+        color: var(--muted);
+      }
+      dd {
+        margin: 0;
+        word-break: break-all;
+      }
+      .meta {
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      footer {
+        margin-top: 1.5rem;
+        font-size: 0.85rem;
+        color: var(--muted);
+        text-align: center;
+      }
+      @media (max-width: 560px) {
+        dl {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>HeemalScan packages and signed hash catalog</h1>
+        <p>
+          Static distribution endpoints for
+          <a href="https://github.com/herayafpm/heemalscan">HeemalScan</a>
+          releases. No account or API key is required to download these files.
+        </p>
+      </header>
+
+      <section id="apt">
+        <h2>APT repository</h2>
+        <p>
+          Signed repository for Ubuntu 26.04 and Debian 13 on amd64 and arm64.
+          The archive key fingerprint is
+          <code>4391 0CDE DCFC 8B0C 2877 DF48 7663 1268 C2A4 D071</code>.
+        </p>
+        <pre><code>sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://herayafpm.github.io/heemalscan/heemalscan-archive-keyring.asc |
+  sudo gpg --dearmor -o /etc/apt/keyrings/heemalscan.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/heemalscan.gpg] https://herayafpm.github.io/heemalscan stable main' |
+  sudo tee /etc/apt/sources.list.d/heemalscan.list
+sudo apt update
+sudo apt install heemalscan-server heemalscan-agent</code></pre>
+        <p class="meta">
+          Keyring:
+          <a href="heemalscan-archive-keyring.asc"
+            >heemalscan-archive-keyring.asc</a
+          >
+          · Repository metadata:
+          <a href="dists/stable/InRelease">dists/stable/InRelease</a>
+        </p>
+      </section>
+
+      <section id="catalog">
+        <h2>Signed malware hash catalog</h2>
+        <p>
+          Latest catalog built from the free CC0-1.0
+          <a href="https://www.aprensec.com/threat-intel-feeds">Aprensec</a>
+          malware hash feed. Verify files with
+          <code>SHA256SUMS</code> and verify the package with
+          <code>heemalscan-update-package</code> before importing it in
+          <strong>Updates</strong>.
+        </p>
+        <dl>
+          <dt>Catalog version</dt>
+          <dd id="catalog-version">see metadata</dd>
+          <dt>Entries</dt>
+          <dd id="catalog-entries">see metadata</dd>
+          <dt>Serial</dt>
+          <dd id="catalog-serial">see metadata</dd>
+          <dt>Feed SHA-256</dt>
+          <dd id="catalog-feed">see metadata</dd>
+        </dl>
+        <ul>
+          <li>
+            <a href="catalog/heemalscan-malware-hashes.hsupdate"
+              >heemalscan-malware-hashes.hsupdate</a
+            >
+            — signed update package
+          </li>
+          <li>
+            <a href="catalog/heemalscan-malware-hashes.txt"
+              >heemalscan-malware-hashes.txt</a
+            >
+            — HSSIG1 text catalog
+          </li>
+          <li>
+            <a href="catalog/heemalscan-malware-hashes.json"
+              >heemalscan-malware-hashes.json</a
+            >
+            — feed and artifact metadata
+          </li>
+          <li>
+            <a href="catalog/heemalscan-update-1.pem"
+              >heemalscan-update-1.pem</a
+            >
+            — public key for key ID <code>update-1</code>
+          </li>
+          <li>
+            <a href="catalog/SHA256SUMS">catalog/SHA256SUMS</a> — checksums for
+            the catalog files
+          </li>
+        </ul>
+        <pre><code>base=https://herayafpm.github.io/heemalscan/catalog
+for file in SHA256SUMS heemalscan-malware-hashes.hsupdate \
+  heemalscan-malware-hashes.txt heemalscan-malware-hashes.json \
+  heemalscan-update-1.pem; do
+  curl -fsSLO "$base/$file"
+done
+sha256sum -c --strict SHA256SUMS
+heemalscan-update-package verify \
+  --package heemalscan-malware-hashes.hsupdate \
+  --trust update-1=heemalscan-update-1.pem --engine 0.3.1</code></pre>
+        <p class="meta">
+          The catalog is refreshed daily after 04:30 UTC. Importing a catalog
+          requires a license with the <code>paid_rules</code> feature and
+          <code>heemalscan-update-1.pem</code> installed in
+          <code>/etc/heemalscan-server/update-trust/</code>.
+        </p>
+      </section>
+
+      <section id="links">
+        <h2>Project links</h2>
+        <ul>
+          <li>
+            <a href="https://github.com/herayafpm/heemalscan/releases/latest"
+              >Latest release and SBOMs</a
+            >
+          </li>
+          <li>
+            <a href="https://github.com/herayafpm/heemalscan"
+              >Source repository</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://github.com/herayafpm/heemalscan/blob/main/docs/en/INSTALLATION.md"
+              >Installation guide</a
+            >
+            ·
+            <a
+              href="https://github.com/herayafpm/heemalscan/blob/main/docs/INSTALLATION.md"
+              >Panduan instalasi</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://github.com/herayafpm/heemalscan/blob/main/docs/en/SIGNATURES.md"
+              >Hash catalog and signatures</a
+            >
+          </li>
+        </ul>
+      </section>
+
+      <footer>
+        HeemalScan is licensed under the Apache License 2.0. The Aprensec hash
+        data is distributed under CC0-1.0.
+      </footer>
+    </main>
+    <script>
+      fetch('catalog/heemalscan-malware-hashes.json')
+        .then((response) =>
+          response.ok ? response.json() : Promise.reject(response.status),
+        )
+        .then((meta) => {
+          document.getElementById('catalog-version').textContent =
+            meta.catalog_version || 'unknown'
+          document.getElementById('catalog-entries').textContent = String(
+            meta.catalog_entries ?? 'unknown',
+          )
+          document.getElementById('catalog-serial').textContent = String(
+            meta.catalog_serial ?? 'unknown',
+          )
+          document.getElementById('catalog-feed').textContent =
+            meta.feed_sha256 || 'unknown'
+        })
+        .catch(() => {})
+    </script>
+  </body>
+</html>

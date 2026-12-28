@@ -6,13 +6,13 @@ This suite runs HTTPS and mTLS integration tests with PostgreSQL, the Linux work
 
 ## How to run
 
-Build fixtures from the repository root with the project's Go and Node versions. The script produces Linux amd64 executables and SQL migrations from the same source.
+Build fixtures from the repository root with the project's Go and Node versions. The script produces Linux executables for the host architecture (or a `GOARCH` override) and SQL migrations from the same source.
 
 ```sh
 bash tests/security/build.sh .cache/security-fixtures
 ```
 
-Run on Ubuntu 26.04 amd64 with PostgreSQL packages and a cgroup v2 that provides CPU, memory, and PID controllers. Free space on the `/var/tmp` filesystem must satisfy the test worker reserve of 1 GiB and 1% of filesystem capacity. Use an isolated test environment. The runner requires root to run workers with separate UIDs, create cgroups, and mount tmpfs for cross-filesystem quarantine tests.
+Run on Ubuntu 26.04 amd64 or arm64 with PostgreSQL packages and a cgroup v2 that provides CPU, memory, and PID controllers. Free space on the `/var/tmp` filesystem must satisfy the test worker reserve of 1 GiB and 1% of filesystem capacity. Use an isolated test environment. The runner requires root to run workers with separate UIDs, create cgroups, and mount tmpfs for cross-filesystem quarantine tests.
 
 ```sh
 sudo bash tests/security/run.sh .cache/security-fixtures

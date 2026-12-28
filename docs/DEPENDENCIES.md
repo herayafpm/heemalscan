@@ -34,6 +34,7 @@ Tidak ada font, analytics, CDN, atau API eksternal yang diperlukan dashboard. St
 | globals | 17.15.1 | MIT |
 | Prettier | 3.10.3 | MIT |
 | openapi-typescript | 7.13.0 | MIT |
+| Ajv | 6.15.0 | MIT |
 | Types React / React DOM / Node | 19.3.4 / 19.3.0 / 26.6.12 | MIT |
 
 Tooling dan dependency transitifnya tidak disalin sebagai node_modules ke distribusi. Metadata dan lisensi penuh masing-masing tersedia pada paket terpasang. Saat mengubah bundler atau dependency runtime, evaluasi ulang isi bundle dan perbarui notice. Parser native dan aturan pihak ketiga saat ini tidak dibundel; feed advisori OSV/OVAL diunduh atau diimpor sebagai data runtime dan tidak ditautkan ke dalam binary.

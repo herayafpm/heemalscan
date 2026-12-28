@@ -83,7 +83,7 @@ Pasang kunci publik `heemalscan-update-1.pem` sebagai `/etc/heemalscan-server/up
 
 Workflow harian juga menerbitkan salinan katalog terbaru ke `https://herayafpm.github.io/heemalscan/catalog/` dengan nama stabil `heemalscan-malware-hashes.hsupdate`, `heemalscan-malware-hashes.txt`, `heemalscan-malware-hashes.json`, `heemalscan-update-1.pem`, dan `SHA256SUMS`, sehingga operator dapat mengunduhnya tanpa login GitHub. Halaman utama `https://herayafpm.github.io/heemalscan/` menyediakan petunjuk APT dan tautan katalog beserta versi terbaru. Direktori `catalog/` dipertahankan ketika rilis menerbitkan repositori APT di root situs yang sama; kedua workflow berbagi grup concurrency `gh-pages` agar tidak saling menimpa.
 
-Kunci privat `update-1` dan kunci GPG arsip APT hanya disimpan sebagai secret repositori (`HEEMALSCAN_UPDATE_PRIVATE_KEY` dan `HEEMALSCAN_APT_GPG_PRIVATE_KEY`) serta salinan terenkripsi offline di mesin penerbit. Repository hanya memuat kunci publik di `packaging/update-trust/` dan `packaging/apt/`; jangan pernah meng-commit kunci privat.
+Kunci privat `update-1` dan kunci GPG arsip APT hanya disimpan sebagai secret repositori (`HEEMALSCAN_UPDATE_PRIVATE_KEY` dan `HEEMALSCAN_APT_GPG_PRIVATE_KEY`) serta salinan lokal di mesin penerbit dengan ACL terbatas; buat backup terenkripsi offline dengan [prosedur manajemen kunci](#manajemen-backup-dan-rotasi-kunci). Repository hanya memuat kunci publik di `packaging/update-trust/` dan `packaging/apt/`; jangan pernah meng-commit kunci privat.
 
 Penerbit menyimpan satu registri per sumber (`.hsreg`) di luar repository. Registri mencatat hash, kategori, severity, kode keluarga, dan kode sumber, serta komentar `#` untuk nomor kasus. Registri tidak dikirim ke pelanggan; katalog hanya memuat hash dan klasifikasinya.
 
@@ -110,6 +110,64 @@ heemalscan-update-package catalog build --version 2026.12.1 --out catalog.txt ow
 `catalog add` melewati hash yang sudah tercatat dengan klasifikasi sama dan menolak hash yang sama dengan klasifikasi berbeda. `catalog build` menghasilkan katalog terurut yang deterministik, memvalidasinya dengan parser engine, lalu mencetak jumlah entri per sumber dan hash yang klasifikasinya dikalahkan registri berprioritas lebih tinggi. Kemas katalog dengan `pack --kind signatures` seperti contoh di atas. Sampel malware disimpan di luar repository dan tidak pernah dieksekusi oleh alat ini.
 
 Hash hanya cocok dengan berkas yang identik. Katalog efektif untuk malware yang disebar tanpa perubahan, sedangkan webshell yang diubah per serangan tetap mengandalkan aturan heuristik.
+
+## Manajemen, backup, dan rotasi kunci
+
+Kunci privat penandatanganan tidak pernah masuk repositori, artefak rilis, log, atau fixture uji. Penerbit menyimpan dua salinan kerja:
+
+- secret GitHub `HEEMALSCAN_UPDATE_PRIVATE_KEY` (Ed25519 `update-1`) dan `HEEMALSCAN_APT_GPG_PRIVATE_KEY` (GPG arsip APT);
+- direktori lokal `~/.config/heemalscan/keys` (di Windows `%USERPROFILE%\.config\heemalscan\keys`) dengan izin hanya pengguna saat ini dan SYSTEM, berisi `update-1.key`, `update-1.pem`, `apt-archive.key`, `apt-archive-keyring.asc`, dan `README.txt`.
+
+### Backup terenkripsi dan pemulihan
+
+`scripts/backup-signing-keys.sh` memeriksa bahwa kunci publik cocok dengan kunci privat, membuat arsip `tar.gz`, mengenkripsinya dengan GPG symmetric AES-256 (`--s2k-mode 3`, SHA-512, 65011712 iterasi), lalu mendekripsi dan membandingkan byte setiap berkas sebelum menulis keluaran bermode `0600`:
+
+```sh
+bash scripts/backup-signing-keys.sh "$HOME/.config/heemalscan/keys" \
+  "/media/offline/heemalscan-signing-keys-$(date -u +%Y%m%d).tar.gz.gpg"
+```
+
+Simpan passphrase di password manager yang terpisah dari berkas backup, dan simpan salinan backup di media offline atau penyimpanan terenkripsi. Jangan menaruh passphrase di repositori, skrip, atau riwayat shell. Variabel `HEEMALSCAN_BACKUP_PASSPHRASE_FILE` hanya untuk pengujian otomatis dan sebaiknya tidak dipakai di produksi.
+
+Pemulihan ke direktori sementara:
+
+```sh
+install -d -m 0700 /var/tmp/heemalscan-keys-restore
+gpg --decrypt heemalscan-signing-keys-YYYYMMDD.tar.gz.gpg |
+  tar -xz -C /var/tmp/heemalscan-keys-restore
+cmp <(openssl pkey -in /var/tmp/heemalscan-keys-restore/update-1.key -pubout) \
+  /var/tmp/heemalscan-keys-restore/update-1.pem
+gpg --show-keys --with-colons /var/tmp/heemalscan-keys-restore/apt-archive-keyring.asc
+```
+
+Fingerprint publik yang diharapkan: SPKI SHA-256 `update-1` `a6e3ee8ac7aaca06adbac07222448b386fe5afbdbafb70212ca54cf53a88c41a`; fingerprint GPG arsip APT `43910CDEDCFC8B0C2877DF4876631268C2A4D071`. Setelah pemulihan atau penggantian kunci di secret GitHub, verifikasi dengan menjalankan `Aprensec catalog refresh` manual dan `heemalscan-update-package verify` pada katalog yang dihasilkan.
+
+### Rotasi terencana kunci `update-N`
+
+1. Buat kunci Ed25519 baru di luar repositori, misalnya `update-2`:
+   ```sh
+   openssl genpkey -algorithm Ed25519 -out update-2.key
+   openssl pkey -in update-2.key -pubout -out update-2.pem
+   ```
+   Catat fingerprint SPKI SHA-256 publiknya dan buat backup terenkripsi.
+2. Commit hanya `update-2.pem` di `packaging/update-trust/update-2.pem`. Pertahankan `update-1.pem` selama masa transisi. Perbarui `README.txt` backup kunci dan dokumentasi trust.
+3. Tambahkan private key baru sebagai secret `HEEMALSCAN_UPDATE_PRIVATE_KEY_2`, lalu ubah workflow `release.yml` dan `aprensec-refresh.yml` agar menulis `update-2.key` dan memakai `--key-id update-2`. Perbarui nama aset publik `heemalscan-update-2.pem`, tautan halaman landasan, serta skrip release yang menyalin kunci publik. Uji PR dengan `Foundation checks`.
+4. Sebelum katalog harian berikutnya ditandatangani `update-2`, pastikan server dan agent operator sudah memercayai `update-2`: launch script pusat memuat semua `*.pem` di `/etc/heemalscan-server/update-trust/` dengan nama berkas sebagai key ID, dan agent menerima `--update-trust update-2=...` (dapat diulang untuk kedua kunci). Rilis paket yang menyertakan kunci baru harus lebih dulu tersedia bagi operator.
+5. Picu `Aprensec catalog refresh` manual atau terbitkan rilis yang ditandatangani `update-2`; verifikasi dengan `--trust update-1=... --trust update-2=...`. Setelah minimal satu siklus rilis dan jendela upgrade operator terlewati, hapus `update-1.pem` dari trust dir operator, hapus `update-1` dari workflow/dokumentasi, dan arsipkan kunci lama. Jangan mencabut kunci lama sebelum yakin tidak ada paket atau katalog lama yang masih perlu diverifikasi.
+
+### Rotasi terencana kunci GPG APT
+
+1. Buat kunci RSA 4096-bit baru dengan masa berlaku terbatas dan hanya untuk signing (misalnya `cert,sign`), tanpa subkey enkripsi. Ekspor kunci publik dan simpan private key terenkripsi terpisah.
+2. Selama masa transisi, gabungkan kunci lama dan baru ke `packaging/apt/heemalscan-archive-keyring.asc` (satu berkas dapat memuat beberapa blok publik). Perbarui secret `HEEMALSCAN_APT_GPG_PRIVATE_KEY` dengan kunci privat baru dan jalankan ulang workflow rilis untuk menerbitkan `InRelease`/`Release.gpg` bertanda tangan kunci baru.
+3. Operator memperbarui keyring dari `https://herayafpm.github.io/heemalscan/heemalscan-archive-keyring.asc`, lalu memverifikasi `apt-get update` dengan `signed-by` keyring tersebut. Setelah kunci lama tidak lagi menandatangani rilis dan semua operator punya waktu memperbarui keyring, hapus kunci lama dari keyring repositori dan aset rilis.
+4. Backup kunci baru dengan skrip backup; jangan mencetak isi kunci privat ke log.
+
+### Rotasi darurat jika kunci bocor
+
+- Perlakukan kunci sebagai kompromi: hapus kunci publik yang bocor dari `packaging/update-trust/` atau `packaging/apt/heemalscan-archive-keyring.asc`, hentikan penandatanganan dengan kunci lama, dan buat kunci pengganti dengan key ID baru.
+- Cabut secret GitHub yang lama dan ganti dengan secret baru; jangan hanya menimpa nilai dengan key ID yang sama.
+- Terbitkan katalog/paket dengan kunci baru, publikasikan kunci publik baru dan peringatan keamanan ke operator (rilis GitHub, halaman proyek, dan kanal keamanan yang tersedia), lalu minta operator menghapus kunci lama dari direktori trust dan `/etc/apt/keyrings`.
+- Verifikasi ulang tanda tangan katalog, APT, dan checksum rilis; simpan catatan insiden di luar repositori publik bila memuat detail sensitif.
 
 ## Menyusun signature hash
 

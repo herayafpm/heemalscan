@@ -23,7 +23,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 gh attestation verify heemalscan-server_0.3.2_amd64.deb --repo herayafpm/heemalscan
 ```
 
-Release SBOMs are available as `heemalscan-0.3.2.cdx.json` (CycloneDX 1.5) and `heemalscan-0.3.2.spdx.json` (SPDX 2.3). They list the Go modules linked into the release binaries and the npm packages locked in `package-lock.json`.
+Release SBOMs are available as `heemalscan-0.3.2.cdx.json` (CycloneDX 1.5) and `heemalscan-0.3.2.spdx.json` (SPDX 2.3). They list the Go modules linked into the release binaries and the npm packages locked in `package-lock.json`, including declared licenses for npm packages and licenses read from the local Go module cache where the module ships a `LICENSE` file. `npm run sbom:validate` checks generated documents against the upstream CycloneDX 1.5 and SPDX 2.3 JSON schemas stored under `scripts/schemas/`; `npm run check` also runs the schema tests.
 
 ### APT repository
 
@@ -50,7 +50,7 @@ sudo dnf install ./heemalscan-server-0.3.2-1.x86_64.rpm \
   ./heemalscan-agent-0.3.2-1.x86_64.rpm
 ```
 
-Service names, system accounts, configuration directories, and binary paths match the Debian packages. Prepare PostgreSQL and TLS with the same steps above using the appropriate Fedora package locations. Package installation, account/directory creation, and binaries were tested in a Fedora 43 container; the full systemd lifecycle on a Fedora/RHEL VM has not been validated yet.
+Service names, system accounts, configuration directories, and binary paths match the Debian packages. Prepare PostgreSQL and TLS with the same steps above using the appropriate Fedora package locations. Package installation, account/directory creation, and binaries were tested in a Fedora 43 container. The full lifecycle (preflight, local TLS, PostgreSQL, systemd, signed catalog E2E, dashboard upload, agent heartbeat, parallel scans, reinstall, and remove) passed on a disposable Fedora Cloud 43 x86_64 KVM VM with SELinux enforcing; aarch64 RPMs are built and smoke-tested but their full VM lifecycle and other RHEL-compatible distributions have not been validated yet.
 
 Installation provides the binary, service account, private directories, and systemd units. The admin starts the service after setup. The central package uses the database chosen by the admin.
 
@@ -138,3 +138,10 @@ sudo bash lifecycle.sh --disposable-vm \
   heemalscan-license-issuer \
   heemalscan-update-package
 ```
+
+Reproducible helpers in `tests/packaging/` cover the additional release checks:
+
+- `rpm-container.sh [x86_64|aarch64]` builds the RPMs and runs `dnf install`, binary, account, unit, permission, and `rpm -e` checks in a disposable Fedora 43 container (requires Docker).
+- `apt-upgrade-vm.sh CLOUD_IMAGE OLD_SERVER_DEB OLD_AGENT_DEB NEW_VERSION [REPO_URL]` boots a fresh Ubuntu cloud VM under KVM, installs the old packages, configures the signed APT repository, and verifies the upgrade to `NEW_VERSION` (requires `/dev/kvm`, QEMU, cloud-localds, SSH, and the repository to already contain the new version).
+- `rpm-vm-run.sh FEDORA_CLOUD_IMAGE` boots a disposable Fedora Cloud VM under KVM and runs `rpm-lifecycle.sh` (install, preflight, local TLS, PostgreSQL, systemd, signed catalog E2E, runtime, reinstall, remove, manual purge). It requires `/dev/kvm`, QEMU, cloud-localds, SSH, and built x86_64 RPMs.
+- `arm64-qemu-smoke.sh` checks built arm64/aarch64 artifacts and runs `--version`, protocol/spool version, and selected Go unit tests under `qemu-aarch64-static` when a native arm64 runner is unavailable.

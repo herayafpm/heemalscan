@@ -6,13 +6,13 @@ Suite ini menjalankan integrasi HTTPS dan mTLS dengan PostgreSQL, worker Linux, 
 
 ## Cara menjalankan
 
-Bangun fixture dari root repo dengan versi Go dan Node proyek. Script menghasilkan executable Linux amd64 serta SQL migrasi dari sumber yang sama.
+Bangun fixture dari root repo dengan versi Go dan Node proyek. Script menghasilkan executable Linux untuk arsitektur host (atau override `GOARCH`) serta SQL migrasi dari sumber yang sama.
 
 ```sh
 bash tests/security/build.sh .cache/security-fixtures
 ```
 
-Jalankan pada Ubuntu 26.04 amd64 dengan paket PostgreSQL dan cgroup v2 yang menyediakan pengontrol CPU, memori, dan PID. Ruang bebas pada filesystem `/var/tmp` harus memenuhi cadangan worker uji sebesar 1 GiB dan 1% dari kapasitas filesystem. Gunakan lingkungan uji terpisah. Runner memerlukan root untuk menjalankan worker dengan UID terpisah, membuat cgroup, dan memasang tmpfs untuk pengujian karantina lintas filesystem.
+Jalankan pada Ubuntu 26.04 amd64 atau arm64 dengan paket PostgreSQL dan cgroup v2 yang menyediakan pengontrol CPU, memori, dan PID. Ruang bebas pada filesystem `/var/tmp` harus memenuhi cadangan worker uji sebesar 1 GiB dan 1% dari kapasitas filesystem. Gunakan lingkungan uji terpisah. Runner memerlukan root untuk menjalankan worker dengan UID terpisah, membuat cgroup, dan memasang tmpfs untuk pengujian karantina lintas filesystem.
 
 ```sh
 sudo bash tests/security/run.sh .cache/security-fixtures

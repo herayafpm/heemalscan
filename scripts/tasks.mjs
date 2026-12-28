@@ -219,6 +219,7 @@ try {
       run(process.execPath, [
         '--test',
         'scripts/sbom.test.mjs',
+        'scripts/sbom-schema.test.mjs',
         'scripts/refresh-aprensec.test.mjs',
         'scripts/apt-repo.test.mjs',
       ])
@@ -233,6 +234,7 @@ try {
       run(process.execPath, [
         '--test',
         'scripts/sbom.test.mjs',
+        'scripts/sbom-schema.test.mjs',
         'scripts/refresh-aprensec.test.mjs',
         'scripts/apt-repo.test.mjs',
       ])

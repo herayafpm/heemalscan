@@ -70,8 +70,10 @@ jobs:
           (cd dist/deb-arm64 && sha256sum -c --strict SHA256SUMS)
           (cd dist/rpm && sha256sum -c --strict SHA256SUMS)
           (cd dist/rpm-aarch64 && sha256sum -c --strict SHA256SUMS)
-      - name: Generate SBOM
-        run: npm run sbom
+      - name: Generate and validate SBOM
+        run: |
+          npm run sbom
+          npm run sbom:validate
       - name: Build and sign Aprensec hash catalog
         env:
           UPDATE_PRIVATE_KEY: ${{ secrets.HEEMALSCAN_UPDATE_PRIVATE_KEY }}

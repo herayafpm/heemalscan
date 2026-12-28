@@ -30,9 +30,9 @@ jobs:
       - run: npm run build:issuer:linux
       - run: npm run build:issuer:linux:arm64
       - run: |
-          if ! command -v rpmbuild >/dev/null; then
+          if ! command -v rpmbuild >/dev/null || ! command -v qemu-aarch64-static >/dev/null; then
             sudo apt-get update
-            sudo apt-get install -y rpm
+            sudo apt-get install -y rpm qemu-user-static
           fi
       - run: |
           npm run package:deb
@@ -43,6 +43,47 @@ jobs:
           (cd dist/deb-arm64 && sha256sum -c --strict SHA256SUMS)
           (cd dist/rpm && sha256sum -c --strict SHA256SUMS)
           (cd dist/rpm-aarch64 && sha256sum -c --strict SHA256SUMS)
+          bash tests/packaging/arm64-qemu-smoke.sh
+  arm64:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: npm install --global npm@11.12.1
+      - run: npm ci
+      - run: npm run check
+      - run: go test -race ./cmd/... ./internal/... ./web
+      - run: |
+          if ! command -v rpmbuild >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y rpm
+          fi
+      - run: |
+          npm run build:linux:arm64
+          npm run build:issuer:linux:arm64
+          npm run package:deb:arm64
+          npm run package:rpm:aarch64
+          (cd dist/deb-arm64 && sha256sum -c --strict SHA256SUMS)
+          (cd dist/rpm-aarch64 && sha256sum -c --strict SHA256SUMS)
+      - name: Install PostgreSQL tools for security suite
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql libpq-dev
+          if ! command -v pg_config >/dev/null; then
+            sudo apt-get install -y postgresql-server-dev-18 || sudo apt-get install -y postgresql-server-dev-all
+          fi
+      - name: Build and run HS026 security suite on native ARM64
+        run: |
+          bash tests/security/build.sh .cache/security-fixtures
+          sudo bash tests/security/run.sh .cache/security-fixtures
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -9,7 +9,9 @@ fi
 mkdir -p -- "$1"
 out=$(realpath -- "$1")
 cd -- "$(dirname -- "$0")/../.."
-export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
+export GOOS=linux
+export GOARCH="${GOARCH:-$(go env GOARCH)}"
+export CGO_ENABLED=0
 
 for component in agent worker; do
   go build -o "$out/heemalscan-$component" "./cmd/$component"

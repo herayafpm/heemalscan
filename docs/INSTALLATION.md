@@ -23,7 +23,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 gh attestation verify heemalscan-server_0.3.2_amd64.deb --repo herayafpm/heemalscan
 ```
 
-SBOM rilis tersedia sebagai `heemalscan-0.3.2.cdx.json` (CycloneDX 1.5) dan `heemalscan-0.3.2.spdx.json` (SPDX 2.3). Keduanya mencantumkan modul Go yang tertaut ke binary rilis beserta paket npm yang dikunci di `package-lock.json`.
+SBOM rilis tersedia sebagai `heemalscan-0.3.2.cdx.json` (CycloneDX 1.5) dan `heemalscan-0.3.2.spdx.json` (SPDX 2.3). Keduanya mencantumkan modul Go yang tertaut ke binary rilis beserta paket npm yang dikunci di `package-lock.json`, termasuk lisensi npm yang dideklarasikan dan lisensi dari berkas `LICENSE` modul Go pada cache modul lokal. `npm run sbom:validate` memeriksa dokumen yang dihasilkan terhadap skema JSON resmi CycloneDX 1.5 dan SPDX 2.3 di `scripts/schemas/`; `npm run check` juga menjalankan uji skema tersebut.
 
 ### Repositori APT
 
@@ -50,7 +50,7 @@ sudo dnf install ./heemalscan-server-0.3.2-1.x86_64.rpm \
   ./heemalscan-agent-0.3.2-1.x86_64.rpm
 ```
 
-Nama layanan, akun sistem, direktori konfigurasi, dan path binary sama dengan paket Debian. Siapkan PostgreSQL dan TLS dengan langkah yang sama seperti di atas sesuai lokasi paket Fedora. Instalasi paket, pembuatan akun/direktori, dan binary sudah diuji di container Fedora 43; lifecycle systemd penuh pada VM Fedora/RHEL belum divalidasi.
+Nama layanan, akun sistem, direktori konfigurasi, dan path binary sama dengan paket Debian. Siapkan PostgreSQL dan TLS dengan langkah yang sama seperti di atas sesuai lokasi paket Fedora. Instalasi paket, pembuatan akun/direktori, dan binary sudah diuji di container Fedora 43. Lifecycle penuh (preflight, TLS lokal, PostgreSQL, systemd, katalog signature E2E, upload dashboard, heartbeat agent, pemindaian paralel, reinstall, dan remove) lulus di VM KVM Fedora Cloud 43 x86_64 sekali pakai dengan SELinux enforcing; RPM aarch64 dibangun dan diuji smoke, tetapi lifecycle VM penuh untuk aarch64 serta distribusi kompatibel RHEL lainnya belum divalidasi.
 
 Pemasangan menyediakan binary, akun layanan, direktori privat, dan unit systemd. Admin memulai layanan setelah penyiapan. Paket pusat memakai database yang dipilih admin.
 
@@ -138,3 +138,10 @@ sudo bash lifecycle.sh --disposable-vm \
   heemalscan-license-issuer \
   heemalscan-update-package
 ```
+
+Pembantu reproducible di `tests/packaging/` mencakup pemeriksaan rilis tambahan:
+
+- `rpm-container.sh [x86_64|aarch64]` membangun RPM lalu menjalankan `dnf install`, pemeriksaan binary, akun, unit, izin, dan `rpm -e` di container Fedora 43 sekali pakai (memerlukan Docker).
+- `apt-upgrade-vm.sh CLOUD_IMAGE OLD_SERVER_DEB OLD_AGENT_DEB NEW_VERSION [REPO_URL]` menjalankan VM cloud Ubuntu baru dengan KVM, memasang paket lama, mengonfigurasi repositori APT bertanda tangan, dan memverifikasi upgrade ke `NEW_VERSION` (memerlukan `/dev/kvm`, QEMU, cloud-localds, SSH, dan repositori yang sudah memuat versi baru).
+- `rpm-vm-run.sh FEDORA_CLOUD_IMAGE` menjalankan VM Fedora Cloud sekali pakai di bawah KVM dan menjalankan `rpm-lifecycle.sh` (instalasi, preflight, TLS lokal, PostgreSQL, systemd, katalog signature E2E, runtime, reinstall, remove, purge manual). Memerlukan `/dev/kvm`, QEMU, cloud-localds, SSH, dan RPM x86_64 yang sudah dibangun.
+- `arm64-qemu-smoke.sh` memeriksa artefak arm64/aarch64 yang dibangun lalu menjalankan `--version`, versi protokol/spool, dan unit test Go terpilih di bawah `qemu-aarch64-static` bila runner arm64 native tidak tersedia.

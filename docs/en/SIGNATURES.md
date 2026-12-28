@@ -88,4 +88,4 @@ Hashes only match identical files. The catalog is effective for malware distribu
 
 ## Publishing
 
-Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.1.0 package was tested packaged and verified with a temporary key. Release builds report engine version `0.1.0`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.
+Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.1.0 package was tested packaged and verified with a temporary key. Release builds report engine version `0.1.1`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.

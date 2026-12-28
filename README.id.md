@@ -169,7 +169,7 @@ Untuk melaporkan kerentanan, ikuti [SECURITY.md](SECURITY.md) dan hindari membuk
 
 ## Status proyek
 
-- **Versi:** `0.1.0` (implementasi MVP yang mencakup HS001–HS036).
+- **Versi:** `0.1.1` (implementasi MVP yang mencakup HS001–HS036).
 - **Tervalidasi pada:** VM dan WSL Ubuntu 26.04 LTS amd64, mencakup lifecycle paket, backup/restore, upgrade/rollback, scan paralel, binary uji Go dengan race detector, suite keamanan HS026, dan pembaruan advisori OVAL daring. Lihat [docs/VALIDATION.md](docs/VALIDATION.md) untuk bukti dan celah yang tersisa.
 - **Keterbatasan yang diketahui:**
   - Bahasa antarmuka dasbor saat ini adalah Bahasa Indonesia.

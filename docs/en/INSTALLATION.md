@@ -6,11 +6,11 @@ The central and agent packages are intended for Ubuntu Server 26.04 LTS amd64 wi
 
 ## Prepare packages
 
-Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application version `0.1.0` becomes Debian version `0.1.0`.
+Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include the `.deb` packages, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, and `SHA256SUMS` as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application version `0.1.1` becomes Debian version `0.1.1`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.1.0_amd64.deb
+sudo apt install ./heemalscan-server_0.1.1_amd64.deb
 ```
 
 Installation provides the binary, service account, private directories, and systemd units. The admin starts the service after setup. The central package uses the database chosen by the admin.
@@ -55,7 +55,7 @@ Open `https://127.0.0.1:8080/siapkan`, enter the one-time token, create a passwo
 Use the same procedure as for a standalone central host. In multi-VPS mode, run the following steps on each VPS.
 
 ```sh
-sudo apt install ./heemalscan-agent_0.1.0_amd64.deb
+sudo apt install ./heemalscan-agent_0.1.1_amd64.deb
 sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
 sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
 ```
@@ -94,7 +94,7 @@ Prepare a fresh Ubuntu 26.04 amd64 VM with PostgreSQL, Python 3, and curl. Copy 
 
 ```sh
 sudo bash lifecycle.sh --disposable-vm \
-  heemalscan-server_0.1.0_amd64.deb \
-  heemalscan-agent_0.1.0_amd64.deb \
+  heemalscan-server_0.1.1_amd64.deb \
+  heemalscan-agent_0.1.1_amd64.deb \
   heemalscan-license-issuer
 ```

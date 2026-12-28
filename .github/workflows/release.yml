@@ -15,6 +15,10 @@ permissions:
   id-token: write
   attestations: write
 
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
 jobs:
   release-assets:
     runs-on: ubuntu-26.04
@@ -107,6 +111,12 @@ jobs:
           node scripts/apt-repo.mjs --out "$RUNNER_TEMP/apt-site" --gpg-home "$RUNNER_TEMP/apt-gnupg" dist/deb dist/deb-arm64
           cp packaging/apt/heemalscan-archive-keyring.asc "$RUNNER_TEMP/apt-site/heemalscan-archive-keyring.asc"
           GNUPGHOME="$RUNNER_TEMP/apt-gnupg" gpg --batch --verify "$RUNNER_TEMP/apt-site/dists/stable/InRelease"
+          install -d -m 0755 "$RUNNER_TEMP/apt-site/catalog"
+          install -m 0644 "$RUNNER_TEMP/catalog/malware-hashes.hsupdate" "$RUNNER_TEMP/apt-site/catalog/heemalscan-malware-hashes.hsupdate"
+          install -m 0644 "$RUNNER_TEMP/catalog/malware-hashes.txt" "$RUNNER_TEMP/apt-site/catalog/heemalscan-malware-hashes.txt"
+          install -m 0644 "$RUNNER_TEMP/catalog/aprensec-catalog.json" "$RUNNER_TEMP/apt-site/catalog/heemalscan-malware-hashes.json"
+          install -m 0644 packaging/update-trust/update-1.pem "$RUNNER_TEMP/apt-site/catalog/heemalscan-update-1.pem"
+          (cd "$RUNNER_TEMP/apt-site/catalog" && sha256sum heemalscan-* > SHA256SUMS)
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign SHA256SUMS with Sigstore
         run: cosign sign-blob --yes --bundle release-assets/SHA256SUMS.sigstore.json release-assets/SHA256SUMS

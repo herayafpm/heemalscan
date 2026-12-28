@@ -81,6 +81,10 @@ heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
 
 Install the `heemalscan-update-1.pem` public key as `/etc/heemalscan-server/update-trust/update-1.pem` and on agents through `--update-trust update-1=...`, ensure the license has the `paid_rules` feature, then import the `.hsupdate` on the **Updates** page. The central server checks increasing serial and catalog version; daily artifacts use a time-based version `YYYY.MMDD.<minute>` and Unix-second serial so they keep increasing when run repeatedly on the same day.
 
+The daily workflow also publishes the latest catalog copy to `https://herayafpm.github.io/heemalscan/catalog/` with stable names `heemalscan-malware-hashes.hsupdate`, `heemalscan-malware-hashes.txt`, `heemalscan-malware-hashes.json`, `heemalscan-update-1.pem`, and `SHA256SUMS`, so operators can download it without a GitHub login. The `catalog/` directory is preserved when a release publishes the APT repository at the same site root; both workflows share the `gh-pages` concurrency group so they do not overwrite each other.
+
+The `update-1` private key and the APT archive GPG key are stored only as repository secrets (`HEEMALSCAN_UPDATE_PRIVATE_KEY` and `HEEMALSCAN_APT_GPG_PRIVATE_KEY`) and in an encrypted offline copy on the publisher machine. The repository contains only public keys under `packaging/update-trust/` and `packaging/apt/`; never commit private keys.
+
 The issuer keeps one registry per source (`.hsreg`) outside the repository. The registry records hash, category, severity, family code, and source code, plus `#` comments for case numbers. The registry is not sent to customers; the catalog only contains hashes and their classifications.
 
 ```text

@@ -49,7 +49,24 @@ Terapkan migrasi `0018_signature_catalogs.sql`. Admin mengimpor `.hsupdate` kata
 
 ### Sumber hash dan registri
 
-Keputusan 1 Desember 2026: katalog diisi dari hash kasus yang diverifikasi sendiri. Langganan komersial dapat ditambahkan kemudian sebagai sumber terpisah setelah hak pakai dan redistribusinya disepakati. Ketentuan MalwareBazaar (abuse.ch) tidak memberi lisensi terbuka untuk penggunaan komersial dan menyebut kemungkinan langganan berbayar lewat Spamhaus, jadi data itu tidak dipakai tanpa perjanjian.
+Keputusan 1 Desember 2026 diperbarui 28 Desember 2026: katalog dapat diisi dari hash kasus yang diverifikasi sendiri dan dari feed gratis Aprensec berlisensi CC0-1.0. Langganan komersial dapat ditambahkan kemudian sebagai sumber terpisah setelah hak pakai dan redistribusinya disepakati. Ketentuan MalwareBazaar (abuse.ch) tidak memberi lisensi terbuka untuk penggunaan komersial dan menyebut kemungkinan langganan berbayar lewat Spamhaus, jadi data itu tidak dipakai tanpa perjanjian.
+
+#### Feed gratis Aprensec
+
+Untuk hash malware nyata tanpa biaya lisensi, `heemalscan-update-package catalog fetch --registry aprensec.hsreg` mengunduh feed CSV Aprensec di `https://www.aprensec.com/feeds/hashes/malware/aprensec-malware.csv`. Menurut halaman feed dan metadata dataset (JSON-LD) pada 28 Desember 2026, hash berkas tersebut berlisensi **CC0-1.0** sehingga boleh dipakai dan didistribusikan ulang, termasuk dalam produk. Feed tidak memerlukan akun atau kunci API, diperbarui setiap malam setelah 04:30 UTC, dan menurut Aprensec hanya memuat hash yang dikonfirmasi sedikitnya dua sumber independen serta bukan berkas yang dikenal baik. Probe pada 28 Desember 2026 berisi 3.578 hash dalam 105 keluarga; cakupannya jauh lebih kecil daripada feed komersial dan kualitasnya bergantung pada pihak ketiga.
+
+`catalog fetch` memeriksa header CSV, format SHA-256 huruf kecil, jumlah kolom, dan hash ganda; data yang tidak sesuai ditolak sebelum registri diubah. Setiap hash dicatat dengan kategori `malware`, severity `high`, sumber `aprensec`, dan kode keluarga `aprensec.<nama-keluarga>` (misalnya `aprensec.emotet`; nama kosong atau tidak valid menjadi `aprensec.unknown`). Opsi `--category`, `--severity`, `--source`, dan `--url` tersedia untuk kebijakan lain atau cermin. Komentar di atas entri baru mencatat lisensi yang diasumsikan, URL, SHA-256 respons, jumlah entri, dan tanggal `listed` terbaru sebagai provenance.
+
+```sh
+# Unduh atau segarkan registri Aprensec di luar repository.
+heemalscan-update-package catalog fetch --registry aprensec.hsreg
+
+# Masukkan registri Aprensec ke catalog build bersama sumber lain.
+heemalscan-update-package catalog build --version 2026.12.28 --out catalog.txt \
+  own.hsreg aprensec.hsreg
+```
+
+Perintah `catalog fetch` aman diulang: hash yang sudah tercatat dengan klasifikasi sama dilewati. Data yang diunduh tidak disimpan di repository; hanya registri dan katalog di sisi penerbit. Letakkan registri `own` sebelum `aprensec.hsreg` pada `catalog build` bila ingin menimpa klasifikasi feed untuk kasus tertentu, lalu kemas dan tandatangani katalog dengan `pack --kind signatures` seperti di atas. Periksa ulang ketentuan dan lisensi Aprensec secara berkala karena feed pihak ketiga dapat berubah format, lisensi, atau ketersediaan; kegagalan format akan ditolak oleh `catalog fetch`. Evaluasi false positive sebelum menaikkan kebijakan karantina.
 
 Penerbit menyimpan satu registri per sumber (`.hsreg`) di luar repository. Registri mencatat hash, kategori, severity, kode keluarga, dan kode sumber, serta komentar `#` untuk nomor kasus. Registri tidak dikirim ke pelanggan; katalog hanya memuat hash dan klasifikasinya.
 

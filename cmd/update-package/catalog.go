@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 	"os"
+	"time"
 
 	"github.com/herayafpm/heemalscan/internal/sigcatalog"
 )
@@ -13,7 +16,7 @@ import (
 // runCatalog mengelola registri sumber hash dan menyusun katalog HSSIG1 untuk dikemas.
 func runCatalog(args []string) error {
 	if len(args) == 0 {
-		return errors.New("gunakan: catalog add|build [opsi]")
+		return errors.New("gunakan: catalog add|build|fetch [opsi]")
 	}
 	flags := flag.NewFlagSet("catalog "+args[0], flag.ContinueOnError)
 	switch args[0] {
@@ -59,6 +62,51 @@ func runCatalog(args []string) error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(map[string]int{"added": added, "skipped": len(entries) - added})
+	case "fetch":
+		registry := flags.String("registry", "", "Berkas registri sumber (.hsreg), dibuat bila belum ada")
+		feed := flags.String("feed", "aprensec", "Sumber feed hash gratis (aprensec)")
+		feedURL := flags.String("url", sigcatalog.AprensecFeedURL, "URL CSV feed Aprensec")
+		var entry sigcatalog.Entry
+		flags.StringVar(&entry.Category, "category", "malware", "malware atau backdoor")
+		flags.StringVar(&entry.Severity, "severity", "high", "high atau critical")
+		flags.StringVar(&entry.Source, "source", "aprensec", "Kode sumber untuk registri")
+		if err := flags.Parse(args[1:]); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return nil
+			}
+			return err
+		}
+		if *registry == "" || flags.NArg() != 0 {
+			return errors.New("gunakan: catalog fetch --registry FILE [--feed aprensec] [--url URL] [--category malware] [--severity high] [--source aprensec]")
+		}
+		if *feed != "aprensec" {
+			return fmt.Errorf("feed %q tidak didukung", *feed)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		client := &http.Client{Timeout: 2 * time.Minute}
+		entries, info, err := sigcatalog.FetchAprensec(ctx, client, *feedURL, entry)
+		if err != nil {
+			return err
+		}
+		added, err := sigcatalog.Add(*registry, sigcatalog.FeedNote(info), entries)
+		if err != nil {
+			return err
+		}
+		result := struct {
+			Feed      string `json:"feed"`
+			URL       string `json:"url"`
+			License   string `json:"license"`
+			SHA256    string `json:"sha256"`
+			Entries   int    `json:"entries"`
+			Added     int    `json:"added"`
+			Skipped   int    `json:"skipped"`
+			ListedMax string `json:"listed_max,omitempty"`
+		}{
+			Feed: *feed, URL: info.URL, License: info.License, SHA256: info.SHA256, Entries: info.Entries,
+			Added: added, Skipped: len(entries) - added, ListedMax: info.ListedMax,
+		}
+		return json.NewEncoder(os.Stdout).Encode(result)
 	case "build":
 		version := flags.String("version", "", "Versi katalog x.y.z, sama dengan versi paket")
 		output := flags.String("out", "", "Path baru untuk katalog HSSIG1")

@@ -526,3 +526,10 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 
 - Uji restore host kedua (`tests/packaging/restore-host.sh`) lulus dengan paket rilis `0.1.0` pada dua VM Ubuntu 26.04.1 LTS (kernel `7.0.0-48-generic`, PostgreSQL 18.7). VM pertama menjalankan `tests/packaging/lifecycle.sh` dengan `HEEMALSCAN_TEST_BACKUP=1` dan `HEEMALSCAN_TEST_EXPORT` lalu mengekspor bundel pusat dan agent terenkripsi. VM kedua yang bersih memulihkan server pusat dan agent dengan role serta database PostgreSQL baru, lalu memverifikasi login, lisensi aktif, heartbeat mTLS, metadata karantina, dan blob karantina.
 - Workflow `Foundation checks` lulus untuk pull request rilis `0.1.0` (#3) dan commit squash-nya; pull request Dependabot #1 (`cross-spawn` 7.1.2) dan #2 (`minimatch` 11.0.28) juga lulus dan sudah digabung.
+
+## Validasi rilis 0.1.1 28 Desember 2026
+
+- `Foundation checks` pada pull request rilis `0.1.1` (#6) lulus: `build-and-test` (3m 22s) dan `database` (1m 31s), termasuk build paket `.deb` dan verifikasi checksum.
+- Analisis CodeQL untuk Go (1m 47s) dan JavaScript/TypeScript (55s) lulus pada pull request tersebut.
+- `Release gate Ubuntu 26.04` pada tag `v0.1.1` lulus (run `52229456377`, 4m 47s) dengan PostgreSQL 18.
+- Workflow `Release assets` lulus saat publikasi rilis (run `52230149940`, 2m 49s) dan melampirkan 10 aset ke GitHub Release `v0.1.1`: dua paket `.deb`, tiga binary penerbit Linux amd64, `LICENSE`, `NOTICE`, dua berkas notifikasi pihak ketiga, dan `SHA256SUMS`.

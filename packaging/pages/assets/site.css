@@ -140,24 +140,19 @@ svg {
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
+  display: block;
+  flex: none;
   width: 38px;
   height: 38px;
-  border-radius: 12px;
-  color: var(--mint);
-  background: rgba(184, 239, 191, 0.12);
-  border: 1px solid rgba(184, 239, 191, 0.26);
+  overflow: hidden;
+  border-radius: 11px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
 }
 
-.brand-mark svg {
-  width: 21px;
-  height: 21px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .brand-text {
@@ -365,8 +360,16 @@ svg {
   padding: 5.4rem 0 4.8rem;
   color: #f4fbf6;
   background:
-    radial-gradient(circle at 12% 12%, rgba(47, 140, 107, 0.32), transparent 34rem),
-    radial-gradient(circle at 88% 18%, rgba(184, 239, 191, 0.15), transparent 30rem),
+    radial-gradient(
+      circle at 12% 12%,
+      rgba(47, 140, 107, 0.32),
+      transparent 34rem
+    ),
+    radial-gradient(
+      circle at 88% 18%,
+      rgba(184, 239, 191, 0.15),
+      transparent 30rem
+    ),
     linear-gradient(135deg, #071d16 0%, #0a271f 48%, #0e3629 100%);
 }
 
@@ -390,7 +393,11 @@ svg {
   right: -160px;
   bottom: -240px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(184, 239, 191, 0.14), transparent 68%);
+  background: radial-gradient(
+    circle,
+    rgba(184, 239, 191, 0.14),
+    transparent 68%
+  );
   pointer-events: none;
 }
 
@@ -909,7 +916,11 @@ svg {
   justify-content: center;
   padding: 1.25rem 0 0;
   background:
-    radial-gradient(circle at 50% 0%, rgba(184, 239, 191, 0.14), transparent 55%),
+    radial-gradient(
+      circle at 50% 0%,
+      rgba(184, 239, 191, 0.14),
+      transparent 55%
+    ),
     #0a261e;
 }
 
@@ -970,7 +981,11 @@ svg {
 .section-dark {
   color: #f4fbf6;
   background:
-    radial-gradient(circle at 85% 0%, rgba(184, 239, 191, 0.12), transparent 34rem),
+    radial-gradient(
+      circle at 85% 0%,
+      rgba(184, 239, 191, 0.12),
+      transparent 34rem
+    ),
     #081f18;
 }
 
@@ -1376,7 +1391,11 @@ svg {
   padding: 3.2rem 0;
   color: #ffffff;
   background:
-    radial-gradient(circle at 88% 20%, rgba(184, 239, 191, 0.16), transparent 22rem),
+    radial-gradient(
+      circle at 88% 20%,
+      rgba(184, 239, 191, 0.16),
+      transparent 22rem
+    ),
     linear-gradient(135deg, #0e3b2e, #175844);
 }
 

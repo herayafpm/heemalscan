@@ -555,3 +555,10 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - VM upgrade/rollback test with the `0.2.0` fixture passed: corrupt package rejection, SQL failure rollback, resumable migration interruption, agent upgrade preserving identity, and post-migration failure blocking downgrade and restoring the queue from snapshot.
 - Online refresh of all advisory sources with `HEEMALSCAN_TEST_ONLINE_ADVISORIES=1` passed on a fresh PostgreSQL database in 132.98 seconds: `osv-go` 10,292 records, `osv-npm` 234,876, `osv-packagist` 7,659, `osv-pypi` 27,478, and `ubuntu-2604-oci` 806.
 - Bilingual UI was verified with headless screenshots in Indonesian and English (`?lang=en`/`?lang=id`) for admin pages, overview, and sign-in; Indonesian remains the default.
+
+## Aprensec hash feed connector validation 28 December 2026
+
+- The Aprensec feed page and its dataset JSON-LD metadata state that the file hashes are `CC0-1.0`, with no account or API key; the feed contains hashes that the provider says were confirmed by at least two independent sources and are not known-good files.
+- `heemalscan-update-package catalog fetch --registry aprensec.hsreg` fetched the official CSV online on 28 December 2026 (response SHA-256 `66c9bb9720f75996145e5e293b5b3111f45fc9eb1ec6780c020f4a981ab887fd`, 3,578 hashes, 105 families, `listed_max=2026-12-28`) and added 3,578 entries to a registry outside the repository. A second run returned `added=0` and `skipped=3578` with no duplicates.
+- `catalog build --version 2026.12.28` produced an `HSSIG1` catalog with 3,578 entries from source `aprensec` (file SHA-256 `ff4983cf0e7f89ef543dbc9de8dfd89869a47bf41228968e5616a91b421628d0`) that passed engine parser validation; the real hashes and catalog were not committed to the repository.
+- `internal/sigcatalog` unit tests passed for CSV parsing (including UTF-8 BOM), family code normalization and length limits, rejection of bad headers/hashes/duplicates/malformed rows/empty feeds, HTTPS validation, non-200 status, network failure, and provenance notes.

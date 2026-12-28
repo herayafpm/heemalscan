@@ -2,6 +2,18 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [Unreleased]
+
+### English
+
+- Added `heemalscan-update-package catalog fetch --feed aprensec` to import the free CC0-1.0 Aprensec malware hash CSV into a local signature registry, with strict validation, family normalization, provenance notes, and idempotent refresh.
+- Validated an online Aprensec import of 3,578 hashes (105 families) and built a parser-validated `HSSIG1` catalog; actual hashes and the catalog stay outside the repository.
+
+### Bahasa Indonesia
+
+- Menambahkan `heemalscan-update-package catalog fetch --feed aprensec` untuk mengimpor CSV hash malware Aprensec gratis berlisensi CC0-1.0 ke registri signature lokal, dengan validasi ketat, normalisasi keluarga, catatan provenance, dan penyegaran idempoten.
+- Memvalidasi impor daring Aprensec sebanyak 3.578 hash (105 keluarga) dan membangun katalog `HSSIG1` yang lolos validasi parser; hash dan katalog nyata tetap di luar repository.
+
 ## [0.2.0] - 2026-12-28
 
 ### English

@@ -49,7 +49,24 @@ Apply migration `0018_signature_catalogs.sql`. The admin imports the catalog `.h
 
 ### Hash sources and registries
 
-Decision of 1 December 2026: the catalog is populated from self-verified case hashes. Commercial subscriptions can be added later as a separate source once usage and redistribution rights are agreed. MalwareBazaar (abuse.ch) terms do not grant an open license for commercial use and mention possible paid subscription through Spamhaus, so that data is not used without an agreement.
+Decision of 1 December 2026, updated 28 December 2026: the catalog can be populated from self-verified case hashes and from the free CC0-1.0 Aprensec feed. Commercial subscriptions can be added later as a separate source once usage and redistribution rights are agreed. MalwareBazaar (abuse.ch) terms do not grant an open license for commercial use and mention possible paid subscription through Spamhaus, so that data is not used without an agreement.
+
+#### Free Aprensec feed
+
+For real malware hashes without a license fee, `heemalscan-update-package catalog fetch --registry aprensec.hsreg` downloads the Aprensec CSV feed at `https://www.aprensec.com/feeds/hashes/malware/aprensec-malware.csv`. According to the feed page and the dataset metadata (JSON-LD) on 28 December 2026, the file hashes are **CC0-1.0**, so they may be used and redistributed, including in a product. The feed needs no account or API key, is rebuilt nightly after 04:30 UTC, and according to Aprensec only lists hashes confirmed by at least two independent sources and not known-good files. A probe on 28 December 2026 contained 3,578 hashes across 105 families; coverage is much smaller than commercial feeds and quality depends on the third party.
+
+`catalog fetch` checks the CSV header, lowercase SHA-256 format, column count, and duplicate hashes; data that does not match is rejected before the registry changes. Each hash is recorded with category `malware`, severity `high`, source `aprensec`, and family code `aprensec.<family-name>` (for example `aprensec.emotet`; an empty or invalid name becomes `aprensec.unknown`). The `--category`, `--severity`, `--source`, and `--url` options support other policies or a mirror. A comment above the new entries records the assumed license, URL, response SHA-256, entry count, and newest `listed` date as provenance.
+
+```sh
+# Download or refresh the Aprensec registry outside the repository.
+heemalscan-update-package catalog fetch --registry aprensec.hsreg
+
+# Include the Aprensec registry in catalog build with other sources.
+heemalscan-update-package catalog build --version 2026.12.28 --out catalog.txt \
+  own.hsreg aprensec.hsreg
+```
+
+`catalog fetch` is safe to repeat: hashes already recorded with the same classification are skipped. Downloaded data is not stored in the repository; only the registry and catalog on the issuer side are kept. Put the `own` registry before `aprensec.hsreg` in `catalog build` to override the feed's classification for specific cases, then package and sign the catalog with `pack --kind signatures` as above. Re-check Aprensec's terms and license periodically because third-party feeds can change format, license, or availability; format changes are rejected by `catalog fetch`. Evaluate false positives before tightening quarantine policy.
 
 The issuer keeps one registry per source (`.hsreg`) outside the repository. The registry records hash, category, severity, family code, and source code, plus `#` comments for case numbers. The registry is not sent to customers; the catalog only contains hashes and their classifications.
 

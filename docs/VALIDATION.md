@@ -555,3 +555,10 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Uji VM upgrade/rollback dengan fixture `0.2.0` lulus: penolakan paket rusak, rollback kegagalan SQL, interupsi migrasi yang dapat dilanjutkan, upgrade agent mempertahankan identitas, serta kegagalan pasca-migrasi yang memblokir downgrade dan memulihkan antrean dari snapshot.
 - Refresh daring seluruh sumber advisori dengan `HEEMALSCAN_TEST_ONLINE_ADVISORIES=1` lulus pada database PostgreSQL baru dalam 132,98 detik: `osv-go` 10.292 rekaman, `osv-npm` 234.876, `osv-packagist` 7.659, `osv-pypi` 27.478, dan `ubuntu-2604-oci` 806.
 - UI dwibahasa diverifikasi lewat screenshot headless untuk Bahasa Indonesia dan Inggris (`?lang=en`/`?lang=id`) pada halaman admin, ringkasan, dan halaman masuk; bahasa default tetap Bahasa Indonesia.
+
+## Validasi konektor feed hash Aprensec 28 Desember 2026
+
+- Halaman feed Aprensec dan metadata JSON-LD datasetnya menyatakan hash berkas berlisensi `CC0-1.0`, tanpa akun atau kunci API; feed memuat hash yang menurut penyedia dikonfirmasi sedikitnya dua sumber independen dan bukan berkas yang dikenal baik.
+- `heemalscan-update-package catalog fetch --registry aprensec.hsreg` daring pada 28 Desember 2026 mengunduh CSV resmi (SHA-256 respons `66c9bb9720f75996145e5e293b5b3111f45fc9eb1ec6780c020f4a981ab887fd`, 3.578 hash, 105 keluarga, `listed_max=2026-12-28`) dan menambahkan 3.578 entri ke registri di luar repository. Eksekusi ulang menghasilkan `added=0` dan `skipped=3578` tanpa duplikasi.
+- `catalog build --version 2026.12.28` menghasilkan katalog `HSSIG1` berisi 3.578 entri bersumber `aprensec` (SHA-256 berkas `ff4983cf0e7f89ef543dbc9de8dfd89869a47bf41228968e5616a91b421628d0`) yang lolos validasi parser engine; hash dan katalog nyata tidak di-commit ke repository.
+- Uji unit `internal/sigcatalog` lulus untuk parsing CSV (termasuk BOM UTF-8), normalisasi kode keluarga dan batas panjang, penolakan header/hash/duplikat/baris rusak/feed kosong, validasi HTTPS, status non-200, kegagalan jaringan, dan catatan provenance.

@@ -318,7 +318,7 @@ Status complete. The baseline grew from 8 to 46 rules: backdoor, reverse shell, 
 
 ### HS034 Hash signature catalog
 
-Status: mechanism complete. The `HSSIG1` catalog format (250,000 entries, 24 MiB), the signed `signatures` package, central-server import and rollback, delivery to agents over mTLS, matching on upload and agent scanning, and controls on the **Updates** page are available and tested. The initial source is hashes of self-verified cases through the `catalog add` and `catalog build` registry; commercial subscriptions can be added as separate registries. The catalog does not yet contain real hashes until there are verified cases. [Catalog guide](SIGNATURES.md#hash-catalog-signatures) · [Test results](VALIDATION.md#hash-signature-catalog-validation-hs034)
+Status: mechanism complete. The `HSSIG1` catalog format (250,000 entries, 24 MiB), the signed `signatures` package, central-server import and rollback, delivery to agents over mTLS, matching on upload and agent scanning, and controls on the **Updates** page are available and tested. Sources can be hashes of self-verified cases through the `catalog add`/`catalog build` registry or the free CC0-1.0 Aprensec feed through `catalog fetch`; commercial subscriptions can be added as separate registries. The repository does not bundle real hashes; operators populate registries outside the repository and sign the catalog. [Catalog guide](SIGNATURES.md#hash-catalog-signatures) · [Test results](VALIDATION.md#hash-signature-catalog-validation-hs034)
 
 ### HS035 Multi-line detection
 

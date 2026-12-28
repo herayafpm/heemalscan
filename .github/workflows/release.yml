@@ -53,13 +53,23 @@ jobs:
       - run: npm run build:linux:arm64
       - run: npm run build:issuer:linux
       - run: npm run build:issuer:linux:arm64
-      - name: Build and verify Debian packages
+      - name: Install RPM tooling
+        run: |
+          if ! command -v rpmbuild >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y rpm
+          fi
+      - name: Build and verify Linux packages
         run: |
           set -euo pipefail
           npm run package:deb
           npm run package:deb:arm64
+          npm run package:rpm
+          npm run package:rpm:aarch64
           (cd dist/deb && sha256sum -c --strict SHA256SUMS)
           (cd dist/deb-arm64 && sha256sum -c --strict SHA256SUMS)
+          (cd dist/rpm && sha256sum -c --strict SHA256SUMS)
+          (cd dist/rpm-aarch64 && sha256sum -c --strict SHA256SUMS)
       - name: Generate SBOM
         run: npm run sbom
       - name: Build and sign Aprensec hash catalog
@@ -86,6 +96,10 @@ jobs:
           cp dist/deb/heemalscan-agent_*_amd64.deb release-assets/
           cp dist/deb-arm64/heemalscan-server_*_arm64.deb release-assets/
           cp dist/deb-arm64/heemalscan-agent_*_arm64.deb release-assets/
+          cp dist/rpm/heemalscan-server-*.x86_64.rpm release-assets/
+          cp dist/rpm/heemalscan-agent-*.x86_64.rpm release-assets/
+          cp dist/rpm-aarch64/heemalscan-server-*.aarch64.rpm release-assets/
+          cp dist/rpm-aarch64/heemalscan-agent-*.aarch64.rpm release-assets/
           cp dist/issuer/linux-amd64/heemalscan-license-issuer release-assets/
           cp dist/issuer/linux-amd64/heemalscan-license-service release-assets/
           cp dist/issuer/linux-amd64/heemalscan-update-package release-assets/

@@ -30,10 +30,19 @@ jobs:
       - run: npm run build:issuer:linux
       - run: npm run build:issuer:linux:arm64
       - run: |
+          if ! command -v rpmbuild >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y rpm
+          fi
+      - run: |
           npm run package:deb
           npm run package:deb:arm64
+          npm run package:rpm
+          npm run package:rpm:aarch64
           (cd dist/deb && sha256sum -c --strict SHA256SUMS)
           (cd dist/deb-arm64 && sha256sum -c --strict SHA256SUMS)
+          (cd dist/rpm && sha256sum -c --strict SHA256SUMS)
+          (cd dist/rpm-aarch64 && sha256sum -c --strict SHA256SUMS)
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

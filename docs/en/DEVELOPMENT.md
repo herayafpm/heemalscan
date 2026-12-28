@@ -22,7 +22,7 @@ npm ci
 npm run check
 ```
 
-`check` builds the frontend, checks formatting, runs go vet/ESLint/TypeScript, runs Go and frontend unit tests (Node test runner), builds seven native executables (`server`, `worker`, `agent`, `quarantine`, `advisory`, `backup`, `upgrade`), and performs an HTTP smoke test on a temporary port. The smoke test shuts down its own server when finished. The three issuer executables are built separately via `build:issuer` / `build:issuer:linux`.
+`check` builds the frontend, checks formatting, runs go vet/ESLint/TypeScript, runs Go, frontend, and Node script tests (`sbom`, `refresh-aprensec`, `apt-repo`), builds seven native executables (`server`, `worker`, `agent`, `quarantine`, `advisory`, `backup`, `upgrade`), and performs an HTTP smoke test on a temporary port. The smoke test shuts down its own server when finished. The three issuer executables are built separately via `build:issuer` / `build:issuer:linux`.
 
 The dashboard is embedded into the server executable with Go embed. Therefore the frontend must be built before running `go test`, `go run`, or `go build` directly on a clean checkout. The npm build/check/test commands already handle that prerequisite.
 
@@ -69,9 +69,9 @@ Open http://127.0.0.1:8080. The dashboard is embedded in the executable. Use `--
 npm run build:linux
 ```
 
-Artifacts are in `dist/linux-amd64/`. Go uses GOOS=linux, GOARCH=amd64, CGO_ENABLED=0 only during the build process; the user's environment is not permanently changed. Artifacts are not release-signed in HS001. SHA256SUMS only helps check local integrity, not issuer authenticity.
+Artifacts are in `dist/linux-amd64/` and, for `npm run build:linux:arm64`, in `dist/linux-arm64/`. Go uses GOOS=linux, GOARCH=amd64 or arm64, CGO_ENABLED=0 only during the build process; the user's environment is not permanently changed. Artifacts are not release-signed in HS001. SHA256SUMS only helps check local integrity, not issuer authenticity.
 
-Customer builds contain the server, agent, worker, quarantine helper, advisory package utility, backup, and upgrade. The license CLI, issuer activation service, and `heemalscan-update-package` are built via `npm run build:issuer` for the development platform, or `npm run build:issuer:linux` for Linux amd64. Issuer Linux builds are stored in `dist/issuer/linux-amd64/`. Distribute artifacts from each build's `SHA256SUMS` list. [Agent enrollment](AGENT-ENROLLMENT.md) · [Update packages](DATABASE-API.md#signed-update-packages)
+Customer builds contain the server, agent, worker, quarantine helper, advisory package utility, backup, and upgrade. The license CLI, issuer activation service, and `heemalscan-update-package` are built via `npm run build:issuer` for the development platform, `npm run build:issuer:linux` for Linux amd64, or `npm run build:issuer:linux:arm64` for Linux arm64. Issuer Linux builds are stored in `dist/issuer/linux-amd64/` or `dist/issuer/linux-arm64/`. Distribute artifacts from each build's `SHA256SUMS` list. `npm run sbom` generates CycloneDX/SPDX SBOMs from the built binaries, and `npm run apt:repo -- --out DIR --gpg-home GNUPGHOME dist/deb dist/deb-arm64` builds a signed APT repository. [Agent enrollment](AGENT-ENROLLMENT.md) · [Update packages](DATABASE-API.md#signed-update-packages)
 
 ## Status and health
 
@@ -96,7 +96,12 @@ Liveness checks the HTTP process. Readiness checks the database and queue. The d
 | npm run smoke | Smoke test of the already built native binaries |
 | npm run check | Full validation: API contract, frontend build, format, lint, Go/frontend unit tests, native build, smoke test |
 | npm run build:linux | Linux amd64 build |
+| npm run build:linux:arm64 | Linux arm64 build |
+| npm run package:deb | amd64 `.deb` package from `dist/linux-amd64` |
+| npm run package:deb:arm64 | arm64 `.deb` package from `dist/linux-arm64` |
+| npm run sbom | CycloneDX/SPDX SBOMs in `dist/sbom/` |
 | npm run build:issuer:linux | Linux amd64 build for the issuer CLI, activation service, and package modifier |
+| npm run build:issuer:linux:arm64 | Linux arm64 build for the issuer CLI, activation service, and package modifier |
 
 CI push/PR (`.github/workflows/ci.yml`) runs on an Ubuntu 24.04 runner with PostgreSQL 16 and has passed since commit `151a2c8` (1 December 2026). That CI checks the API contract, frontend build, format, lint, unit tests, race detector, Linux amd64 build, issuer build, `.deb` packages, checksums, and migration and HTTPS integration tests. The 24.04 runner is not a replacement for the release gate: the `Release gate Ubuntu 26.04` workflow (`.github/workflows/release-gate.yml`) is run manually (`workflow_dispatch`) or via a release tag on an Ubuntu 26.04 runner with PostgreSQL 18 to repeat the same checks as a gate before distribution. The `tests/security` suite, VM-based `tests/packaging` suite, sandbox corpus, and benchmark remain run manually on an Ubuntu 26.04 VM/WSL according to their respective runbooks. Tags matching `v*` also trigger `Release gate Ubuntu 26.04`, while publishing a GitHub Release triggers `.github/workflows/release.yml` to build, sign `SHA256SUMS` with Sigstore, create provenance attestations, and attach `.deb` packages, issuer binaries, license files, and `SHA256SUMS` to the release. The `.github/workflows/codeql.yml` workflow runs CodeQL analysis for Go and JavaScript/TypeScript.
 

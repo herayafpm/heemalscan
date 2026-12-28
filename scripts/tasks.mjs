@@ -91,16 +91,18 @@ function lint() {
   npm(['run', 'typecheck', '--workspace', '@heemalscan/web'])
 }
 
-function buildGo(linux, issuer = false) {
+function buildGo(linux, issuer = false, arch = 'amd64') {
   const env = { ...process.env, CGO_ENABLED: '0' }
   if (linux) {
     env.GOOS = 'linux'
-    env.GOARCH = 'amd64'
+    env.GOARCH = arch
   } else {
     delete env.GOOS
     delete env.GOARCH
   }
-  const platform = linux ? 'linux-amd64' : `${process.platform}-${process.arch}`
+  const platform = linux
+    ? `linux-${arch}`
+    : `${process.platform}-${process.arch}`
   const outputDir = issuer
     ? join(root, 'dist', 'issuer', platform)
     : join(root, 'dist', platform)
@@ -197,16 +199,29 @@ try {
       npm(['run', 'build:web'])
       buildGo(true)
       break
+    case 'build-linux-arm64':
+      npm(['run', 'build:web'])
+      buildGo(true, false, 'arm64')
+      break
     case 'build-issuer':
       buildGo(false, true)
       break
     case 'build-issuer-linux':
       buildGo(true, true)
       break
+    case 'build-issuer-linux-arm64':
+      buildGo(true, true, 'arm64')
+      break
     case 'test':
       ensureDashboard()
       run('go', ['test', ...goPackages])
       npm(['run', 'test', '--workspace', '@heemalscan/web'])
+      run(process.execPath, [
+        '--test',
+        'scripts/sbom.test.mjs',
+        'scripts/refresh-aprensec.test.mjs',
+        'scripts/apt-repo.test.mjs',
+      ])
       break
     case 'check':
       npm(['run', 'api:check'])
@@ -215,6 +230,12 @@ try {
       lint()
       run('go', ['test', ...goPackages])
       npm(['run', 'test', '--workspace', '@heemalscan/web'])
+      run(process.execPath, [
+        '--test',
+        'scripts/sbom.test.mjs',
+        'scripts/refresh-aprensec.test.mjs',
+        'scripts/apt-repo.test.mjs',
+      ])
       buildGo(false)
       run(process.execPath, ['scripts/smoke.mjs'])
       break

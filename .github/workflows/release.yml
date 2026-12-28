@@ -46,28 +46,68 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build:linux
+      - run: npm run build:linux:arm64
       - run: npm run build:issuer:linux
+      - run: npm run build:issuer:linux:arm64
       - name: Build and verify Debian packages
         run: |
           set -euo pipefail
           npm run package:deb
-          cd dist/deb
-          sha256sum -c --strict SHA256SUMS
+          npm run package:deb:arm64
+          (cd dist/deb && sha256sum -c --strict SHA256SUMS)
+          (cd dist/deb-arm64 && sha256sum -c --strict SHA256SUMS)
+      - name: Generate SBOM
+        run: npm run sbom
+      - name: Build and sign Aprensec hash catalog
+        env:
+          UPDATE_PRIVATE_KEY: ${{ secrets.HEEMALSCAN_UPDATE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 "$RUNNER_TEMP/signing" "$RUNNER_TEMP/catalog"
+          umask 077
+          printf '%s\n' "$UPDATE_PRIVATE_KEY" > "$RUNNER_TEMP/signing/update-1.key"
+          HEEMALSCAN_UPDATE_PACKAGE="$PWD/dist/issuer/linux-amd64/heemalscan-update-package" \
+          node scripts/refresh-aprensec.mjs \
+            --out "$RUNNER_TEMP/catalog" \
+            --private-key "$RUNNER_TEMP/signing/update-1.key" \
+            --public-key packaging/update-trust/update-1.pem \
+            --key-id update-1
+          rm -rf "$RUNNER_TEMP/signing"
       - name: Prepare release assets
         run: |
           set -euo pipefail
           rm -rf release-assets
           mkdir -p release-assets
+          version=$(node -p "require('./package.json').version")
           cp dist/deb/heemalscan-server_*_amd64.deb release-assets/
           cp dist/deb/heemalscan-agent_*_amd64.deb release-assets/
+          cp dist/deb-arm64/heemalscan-server_*_arm64.deb release-assets/
+          cp dist/deb-arm64/heemalscan-agent_*_arm64.deb release-assets/
           cp dist/issuer/linux-amd64/heemalscan-license-issuer release-assets/
           cp dist/issuer/linux-amd64/heemalscan-license-service release-assets/
           cp dist/issuer/linux-amd64/heemalscan-update-package release-assets/
           cp dist/linux-amd64/THIRD-PARTY-NOTICES.txt release-assets/THIRD-PARTY-NOTICES-client.txt
           cp dist/issuer/linux-amd64/THIRD-PARTY-NOTICES.txt release-assets/THIRD-PARTY-NOTICES-issuer.txt
           cp LICENSE NOTICE release-assets/
+          cp "dist/sbom/heemalscan-${version}.cdx.json" release-assets/
+          cp "dist/sbom/heemalscan-${version}.spdx.json" release-assets/
+          install -m 0644 "$RUNNER_TEMP/catalog/malware-hashes.hsupdate" release-assets/heemalscan-malware-hashes.hsupdate
+          install -m 0644 "$RUNNER_TEMP/catalog/malware-hashes.txt" release-assets/heemalscan-malware-hashes.txt
+          install -m 0644 "$RUNNER_TEMP/catalog/aprensec-catalog.json" release-assets/heemalscan-malware-hashes.json
+          install -m 0644 packaging/update-trust/update-1.pem release-assets/heemalscan-update-1.pem
+          install -m 0644 packaging/apt/heemalscan-archive-keyring.asc release-assets/heemalscan-archive-keyring.asc
           (cd release-assets && sha256sum * > SHA256SUMS)
           ls -lh release-assets
+      - name: Build signed APT repository
+        env:
+          APT_PRIVATE_KEY: ${{ secrets.HEEMALSCAN_APT_GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 "$RUNNER_TEMP/apt-gnupg"
+          printf '%s\n' "$APT_PRIVATE_KEY" | gpg --batch --homedir "$RUNNER_TEMP/apt-gnupg" --import
+          node scripts/apt-repo.mjs --out "$RUNNER_TEMP/apt-site" --gpg-home "$RUNNER_TEMP/apt-gnupg" dist/deb dist/deb-arm64
+          cp packaging/apt/heemalscan-archive-keyring.asc "$RUNNER_TEMP/apt-site/heemalscan-archive-keyring.asc"
+          GNUPGHOME="$RUNNER_TEMP/apt-gnupg" gpg --batch --verify "$RUNNER_TEMP/apt-site/dists/stable/InRelease"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign SHA256SUMS with Sigstore
         run: cosign sign-blob --yes --bundle release-assets/SHA256SUMS.sigstore.json release-assets/SHA256SUMS
@@ -79,3 +119,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: gh release upload "$TAG" release-assets/* --clobber
+      - name: Publish APT repository to gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          publish="$RUNNER_TEMP/publish"
+          git init -q "$publish"
+          cp -a "$RUNNER_TEMP/apt-site/." "$publish/"
+          git -C "$publish" config user.name "github-actions[bot]"
+          git -C "$publish" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$publish" add -A
+          git -C "$publish" commit -q -m "chore: perbarui repositori APT ${GITHUB_REF_NAME}"
+          git -C "$publish" push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages

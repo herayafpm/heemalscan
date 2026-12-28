@@ -10,7 +10,7 @@ cd -- "$(dirname -- "$0")/../.."
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 input=$(realpath dist/deb)
-baseline=0.2.0
+baseline=0.3.0
 fixture_binaries=${HEEMALSCAN_FIXTURE_BINARIES:-$work/bin}
 if [[ -z ${HEEMALSCAN_FIXTURE_BINARIES:-} ]]; then
     mkdir "$fixture_binaries"

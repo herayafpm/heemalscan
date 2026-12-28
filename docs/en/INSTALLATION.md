@@ -2,15 +2,15 @@
 
 > [Bahasa Indonesia](../INSTALLATION.md) | **English**
 
-The central and agent packages are intended for Ubuntu Server 26.04 LTS amd64 with systemd, cgroup v2 (`cpu`, `memory`, `pids`), and Landlock ABI 6. The central server requires PostgreSQL 15 or newer. Every package and state volume requires at least 1 GiB and 10% free space. Plan separate space for PostgreSQL, uploads, and quarantine according to your quota. [Ubuntu 26.04 release](https://documentation.ubuntu.com/release-notes/26.04/)
+The central and agent packages are intended for Ubuntu Server 26.04 LTS and Debian 13 on amd64 and arm64 with systemd, cgroup v2 (`cpu`, `memory`, `pids`), and Landlock ABI 6. The central server requires PostgreSQL 15 or newer. Every package and state volume requires at least 1 GiB and 10% free space. Plan separate space for PostgreSQL, uploads, and quarantine according to your quota. [Ubuntu 26.04 release](https://documentation.ubuntu.com/release-notes/26.04/)
 
 ## Prepare packages
 
-Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include the `.deb` packages, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application version `0.2.0` becomes Debian version `0.2.0`.
+Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include `.deb` packages for amd64 and arm64, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, CycloneDX and SPDX SBOMs, the signed Aprensec hash catalog (`heemalscan-malware-hashes.hsupdate`), feed metadata, the public key `heemalscan-update-1.pem`, the APT keyring, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`; for arm64 run `npm run build:linux:arm64` and `npm run package:deb:arm64`. The outputs are in `dist/deb` (amd64) and `dist/deb-arm64` (arm64). The application version `0.3.0` becomes Debian version `0.3.0`. Release SBOMs are generated with `npm run sbom` and written to `dist/sbom/`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.2.0_amd64.deb
+sudo apt install ./heemalscan-server_0.3.0_amd64.deb
 ```
 
 Verify the Sigstore signature and provenance attestation (requires `cosign` and the GitHub CLI):
@@ -20,8 +20,26 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
-gh attestation verify heemalscan-server_0.2.0_amd64.deb --repo herayafpm/heemalscan
+gh attestation verify heemalscan-server_0.3.0_amd64.deb --repo herayafpm/heemalscan
 ```
+
+Release SBOMs are available as `heemalscan-0.3.0.cdx.json` (CycloneDX 1.5) and `heemalscan-0.3.0.spdx.json` (SPDX 2.3). They list the Go modules linked into the release binaries and the npm packages locked in `package-lock.json`.
+
+### APT repository
+
+Releases are also published to the APT repository at `https://herayafpm.github.io/heemalscan` for `amd64` and `arm64`. The archive key is available as `heemalscan-archive-keyring.asc` on that site and in the release assets.
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://herayafpm.github.io/heemalscan/heemalscan-archive-keyring.asc |
+  sudo gpg --dearmor -o /etc/apt/keyrings/heemalscan.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/heemalscan.gpg] https://herayafpm.github.io/heemalscan stable main' |
+  sudo tee /etc/apt/sources.list.d/heemalscan.list
+sudo apt update
+sudo apt install heemalscan-server heemalscan-agent
+```
+
+The repository contains the latest release only and can be verified with that key; individual `.deb` packages remain available in every GitHub release.
 
 Installation provides the binary, service account, private directories, and systemd units. The admin starts the service after setup. The central package uses the database chosen by the admin.
 
@@ -65,7 +83,7 @@ Open `https://127.0.0.1:8080/siapkan`, enter the one-time token, create a passwo
 Prepare the packages as for a standalone central host. In multi-VPS mode, run the following steps on each VPS.
 
 ```sh
-sudo apt install ./heemalscan-agent_0.2.0_amd64.deb
+sudo apt install ./heemalscan-agent_0.3.0_amd64.deb
 sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
 sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
 ```
@@ -100,11 +118,12 @@ If scheduled backup is already active, restart the timer after reinstalling. The
 
 ## Run package tests
 
-Prepare a fresh Ubuntu 26.04 amd64 VM with PostgreSQL, Python 3, and curl. Copy both `.deb` files, the `heemalscan-license-issuer` Linux binary, and the contents of `tests/packaging/` to the VM. The test creates a fixture database, issues a temporary trial license, exercises systemd, and tests the remove and purge operations. Use a VM that is genuinely prepared to be discarded.
+Prepare a fresh Ubuntu 26.04 or Debian 13 amd64 VM with PostgreSQL, Python 3, and curl. Copy both `.deb` files, the `heemalscan-license-issuer` and `heemalscan-update-package` Linux binaries, and the contents of `tests/packaging/` to the VM. The test creates a fixture database, issues a temporary trial license, imports a signed synthetic signature catalog, exercises systemd, and tests the remove and purge operations. Use a VM that is genuinely prepared to be discarded.
 
 ```sh
 sudo bash lifecycle.sh --disposable-vm \
-  heemalscan-server_0.2.0_amd64.deb \
-  heemalscan-agent_0.2.0_amd64.deb \
-  heemalscan-license-issuer
+  heemalscan-server_0.3.0_amd64.deb \
+  heemalscan-agent_0.3.0_amd64.deb \
+  heemalscan-license-issuer \
+  heemalscan-update-package
 ```

@@ -26,11 +26,14 @@ jobs:
       - run: npm run check
       - run: go test -race ./cmd/... ./internal/... ./web
       - run: npm run build:linux
+      - run: npm run build:linux:arm64
       - run: npm run build:issuer:linux
+      - run: npm run build:issuer:linux:arm64
       - run: |
           npm run package:deb
-          cd dist/deb
-          sha256sum -c --strict SHA256SUMS
+          npm run package:deb:arm64
+          (cd dist/deb && sha256sum -c --strict SHA256SUMS)
+          (cd dist/deb-arm64 && sha256sum -c --strict SHA256SUMS)
   database:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

@@ -330,7 +330,7 @@ Status selesai. Admin mengatur saluran webhook HTTPS bertanda tangan HMAC-SHA256
 
 ## Di luar gate MVP
 
-Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, installer ARM64, integrasi Git, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan.
+Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, distribusi Linux di luar Ubuntu 26.04/Debian 13, integrasi repositori Git dan riwayat commit, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan.
 
 ## Checklist sebelum kode fitur pertama
 

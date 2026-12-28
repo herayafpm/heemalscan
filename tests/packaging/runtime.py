@@ -161,10 +161,9 @@ assert license_status["status"] == "active"
 enrollment = request("agent-enrollment-tokens", 201, {}, csrf)["token"]
 enroll_command = [
     "heemalscan-agent-admin", "enroll", "--server", agent_origin, "--server-ca", agent_ca,
-    "--license-trust", "fixture=/etc/heemalscan-agent/fixture.pem", "--name", "package-fixture",
+    "--license-trust", "fixture=/etc/heemalscan-agent/fixture.pem",
+    "--update-trust", "fixture=/etc/heemalscan-agent/update.pem", "--name", "package-fixture",
 ]
-if os.environ.get("HEEMALSCAN_TEST_UPGRADE"):
-    enroll_command.extend(["--update-trust", "fixture=/etc/heemalscan-agent/update.pem"])
 agent = subprocess.check_output(enroll_command, input=enrollment + "\n", text=True).strip()
 assert agent
 
@@ -183,6 +182,25 @@ inspect = subprocess.check_output([
 assert json.loads(inspect)["sha256"] == hashlib.sha256(data).hexdigest()
 if os.environ.get("HEEMALSCAN_TEST_UPGRADE"):
     check_protocol(target["id"])
+if os.environ.get("HEEMALSCAN_TEST_CATALOG"):
+    catalog = Path(os.environ["HEEMALSCAN_TEST_CATALOG"])
+    manifest = request("updates/import", 201, catalog.read_bytes(), csrf, "application/octet-stream")
+    assert manifest["kind"] == "signatures" and manifest["channel"] == "malware-hashes", manifest
+    subprocess.run(["heemalscan-agent-admin", "sync"], check=True, timeout=60)
+    local_catalog = Path("/var/lib/heemalscan-agent/identity/signatures.hsupdate")
+    assert local_catalog.is_file() and local_catalog.stat().st_mode & 0o077 == 0, "katalog lokal agent tidak terpasang privat"
+    inspected = json.loads(subprocess.check_output([
+        "heemalscan-agent-admin", "inspect-file", "--target", target["id"], "--path", fixture_file.name,
+    ], timeout=45))
+    findings = (inspected.get("analysis") or {}).get("findings") or []
+    assert any(
+        finding.get("rule_id") == "signature.exact-hash" and
+        finding.get("rule_version") == manifest["version"] and
+        finding.get("action") == "quarantine_candidate" and
+        (finding.get("evidence") or {}).get("code") == "aprensec.fixture"
+        for finding in findings
+    ), f"temuan katalog tidak cocok: {inspected}"
+    print("PASS: katalog signature bertanda tangan diimpor, disinkronkan ke agent, dan cocok saat inspeksi file.", flush=True)
 if len(sys.argv) == 3:
     object_id, digest = quarantine_fixture(fixture_file, target["id"])
     Path(sys.argv[2]).write_text(json.dumps({"object_id": object_id, "digest": digest, "agent_id": agent, "account": account,

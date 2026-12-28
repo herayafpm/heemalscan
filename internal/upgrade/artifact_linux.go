@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,7 +70,11 @@ func stageRelease(ctx context.Context, input, destination, role, engine string, 
 	}
 	defer pkg.Close()
 	manifest = pkg.Manifest
-	if manifest.Kind != "software" || manifest.Channel != role+"-linux-amd64" {
+	arch := runtime.GOARCH
+	if arch != "amd64" && arch != "arm64" {
+		return release, manifest, errors.New("arsitektur host tidak didukung")
+	}
+	if manifest.Kind != "software" || manifest.Channel != role+"-linux-"+arch {
 		return release, manifest, errors.New("kanal paket software tidak sesuai peran host")
 	}
 	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -82,7 +87,7 @@ func stageRelease(ctx context.Context, input, destination, role, engine string, 
 	}
 	release = Release{Version: manifest.Version, Debian: strings.Replace(manifest.Version, "-", "~", 1), SHA256: manifest.SHA256}
 	actual, err := exec.CommandContext(ctx, "/usr/bin/dpkg-deb", "--show", "--showformat=${Package} ${Version} ${Architecture}", destination).Output()
-	if err != nil || string(actual) != "heemalscan-"+role+" "+release.Debian+" amd64" {
+	if err != nil || string(actual) != "heemalscan-"+role+" "+release.Debian+" "+arch {
 		return release, manifest, errors.New("nama, versi Debian, atau arsitektur .deb tidak cocok dengan manifest")
 	}
 	share := "usr/share/heemalscan-" + role + "/"

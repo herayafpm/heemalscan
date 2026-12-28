@@ -68,6 +68,19 @@ heemalscan-update-package catalog build --version 2026.12.28 --out catalog.txt \
 
 `catalog fetch` is safe to repeat: hashes already recorded with the same classification are skipped. Downloaded data is not stored in the repository; only the registry and catalog on the issuer side are kept. Put the `own` registry before `aprensec.hsreg` in `catalog build` to override the feed's classification for specific cases, then package and sign the catalog with `pack --kind signatures` as above. Re-check Aprensec's terms and license periodically because third-party feeds can change format, license, or availability; format changes are rejected by `catalog fetch`. Evaluate false positives before tightening quarantine policy.
 
+#### Release catalog and automation
+
+`scripts/refresh-aprensec.mjs` runs `catalog fetch`, `catalog build`, `pack --kind signatures`, and `verify` in one step. The script accepts `--out`, `--package`, `--private-key`, `--public-key`, `--key-id`, `--minimum-engine`, `--version`, `--serial`, and `--url`; values can also come from `HEEMALSCAN_UPDATE_PACKAGE`, `HEEMALSCAN_UPDATE_SIGNING_KEY`, `HEEMALSCAN_UPDATE_PUBLIC_KEY`, `HEEMALSCAN_CATALOG_VERSION`, and `HEEMALSCAN_MINIMUM_ENGINE`. The default version is derived from the feed's `listed_max` date (`YYYY.M.D`) and the serial from `YYYYMMDD`; the output is `aprensec.hsreg`, `malware-hashes.txt`, `malware-hashes.hsupdate`, `aprensec-catalog.json`, and the public key `heemalscan-<key-id>.pem`.
+
+The `Aprensec catalog refresh` workflow runs daily at 05:15 UTC (after the feed is rebuilt) and can be dispatched manually. It builds `heemalscan-update-package`, runs the script with the `update-1` private key from repository secrets, then uploads the signed catalog and metadata as an Actions artifact retained for 30 days. The `Release assets` workflow also runs the same script during release and attaches `heemalscan-malware-hashes.hsupdate`, `heemalscan-malware-hashes.txt`, `heemalscan-malware-hashes.json`, and `heemalscan-update-1.pem` to the release assets. The `update-1` public key is in `packaging/update-trust/update-1.pem`.
+
+```sh
+heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
+  --trust update-1=heemalscan-update-1.pem --engine 0.3.0
+```
+
+Install the `heemalscan-update-1.pem` public key as `/etc/heemalscan-server/update-trust/update-1.pem` and on agents through `--update-trust update-1=...`, ensure the license has the `paid_rules` feature, then import the `.hsupdate` on the **Updates** page. The central server checks increasing serial and catalog version; daily artifacts use a time-based version `YYYY.MMDD.<minute>` and Unix-second serial so they keep increasing when run repeatedly on the same day.
+
 The issuer keeps one registry per source (`.hsreg`) outside the repository. The registry records hash, category, severity, family code, and source code, plus `#` comments for case numbers. The registry is not sent to customers; the catalog only contains hashes and their classifications.
 
 ```text
@@ -105,4 +118,4 @@ Hashes only match identical files. The catalog is effective for malware distribu
 
 ## Publishing
 
-Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.2.0`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.
+Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.3.0`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.

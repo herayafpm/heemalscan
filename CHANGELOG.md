@@ -2,16 +2,26 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-28
 
 ### English
 
 - Added `heemalscan-update-package catalog fetch --feed aprensec` to import the free CC0-1.0 Aprensec malware hash CSV into a local signature registry, with strict validation, family normalization, provenance notes, and idempotent refresh.
+- Added `scripts/refresh-aprensec.mjs` and the daily `Aprensec catalog refresh` workflow to fetch, build, sign, and verify the Aprensec hash catalog; releases attach a signed catalog, metadata, catalog text, and the `update-1` public key.
+- Added native ARM64 support for Linux binaries and Ubuntu 26.04 `.deb` packages, including architecture-aware worker sandboxing, upgrade validation, and release assets alongside amd64.
+- Added release SBOMs in CycloneDX 1.5 and SPDX 2.3 generated from linked Go modules and locked npm packages.
+- Added a signed APT repository published from releases, with an archive keyring and per-architecture package indexes.
+- Extended the VM packaging test to import a signed signature catalog, synchronize it to the agent, and verify an exact-hash finding during file inspection.
 - Validated an online Aprensec import of 3,578 hashes (105 families) and built a parser-validated `HSSIG1` catalog; actual hashes and the catalog stay outside the repository.
 
 ### Bahasa Indonesia
 
 - Menambahkan `heemalscan-update-package catalog fetch --feed aprensec` untuk mengimpor CSV hash malware Aprensec gratis berlisensi CC0-1.0 ke registri signature lokal, dengan validasi ketat, normalisasi keluarga, catatan provenance, dan penyegaran idempoten.
+- Menambahkan `scripts/refresh-aprensec.mjs` dan workflow harian `Aprensec catalog refresh` untuk mengambil, membangun, menandatangani, dan memverifikasi katalog hash Aprensec; rilis melampirkan katalog bertanda tangan, metadata, teks katalog, dan kunci publik `update-1`.
+- Menambahkan dukungan ARM64 native untuk binary Linux dan paket `.deb` Ubuntu 26.04, termasuk sandbox worker yang sadar arsitektur, validasi upgrade, dan aset rilis bersama amd64.
+- Menambahkan SBOM rilis berformat CycloneDX 1.5 dan SPDX 2.3 yang dihasilkan dari modul Go tertaut dan paket npm terkunci.
+- Menambahkan repositori APT bertanda tangan yang dipublikasikan dari rilis, dengan keyring arsip dan indeks paket per arsitektur.
+- Memperluas uji packaging VM untuk mengimpor katalog signature bertanda tangan, menyinkronkannya ke agent, dan memverifikasi temuan exact-hash saat inspeksi file.
 - Memvalidasi impor daring Aprensec sebanyak 3.578 hash (105 keluarga) dan membangun katalog `HSSIG1` yang lolos validasi parser; hash dan katalog nyata tetap di luar repository.
 
 ## [0.2.0] - 2026-12-28

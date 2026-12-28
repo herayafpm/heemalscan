@@ -8,13 +8,14 @@ reject() {
     fi
 }
 
-if [[ $# != 4 || $1 != --disposable-vm || $EUID != 0 ]]; then
-    echo 'Gunakan sebagai root pada VM Ubuntu 26.04 baru: lifecycle.sh --disposable-vm SERVER.deb AGENT.deb ISSUER' >&2
+if [[ $# != 5 || $1 != --disposable-vm || $EUID != 0 ]]; then
+    echo 'Gunakan sebagai root pada VM Ubuntu 26.04 baru: lifecycle.sh --disposable-vm SERVER.deb AGENT.deb ISSUER UPDATE_PACKAGE' >&2
     exit 2
 fi
 server_deb=$(realpath -- "$2")
 agent_deb=$(realpath -- "$3")
 issuer=$(realpath -- "$4")
+update_package=$(realpath -- "$5")
 test_dir=$(dirname -- "$(realpath -- "$0")")
 [[ $(dpkg-deb -f "$server_deb" Package) == heemalscan-server && $(dpkg-deb -f "$agent_deb" Package) == heemalscan-agent ]]
 for path in /etc/heemalscan-{server,agent} /var/lib/heemalscan-{server,agent} /srv/heemalscan-package-fixture; do
@@ -68,17 +69,30 @@ openssl pkey -in "$work/signing.key" -pubout -out "$work/signing.pem"
 install -m 0644 "$work/signing.pem" "$server/license-trust/fixture.pem"
 install -m 0644 "$work/signing.pem" "$agent/fixture.pem"
 install -m 0644 "$server/tls/local-ca.crt" "$agent/ca.crt"
-license_features=()
+openssl genpkey -algorithm Ed25519 -out "$work/update.key"
+openssl pkey -in "$work/update.key" -pubout -out "$work/update.pem"
+install -m 0644 "$work/update.pem" "$server/update-trust/fixture.pem"
+install -m 0644 "$work/update.pem" "$agent/update.pem"
+license_features=(--feature paid_rules)
 if [[ -n ${HEEMALSCAN_TEST_UPGRADE:-} ]]; then
-    openssl genpkey -algorithm Ed25519 -out "$work/update.key"
-    openssl pkey -in "$work/update.key" -pubout -out "$work/update.pem"
-    install -m 0644 "$work/update.pem" "$server/update-trust/fixture.pem"
-    install -m 0644 "$work/update.pem" "$agent/update.pem"
-    license_features=(--feature paid_software)
+    license_features+=(--feature paid_software)
 fi
 "$issuer" issue --registry "$work/issuer.sqlite" --private-key "$work/signing.key" --key-id fixture \
     --binding "$(heemalscan-server-admin license-binding)" --customer-id package-fixture --plan trial \
     --out "$work/fixture.license" "${license_features[@]}" >/dev/null
+if [[ -z ${HEEMALSCAN_TEST_UPGRADE:-} ]]; then
+    fixture_hash=$(printf "<?php echo 'HeemalScan package fixture';\n" | sha256sum | cut -d' ' -f1)
+    "$update_package" catalog add --registry "$work/catalog.hsreg" --source aprensec \
+        --category malware --severity high --family aprensec.fixture --sha256 "$fixture_hash" >/dev/null
+    "$update_package" catalog build --version 2026.12.28 --out "$work/malware-hashes.txt" \
+        "$work/catalog.hsreg" >/dev/null
+    "$update_package" pack --kind signatures --channel malware-hashes --version 2026.12.28 \
+        --serial 1 --minimum-engine 0.1.0-dev \
+        --released-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --provenance fixture/aprensec \
+        --key-id fixture --private-key "$work/update.key" \
+        --payload "$work/malware-hashes.txt" --out "$work/catalog.hsupdate" >/dev/null
+    export HEEMALSCAN_TEST_CATALOG="$work/catalog.hsupdate"
+fi
 heemalscan-server-admin preflight
 
 start_center() {

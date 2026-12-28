@@ -23,7 +23,7 @@ HeemalScan is a **self-hosted security platform** for scanning files and project
 - **Layered detection.** Rule-based heuristics for PHP, JavaScript/TypeScript, and Python; secret detection; archive inspection (ZIP/TAR, `docker save`, OCI layout); hash-signature catalogs; and cross-line pattern rules.
 - **Inventory and vulnerability management.** Dependency and runtime inventories (including Go modules), advisory matching for Packagist, PyPI, npm, and Go, Ubuntu 26.04 OCI package advisories (OVAL/USN), remediation plans, deadlines, risk acceptance, and post-upgrade verification.
 - **Response that stays under control.** Quarantine with restore, whitelist, delete, and audit trails; observation mode before automatic quarantine; target-scoped RBAC and MFA.
-- **Operable from day one.** Native `.deb` packages for Ubuntu Server 26.04 LTS, encrypted backups with restore, signed upgrades with rollback, signed update packages, and outbound email/webhook notifications.
+- **Operable from day one.** Native `.deb` packages for Ubuntu Server 26.04 LTS and Debian 13 on amd64 and arm64, a signed APT repository, release SBOMs (CycloneDX and SPDX), encrypted backups with restore, signed upgrades with rollback, signed update packages and a signed CC0 malware-hash catalog, and outbound email/webhook notifications.
 - **No hidden dashboard dependencies.** No CDNs, remote fonts, or analytics in the dashboard. The static frontend is embedded in the Go server binary.
 
 ## Screenshots
@@ -163,18 +163,18 @@ HeemalScan is a security product, so its trust boundaries are documented explici
 - **Integrity:** signed rule/update packages, encrypted `age` backups with SHA-256 manifests, signed upgrades with pre-upgrade snapshots, and Ed25519 licensing keys kept on the publisher side.
 - **Data handling:** secret values are masked in evidence and logs; full source stays on the agent host and only minimum evidence is synced; dashboard uploads use private staging; the dashboard has no analytics or third-party runtime assets.
 
-Some boundaries are intentionally explicit: quarantine does not stop an already-running process, application-layer audit is not tamper-proof against a database administrator, and the bundled malware hash catalog contains no real malware hashes until verified sources are imported (including the free CC0-1.0 Aprensec feed via `catalog fetch`). See the [Architecture guide](docs/en/ARCHITECTURE.md) and [Validation record](docs/en/VALIDATION.md) for details.
+Some boundaries are intentionally explicit: quarantine does not stop an already-running process, application-layer audit is not tamper-proof against a database administrator, and the repository's bundled hash catalog contains no real malware hashes; releases attach a signed catalog built from the free CC0-1.0 Aprensec feed, and operators can import their own verified sources with `catalog add` or `catalog fetch`. See the [Architecture guide](docs/en/ARCHITECTURE.md) and [Validation record](docs/en/VALIDATION.md) for details.
 
 To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and avoid opening a public issue with exploit details.
 
 ## Project status
 
-- **Version:** `0.2.0` (MVP implementation covering HS001–HS036).
-- **Validated on:** Ubuntu 26.04 LTS amd64 VMs and WSL, including package lifecycle, backup/restore, upgrade/rollback, parallel scans, race-enabled Go test binaries, HS026 security suites, and online OVAL advisory refresh. See [docs/en/VALIDATION.md](docs/en/VALIDATION.md) for the exact evidence and remaining gaps.
+- **Version:** `0.3.0` (MVP implementation covering HS001–HS036).
+- **Validated on:** Ubuntu 26.04 LTS amd64 and arm64 builds and VMs plus Debian 13 amd64, including package lifecycle, backup/restore, upgrade/rollback, parallel scans, race-enabled Go test binaries, HS026 security suites, and online OVAL advisory refresh. See [docs/en/VALIDATION.md](docs/en/VALIDATION.md) for the exact evidence and remaining gaps.
 - **Known limitations:**
-  - The hash-signature catalog import/distribution path is ready, including `catalog fetch` for the free CC0-1.0 Aprensec feed, but the bundled catalog contains no real malware hashes; fixtures use synthetic hashes.
+  - The hash-signature catalog import/distribution path is ready, including `catalog fetch` and a signed release catalog for the free CC0-1.0 Aprensec feed, but the bundled catalog inside the repository contains no real malware hashes; fixtures use synthetic hashes.
   - Online advisory refresh is opt-in and requires network access; offline signed packages are also supported.
-  - One organization per central installation; ARM64 and other Linux distributions are outside the MVP.
+  - One organization per central installation; Ubuntu 26.04 (amd64/arm64) and Debian 13 (amd64) are validated targets, while other Linux distributions remain outside the MVP.
 
 ## Contributing
 

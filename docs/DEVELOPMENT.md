@@ -22,7 +22,7 @@ npm ci
 npm run check
 ```
 
-`check` membangun frontend, memeriksa format, menjalankan go vet/ESLint/TypeScript, menjalankan unit test Go dan frontend (Node test runner), membangun tujuh executable native (`server`, `worker`, `agent`, `quarantine`, `advisory`, `backup`, `upgrade`), dan melakukan smoke test HTTP pada port sementara. Smoke test menutup server miliknya setelah selesai. Tiga executable penerbit dibangun terpisah lewat `build:issuer` / `build:issuer:linux`.
+`check` membangun frontend, memeriksa format, menjalankan go vet/ESLint/TypeScript, menjalankan unit test Go, frontend, dan skrip Node (`sbom`, `refresh-aprensec`, `apt-repo`), membangun tujuh executable native (`server`, `worker`, `agent`, `quarantine`, `advisory`, `backup`, `upgrade`), dan melakukan smoke test HTTP pada port sementara. Smoke test menutup server miliknya setelah selesai. Tiga executable penerbit dibangun terpisah lewat `build:issuer` / `build:issuer:linux`.
 
 Dashboard disertakan ke executable server dengan Go embed. Karena itu frontend harus dibangun sebelum menjalankan `go test`, `go run`, atau `go build` secara langsung pada checkout bersih. Perintah npm build/check/test sudah menangani prasyarat tersebut.
 
@@ -69,9 +69,9 @@ Buka http://127.0.0.1:8080. Dashboard tertanam dalam executable. Gunakan `--list
 npm run build:linux
 ```
 
-Artefak berada di `dist/linux-amd64/`. Go memakai GOOS=linux, GOARCH=amd64, CGO_ENABLED=0 hanya pada proses build; environment pengguna tidak diubah permanen. Artefak tidak diberi tanda tangan rilis pada HS001. SHA256SUMS hanya membantu memeriksa integritas lokal, bukan keaslian penerbit.
+Artefak berada di `dist/linux-amd64/` dan, untuk `npm run build:linux:arm64`, di `dist/linux-arm64/`. Go memakai GOOS=linux, GOARCH=amd64 atau arm64, CGO_ENABLED=0 hanya pada proses build; environment pengguna tidak diubah permanen. Artefak tidak diberi tanda tangan rilis pada HS001. SHA256SUMS hanya membantu memeriksa integritas lokal, bukan keaslian penerbit.
 
-Build pelanggan memuat server, agent, worker, helper karantina, utilitas paket advisori, backup, dan upgrade. CLI lisensi, layanan aktivasi penerbit, dan `heemalscan-update-package` dibangun lewat `npm run build:issuer` untuk platform pengembangan, atau `npm run build:issuer:linux` untuk Linux amd64. Build Linux penerbit tersimpan di `dist/issuer/linux-amd64/`. Distribusikan artefak dari daftar `SHA256SUMS` masing-masing build. [Pendaftaran agent](AGENT-ENROLLMENT.md) · [Paket pembaruan](DATABASE-API.md#paket-pembaruan-bertanda-tangan)
+Build pelanggan memuat server, agent, worker, helper karantina, utilitas paket advisori, backup, dan upgrade. CLI lisensi, layanan aktivasi penerbit, dan `heemalscan-update-package` dibangun lewat `npm run build:issuer` untuk platform pengembangan, `npm run build:issuer:linux` untuk Linux amd64, atau `npm run build:issuer:linux:arm64` untuk Linux arm64. Build Linux penerbit tersimpan di `dist/issuer/linux-amd64/` atau `dist/issuer/linux-arm64/`. Distribusikan artefak dari daftar `SHA256SUMS` masing-masing build. `npm run sbom` membuat SBOM CycloneDX/SPDX dari binary yang dibangun, dan `npm run apt:repo -- --out DIR --gpg-home GNUPGHOME dist/deb dist/deb-arm64` membuat repositori APT bertanda tangan. [Pendaftaran agent](AGENT-ENROLLMENT.md) · [Paket pembaruan](DATABASE-API.md#paket-pembaruan-bertanda-tangan)
 
 ## Status dan kesehatan
 
@@ -96,7 +96,12 @@ Liveness memeriksa proses HTTP. Readiness memeriksa database dan antrean. Dashbo
 | npm run smoke | Smoke test binary native yang sudah dibangun |
 | npm run check | Validasi menyeluruh: kontrak API, build frontend, format, lint, unit test Go/frontend, build native, smoke test |
 | npm run build:linux | Build Linux amd64 |
+| npm run build:linux:arm64 | Build Linux arm64 |
+| npm run package:deb | Paket `.deb` amd64 dari `dist/linux-amd64` |
+| npm run package:deb:arm64 | Paket `.deb` arm64 dari `dist/linux-arm64` |
+| npm run sbom | SBOM CycloneDX/SPDX di `dist/sbom/` |
 | npm run build:issuer:linux | Build Linux amd64 untuk CLI penerbit, layanan aktivasi, dan pengubah paket |
+| npm run build:issuer:linux:arm64 | Build Linux arm64 untuk CLI penerbit, layanan aktivasi, dan pengubah paket |
 
 CI push/PR (`.github/workflows/ci.yml`) berjalan di runner Ubuntu 24.04 dengan PostgreSQL 16 dan telah lulus sejak commit `151a2c8` (1 Desember 2026). CI tersebut memeriksa kontrak API, build frontend, format, lint, unit test, race detector, build Linux amd64, build penerbit, paket `.deb`, checksum, serta uji migrasi dan integrasi HTTPS. Runner 24.04 bukan pengganti gate rilis: workflow `Release gate Ubuntu 26.04` (`.github/workflows/release-gate.yml`) dijalankan manual (`workflow_dispatch`) atau lewat tag rilis pada runner Ubuntu 26.04 dengan PostgreSQL 18 untuk mengulang pemeriksaan yang sama sebagai gate sebelum distribusi. Suite `tests/security`, `tests/packaging` berbasis VM, corpus sandbox, dan benchmark tetap dijalankan manual pada VM/WSL Ubuntu 26.04 sesuai runbook masing-masing. Tag `v*` juga memicu `Release gate Ubuntu 26.04`, sedangkan publikasi GitHub Release memicu `.github/workflows/release.yml` untuk membangun, menandatangani `SHA256SUMS` dengan Sigstore, membuat attestation provenance, dan melampirkan paket `.deb`, binary penerbit, lisensi, serta `SHA256SUMS` ke rilis. Workflow `.github/workflows/codeql.yml` menjalankan pemindaian CodeQL untuk Go dan JavaScript/TypeScript.
 

@@ -122,7 +122,7 @@ func (m Manifest) validate(now time.Time) error {
 		}
 	case "software":
 		switch m.Channel {
-		case "server-linux-amd64", "agent-linux-amd64":
+		case "server-linux-amd64", "agent-linux-amd64", "server-linux-arm64", "agent-linux-arm64":
 		default:
 			return ErrInvalid
 		}

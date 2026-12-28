@@ -1,0 +1,54 @@
+name: Aprensec catalog refresh
+
+on:
+  schedule:
+    - cron: '15 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build update package tool
+        run: go build -trimpath -o "$RUNNER_TEMP/heemalscan-update-package" ./cmd/update-package
+      - name: Fetch, build, and sign catalog
+        env:
+          UPDATE_PRIVATE_KEY: ${{ secrets.HEEMALSCAN_UPDATE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          install -d -m 0700 "$RUNNER_TEMP/signing" "$RUNNER_TEMP/catalog"
+          umask 077
+          printf '%s\n' "$UPDATE_PRIVATE_KEY" > "$RUNNER_TEMP/signing/update-1.key"
+          version=$(date -u +%Y.%-m%d.%-H%M | awk -F. '{printf "%s.%s.%d", $1, $2, $3}')
+          serial=$(date -u +%s)
+          HEEMALSCAN_UPDATE_PACKAGE="$RUNNER_TEMP/heemalscan-update-package" \
+          node scripts/refresh-aprensec.mjs \
+            --out "$RUNNER_TEMP/catalog" \
+            --version "$version" \
+            --serial "$serial" \
+            --private-key "$RUNNER_TEMP/signing/update-1.key" \
+            --public-key packaging/update-trust/update-1.pem \
+            --key-id update-1
+          rm -rf "$RUNNER_TEMP/signing"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aprensec-catalog
+          path: |
+            ${{ runner.temp }}/catalog/malware-hashes.hsupdate
+            ${{ runner.temp }}/catalog/malware-hashes.txt
+            ${{ runner.temp }}/catalog/aprensec-catalog.json
+            ${{ runner.temp }}/catalog/heemalscan-update-1.pem
+          if-no-files-found: error
+          retention-days: 30

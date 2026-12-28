@@ -4,6 +4,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Page = components['schemas']['InventoryPage']
 type Target = components['schemas']['Target']
@@ -130,140 +131,130 @@ export default function InventoryPage() {
   }
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/target" className="account-link">
-          Target
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Inventaris komponen</h1>
-        {!accessible && (
-          <p>
-            {window.location.protocol !== 'https:'
-              ? 'Inventaris memerlukan HTTPS.'
-              : 'Pilih target dari daftar Target.'}
-          </p>
-        )}
-        {accessible && view.status === 'loading' && (
-          <p role="status">Memuat inventaris…</p>
-        )}
-        {accessible && view.status === 'login' && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk
-            </a>{' '}
-            untuk melihat inventaris.
-          </p>
-        )}
-        {accessible && view.status === 'error' && (
-          <p className="settings-error" role="alert">
-            {view.message}
-          </p>
-        )}
-        {error && (
-          <p className="settings-error" role="alert">
-            {error}
-          </p>
-        )}
-        {accessible && view.status === 'ready' && (
-          <section className="settings-card">
-            <h2>{view.target.name}</h2>
-            <a
-              className="account-link"
-              href={`/kerentanan?target=${encodeURIComponent(target)}`}
-            >
-              Buka kerentanan
-            </a>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={busy}
-              onClick={refresh}
-            >
-              Muat ulang
-            </button>
-            {!view.page && (
+    <AdminLayout page="inventory">
+      <h1>Inventaris komponen</h1>
+      {!accessible && (
+        <p>
+          {window.location.protocol !== 'https:'
+            ? 'Inventaris memerlukan HTTPS.'
+            : 'Pilih target dari daftar Target.'}
+        </p>
+      )}
+      {accessible && view.status === 'loading' && (
+        <p role="status">Memuat inventaris…</p>
+      )}
+      {accessible && view.status === 'login' && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk
+          </a>{' '}
+          untuk melihat inventaris.
+        </p>
+      )}
+      {accessible && view.status === 'error' && (
+        <p className="settings-error" role="alert">
+          {view.message}
+        </p>
+      )}
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {accessible && view.status === 'ready' && (
+        <section className="settings-card">
+          <h2>{view.target.name}</h2>
+          <a
+            className="account-link"
+            href={`/kerentanan?target=${encodeURIComponent(target)}`}
+          >
+            Buka kerentanan
+          </a>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={refresh}
+          >
+            Muat ulang
+          </button>
+          {!view.page && (
+            <p>
+              Belum ada snapshot dari agent. Inventaris dibuat saat target
+              dipindai.
+            </p>
+          )}
+          {view.page && (
+            <>
               <p>
-                Belum ada snapshot dari agent. Inventaris dibuat saat target
-                dipindai.
+                {coverage[view.page.coverage]} ·{' '}
+                {view.page.component_count.toLocaleString('id-ID')} komponen
               </p>
-            )}
-            {view.page && (
-              <>
-                <p>
-                  {coverage[view.page.coverage]} ·{' '}
-                  {view.page.component_count.toLocaleString('id-ID')} komponen
+              <p>
+                Diamati {formatDate(view.page.observed_at)} · Diterima{' '}
+                {formatDate(view.page.received_at)}
+              </p>
+              {view.page.stale && (
+                <p className="settings-notice" role="status">
+                  Snapshot sudah lama atau berasal dari konfigurasi target
+                  sebelumnya.
                 </p>
-                <p>
-                  Diamati {formatDate(view.page.observed_at)} · Diterima{' '}
-                  {formatDate(view.page.received_at)}
-                </p>
-                {view.page.stale && (
-                  <p className="settings-notice" role="status">
-                    Snapshot sudah lama atau berasal dari konfigurasi target
-                    sebelumnya.
-                  </p>
-                )}
-                {view.page.issues.length > 0 && (
-                  <ul>
-                    {view.page.issues.map((code) => (
-                      <li key={code}>{issues[code] ?? code}</li>
-                    ))}
-                  </ul>
-                )}
-                {view.page.items.length > 0 && (
-                  <div className="inventory-table-wrap">
-                    <table className="inventory-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Komponen</th>
-                          <th scope="col">Versi</th>
-                          <th scope="col">Bukti</th>
-                          <th scope="col">Peran</th>
+              )}
+              {view.page.issues.length > 0 && (
+                <ul>
+                  {view.page.issues.map((code) => (
+                    <li key={code}>{issues[code] ?? code}</li>
+                  ))}
+                </ul>
+              )}
+              {view.page.items.length > 0 && (
+                <div className="inventory-table-wrap">
+                  <table className="inventory-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Komponen</th>
+                        <th scope="col">Versi</th>
+                        <th scope="col">Bukti</th>
+                        <th scope="col">Peran</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {view.page.items.map((item) => (
+                        <tr key={JSON.stringify(item)}>
+                          <th scope="row">
+                            {item.package_name}
+                            <small>{item.ecosystem}</small>
+                          </th>
+                          <td>
+                            <code>{item.version}</code>
+                          </td>
+                          <td>
+                            {source[item.evidence_source]}
+                            <small>
+                              <code>{item.evidence_location}</code>
+                            </small>
+                          </td>
+                          <td>{kind[item.dependency_kind]}</td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {view.page.items.map((item) => (
-                          <tr key={JSON.stringify(item)}>
-                            <th scope="row">
-                              {item.package_name}
-                              <small>{item.ecosystem}</small>
-                            </th>
-                            <td>
-                              <code>{item.version}</code>
-                            </td>
-                            <td>
-                              {source[item.evidence_source]}
-                              <small>
-                                <code>{item.evidence_location}</code>
-                              </small>
-                            </td>
-                            <td>{kind[item.dependency_kind]}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {view.page.next_offset !== undefined && (
-                  <button
-                    type="button"
-                    className="button button-secondary"
-                    disabled={busy}
-                    onClick={() => void more()}
-                  >
-                    Muat komponen berikutnya
-                  </button>
-                )}
-              </>
-            )}
-          </section>
-        )}
-      </main>
-    </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {view.page.next_offset !== undefined && (
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => void more()}
+                >
+                  Muat komponen berikutnya
+                </button>
+              )}
+            </>
+          )}
+        </section>
+      )}
+    </AdminLayout>
   )
 }

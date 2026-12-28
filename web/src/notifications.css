@@ -56,14 +56,3 @@
   font-size: 0.8125rem;
   line-height: 1.6;
 }
-
-@media (prefers-color-scheme: dark) {
-  .notify-checks,
-  .notify-secret code {
-    background: var(--surface-soft);
-    border-color: var(--line);
-  }
-  .notify-secret code {
-    color: var(--ink);
-  }
-}

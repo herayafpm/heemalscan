@@ -4,6 +4,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Page = components['schemas']['ScanObservationPage']
 type Item = components['schemas']['ScanObservation']
@@ -113,100 +114,90 @@ export default function FindingsPage() {
   }
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/pekerjaan" className="account-link">
-          Pekerjaan scan
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Temuan</h1>
-        {!secure && <p>Temuan memerlukan HTTPS.</p>}
-        {login && (
-          <p>
-            <a href="/masuk" className="account-link">
-              Masuk
-            </a>{' '}
-            untuk melihat temuan.
-          </p>
-        )}
-        {secure && !page && !login && !error && (
-          <p role="status">Memuat temuan…</p>
-        )}
-        {error && (
-          <p className="settings-error" role="alert">
-            {error}
-          </p>
-        )}
-        {page && !login && (
-          <section className="settings-card">
-            <div className="settings-actions">
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={busy}
-                onClick={() => void update()}
-              >
-                Muat ulang
-              </button>
-              <a className="account-link" href="/karantina">
-                Karantina
-              </a>
-            </div>
-            {page.items.length === 0 && (
+    <AdminLayout page="findings">
+      <h1>Temuan</h1>
+      {!secure && <p>Temuan memerlukan HTTPS.</p>}
+      {login && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk
+          </a>{' '}
+          untuk melihat temuan.
+        </p>
+      )}
+      {secure && !page && !login && !error && (
+        <p role="status">Memuat temuan…</p>
+      )}
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {page && !login && (
+        <section className="settings-card">
+          <div className="settings-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => void update()}
+            >
+              Muat ulang
+            </button>
+            <a className="account-link" href="/karantina">
+              Karantina
+            </a>
+          </div>
+          {page.items.length === 0 && (
+            <p>
+              Belum ada laporan temuan atau keterbatasan cakupan dari agent pada
+              target yang dapat Anda baca.
+            </p>
+          )}
+          {page.items.map((item) => (
+            <article className="settings-audit" key={item.id}>
+              <h2 className="upload-hash">{item.relative_path}</h2>
               <p>
-                Belum ada laporan temuan atau keterbatasan cakupan dari agent
-                pada target yang dapat Anda baca.
+                {item.target_name} · {coverage[item.coverage]} ·{' '}
+                {formatDate(item.observed_at)}
               </p>
-            )}
-            {page.items.map((item) => (
-              <article className="settings-audit" key={item.id}>
-                <h2 className="upload-hash">{item.relative_path}</h2>
-                <p>
-                  {item.target_name} · {coverage[item.coverage]} ·{' '}
-                  {formatDate(item.observed_at)}
-                </p>
-                {item.reason && <p>{reasons[item.reason] ?? item.reason}</p>}
-                {item.findings_at && item.findings_at !== item.observed_at && (
-                  <p>Temuan terakhir pada {formatDate(item.findings_at)}.</p>
-                )}
-                {item.findings.length > 0 && (
-                  <ul className="settings-values">
-                    {item.findings.map((finding, index) => (
-                      <li
-                        key={`${finding.rule_id}:${finding.line ?? 0}:${finding.archive_entry ?? 0}:${index}`}
-                      >
-                        <strong>{category[finding.category]}</strong> ·
-                        Keparahan {level[finding.severity].toLowerCase()} ·
-                        Keyakinan {level[finding.confidence].toLowerCase()}
-                        {' · '}
-                        <code>{finding.rule_id}</code> v{finding.rule_version}
-                        {finding.line ? ` · Baris ${finding.line}` : ''}
-                        {finding.archive_entry
-                          ? ` · Entri arsip ${finding.archive_entry}`
-                          : ''}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </article>
-            ))}
-            {page.next_cursor && (
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={busy}
-                onClick={() => void update(page.next_cursor)}
-              >
-                Muat laporan berikutnya
-              </button>
-            )}
-          </section>
-        )}
-      </main>
-    </div>
+              {item.reason && <p>{reasons[item.reason] ?? item.reason}</p>}
+              {item.findings_at && item.findings_at !== item.observed_at && (
+                <p>Temuan terakhir pada {formatDate(item.findings_at)}.</p>
+              )}
+              {item.findings.length > 0 && (
+                <ul className="settings-values">
+                  {item.findings.map((finding, index) => (
+                    <li
+                      key={`${finding.rule_id}:${finding.line ?? 0}:${finding.archive_entry ?? 0}:${index}`}
+                    >
+                      <strong>{category[finding.category]}</strong> · Keparahan{' '}
+                      {level[finding.severity].toLowerCase()} · Keyakinan{' '}
+                      {level[finding.confidence].toLowerCase()}
+                      {' · '}
+                      <code>{finding.rule_id}</code> v{finding.rule_version}
+                      {finding.line ? ` · Baris ${finding.line}` : ''}
+                      {finding.archive_entry
+                        ? ` · Entri arsip ${finding.archive_entry}`
+                        : ''}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))}
+          {page.next_cursor && (
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => void update(page.next_cursor)}
+            >
+              Muat laporan berikutnya
+            </button>
+          )}
+        </section>
+      )}
+    </AdminLayout>
   )
 }

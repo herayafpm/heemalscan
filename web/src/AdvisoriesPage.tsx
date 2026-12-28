@@ -9,6 +9,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Status = components['schemas']['AdvisoryStatus']
 type Feed = components['schemas']['AdvisorySourceStatus']
@@ -138,215 +139,202 @@ export default function AdvisoriesPage() {
   }
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/pengaturan" className="account-link">
-          Pengaturan
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Pembaruan advisori</h1>
-        {!secure && <p>Pembaruan advisori memerlukan HTTPS.</p>}
-        {secure && view.kind === 'loading' && (
-          <p role="status">Memuat status advisori…</p>
-        )}
-        {view.kind === 'login' && (
+    <AdminLayout page="advisories">
+      <h1>Pembaruan advisori</h1>
+      {!secure && <p>Pembaruan advisori memerlukan HTTPS.</p>}
+      {secure && view.kind === 'loading' && (
+        <p role="status">Memuat status advisori…</p>
+      )}
+      {view.kind === 'login' && (
+        <p>
+          <a href="/masuk" className="account-link">
+            Masuk
+          </a>{' '}
+          untuk melihat sumber advisori.
+        </p>
+      )}
+      {view.kind === 'error' && (
+        <p className="settings-error" role="alert">
+          {view.message}
+        </p>
+      )}
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="settings-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {view.kind === 'ready' && (
+        <>
           <p>
-            <a href="/masuk" className="account-link">
-              Masuk
-            </a>{' '}
-            untuk melihat sumber advisori.
+            {view.status.online
+              ? 'Pembaruan daring otomatis aktif.'
+              : 'Pembaruan daring dinonaktifkan pada server.'}
           </p>
-        )}
-        {view.kind === 'error' && (
-          <p className="settings-error" role="alert">
-            {view.message}
-          </p>
-        )}
-        {error && (
-          <p className="settings-error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="settings-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {view.kind === 'ready' && (
-          <>
-            <p>
-              {view.status.online
-                ? 'Pembaruan daring otomatis aktif.'
-                : 'Pembaruan daring dinonaktifkan pada server.'}
-            </p>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={busy}
-              onClick={() => void perform()}
-            >
-              Muat ulang status
-            </button>
-            {view.status.sources.map((source) => {
-              const active = source.datasets.find(
-                (dataset) => dataset.id === source.active_dataset_id,
-              )
-              return (
-                <section className="settings-card" key={source.name}>
-                  <h2>
-                    {source.name === 'ubuntu-2604-oci'
-                      ? 'Canonical · Ubuntu 26.04 LTS (image)'
-                      : `OSV · ${source.ecosystem}`}
-                  </h2>
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={busy}
+            onClick={() => void perform()}
+          >
+            Muat ulang status
+          </button>
+          {view.status.sources.map((source) => {
+            const active = source.datasets.find(
+              (dataset) => dataset.id === source.active_dataset_id,
+            )
+            return (
+              <section className="settings-card" key={source.name}>
+                <h2>
+                  {source.name === 'ubuntu-2604-oci'
+                    ? 'Canonical · Ubuntu 26.04 LTS (image)'
+                    : `OSV · ${source.ecosystem}`}
+                </h2>
+                <p>
+                  {active
+                    ? source.stale
+                      ? 'Dataset aktif · Perlu penyegaran'
+                      : 'Dataset aktif'
+                    : 'Belum ada dataset'}
+                </p>
+                {source.paused && (
+                  <p>Pembaruan sumber dijeda setelah rollback.</p>
+                )}
+                {source.last_success_at && (
                   <p>
-                    {active
-                      ? source.stale
-                        ? 'Dataset aktif · Perlu penyegaran'
-                        : 'Dataset aktif'
-                      : 'Belum ada dataset'}
+                    Pemeriksaan terakhir yang berhasil{' '}
+                    {formatDate(source.last_success_at)}.
                   </p>
-                  {source.paused && (
-                    <p>Pembaruan sumber dijeda setelah rollback.</p>
-                  )}
-                  {source.last_success_at && (
+                )}
+                {source.last_error && (
+                  <p className="settings-error">
+                    {failures[source.last_error] ?? 'Pembaruan sumber gagal.'}
+                    {active ? ' Dataset aktif masih tersedia.' : ''}
+                    {source.last_attempt_at
+                      ? ` Percobaan terakhir ${formatDate(source.last_attempt_at)}.`
+                      : ''}
+                  </p>
+                )}
+                {source.next_check_at &&
+                  view.status.online &&
+                  !source.paused && (
                     <p>
-                      Pemeriksaan terakhir yang berhasil{' '}
-                      {formatDate(source.last_success_at)}.
+                      Pemeriksaan berikutnya mulai{' '}
+                      {formatDate(source.next_check_at)}.
                     </p>
                   )}
-                  {source.last_error && (
-                    <p className="settings-error">
-                      {failures[source.last_error] ?? 'Pembaruan sumber gagal.'}
-                      {active ? ' Dataset aktif masih tersedia.' : ''}
-                      {source.last_attempt_at
-                        ? ` Percobaan terakhir ${formatDate(source.last_attempt_at)}.`
-                        : ''}
-                    </p>
+                {source.paused &&
+                  view.session.role === 'admin' &&
+                  view.status.online && (
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={busy}
+                      onClick={() => change(source)}
+                    >
+                      Lanjutkan pembaruan
+                    </button>
                   )}
-                  {source.next_check_at &&
-                    view.status.online &&
-                    !source.paused && (
+                {source.datasets.map((dataset) => (
+                  <article className="settings-audit" key={dataset.id}>
+                    <h3>
+                      {dataset.id === active?.id
+                        ? 'Dataset aktif'
+                        : 'Versi tersimpan'}{' '}
+                      ·{' '}
+                      {dataset.origin === 'online' ? 'Daring' : 'Paket offline'}
+                    </h3>
+                    <p>
+                      Data {formatDate(dataset.data_at)} ·{' '}
+                      {dataset.record_count.toLocaleString('id-ID')} rekaman
+                    </p>
+                    {dataset.signed_update_manifest && (
                       <p>
-                        Pemeriksaan berikutnya mulai{' '}
-                        {formatDate(source.next_check_at)}.
+                        Paket {dataset.signed_update_manifest.version} · Kunci{' '}
+                        <code>{dataset.signed_update_manifest.key_id}</code>
                       </p>
                     )}
-                  {source.paused &&
-                    view.session.role === 'admin' &&
-                    view.status.online && (
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        disabled={busy}
-                        onClick={() => change(source)}
-                      >
-                        Lanjutkan pembaruan
-                      </button>
-                    )}
-                  {source.datasets.map((dataset) => (
-                    <article className="settings-audit" key={dataset.id}>
-                      <h3>
-                        {dataset.id === active?.id
-                          ? 'Dataset aktif'
-                          : 'Versi tersimpan'}{' '}
-                        ·{' '}
-                        {dataset.origin === 'online'
-                          ? 'Daring'
-                          : 'Paket offline'}
-                      </h3>
-                      <p>
-                        Data {formatDate(dataset.data_at)} ·{' '}
-                        {dataset.record_count.toLocaleString('id-ID')} rekaman
-                      </p>
-                      {dataset.signed_update_manifest && (
-                        <p>
-                          Paket {dataset.signed_update_manifest.version} · Kunci{' '}
-                          <code>{dataset.signed_update_manifest.key_id}</code>
-                        </p>
-                      )}
-                      {view.session.role === 'admin' &&
-                        active &&
-                        dataset.id !== active.id &&
-                        (confirm?.source === source.name &&
-                        confirm.dataset === dataset.id ? (
-                          <div className="settings-actions">
-                            <button
-                              type="button"
-                              className="button button-primary"
-                              disabled={busy}
-                              onClick={() => change(source, dataset.id)}
-                            >
-                              Konfirmasi rollback dan jeda
-                            </button>
-                            <button
-                              type="button"
-                              className="button button-secondary"
-                              disabled={busy}
-                              onClick={() => setConfirm(undefined)}
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        ) : (
+                    {view.session.role === 'admin' &&
+                      active &&
+                      dataset.id !== active.id &&
+                      (confirm?.source === source.name &&
+                      confirm.dataset === dataset.id ? (
+                        <div className="settings-actions">
+                          <button
+                            type="button"
+                            className="button button-primary"
+                            disabled={busy}
+                            onClick={() => change(source, dataset.id)}
+                          >
+                            Konfirmasi rollback dan jeda
+                          </button>
                           <button
                             type="button"
                             className="button button-secondary"
                             disabled={busy}
-                            onClick={() =>
-                              setConfirm({
-                                source: source.name,
-                                dataset: dataset.id,
-                              })
-                            }
+                            onClick={() => setConfirm(undefined)}
                           >
-                            Pilih versi ini
+                            Batal
                           </button>
-                        ))}
-                    </article>
-                  ))}
-                </section>
-              )
-            })}
-            {view.session.role === 'admin' && (
-              <section className="settings-card">
-                <h2>Paket offline</h2>
-                {view.status.offline_import ? (
-                  <form className="settings-editor" onSubmit={upload}>
-                    <label>
-                      Paket advisori{' '}
-                      <input
-                        type="file"
-                        name="package"
-                        accept=".hsadv,application/octet-stream"
-                        disabled={busy}
-                        required
-                      />
-                    </label>
-                    <div className="settings-actions">
-                      <button
-                        type="submit"
-                        className="button button-primary"
-                        disabled={busy}
-                      >
-                        {busy ? 'Memproses…' : 'Verifikasi dan impor'}
-                      </button>
-                    </div>
-                  </form>
-                ) : (
-                  <p>
-                    Impor memerlukan kunci publik Ed25519 pada konfigurasi
-                    server.
-                  </p>
-                )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            setConfirm({
+                              source: source.name,
+                              dataset: dataset.id,
+                            })
+                          }
+                        >
+                          Pilih versi ini
+                        </button>
+                      ))}
+                  </article>
+                ))}
               </section>
-            )}
-          </>
-        )}
-      </main>
-    </div>
+            )
+          })}
+          {view.session.role === 'admin' && (
+            <section className="settings-card">
+              <h2>Paket offline</h2>
+              {view.status.offline_import ? (
+                <form className="settings-editor" onSubmit={upload}>
+                  <label>
+                    Paket advisori{' '}
+                    <input
+                      type="file"
+                      name="package"
+                      accept=".hsadv,application/octet-stream"
+                      disabled={busy}
+                      required
+                    />
+                  </label>
+                  <div className="settings-actions">
+                    <button
+                      type="submit"
+                      className="button button-primary"
+                      disabled={busy}
+                    >
+                      {busy ? 'Memproses…' : 'Verifikasi dan impor'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p>
+                  Impor memerlukan kunci publik Ed25519 pada konfigurasi server.
+                </p>
+              )}
+            </section>
+          )}
+        </>
+      )}
+    </AdminLayout>
   )
 }

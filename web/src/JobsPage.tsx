@@ -9,6 +9,7 @@ import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
+import AdminLayout from './AdminLayout'
 
 type Schema = components['schemas']
 type Job = Schema['Job']
@@ -150,173 +151,160 @@ export default function JobsPage() {
   const canWrite = session?.role === 'admin' || session?.role === 'operator'
 
   return (
-    <div className="account-shell">
-      <header className="account-header">
-        <a href="/" className="account-brand">
-          HeemalScan
-        </a>
-        <a href="/masuk" className="account-link">
-          Akun
-        </a>
-      </header>
-      <main className="settings-main">
-        <h1>Pekerjaan</h1>
-        {access === 'loading' && <p role="status">Memuat antrean…</p>}
-        {access === 'login' && (
+    <AdminLayout page="jobs">
+      <h1>Pekerjaan</h1>
+      {access === 'loading' && <p role="status">Memuat antrean…</p>}
+      {access === 'login' && (
+        <p>
+          <a className="account-link" href="/masuk">
+            Masuk
+          </a>{' '}
+          untuk melihat pekerjaan pada target Anda.
+        </p>
+      )}
+      {access === 'inactive' && (
+        <p role="status">
+          Antrean tersedia pada dashboard HTTPS dengan PostgreSQL
+          terkonfigurasi.
+        </p>
+      )}
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="settings-notice" role="status">
+          {notice}
+        </p>
+      )}
+      {access === 'ready' && (
+        <>
           <p>
-            <a className="account-link" href="/masuk">
-              Masuk
-            </a>{' '}
-            untuk melihat pekerjaan pada target Anda.
+            Mesin pemindaian belum terhubung. Status di sini menampilkan
+            pengiriman dan penanganan pekerjaan.
           </p>
-        )}
-        {access === 'inactive' && (
-          <p role="status">
-            Antrean tersedia pada dashboard HTTPS dengan PostgreSQL
-            terkonfigurasi.
-          </p>
-        )}
-        {error && (
-          <p className="settings-error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="settings-notice" role="status">
-            {notice}
-          </p>
-        )}
-        {access === 'ready' && (
-          <>
-            <p>
-              Mesin pemindaian belum terhubung. Status di sini menampilkan
-              pengiriman dan penanganan pekerjaan.
-            </p>
-            {canWrite && (
-              <section className="settings-card">
-                <h2>Antrekan pekerjaan</h2>
-                {!active.length ? (
-                  <p>Belum ada target aktif yang dapat dipilih.</p>
-                ) : (
-                  <form className="settings-editor" onSubmit={queue}>
-                    <label>
-                      Target
-                      <select
-                        value={target}
-                        required
-                        disabled={busy}
-                        onChange={(event) => setTarget(event.target.value)}
-                      >
-                        <option value="">Pilih target</option>
-                        {active.map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      Profil
-                      <select
-                        value={profile}
-                        disabled={busy}
-                        onChange={(event) =>
-                          setProfile(
-                            event.target.value === 'full' ? 'full' : 'quick',
-                          )
-                        }
-                      >
-                        <option value="quick">Cepat</option>
-                        <option value="full">Lengkap</option>
-                      </select>
-                    </label>
-                    <div>
-                      <button
-                        type="submit"
-                        disabled={busy}
-                        className="button button-primary"
-                      >
-                        Antrekan
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </section>
-            )}
+          {canWrite && (
             <section className="settings-card">
-              <h2>Riwayat pekerjaan</h2>
+              <h2>Antrekan pekerjaan</h2>
+              {!active.length ? (
+                <p>Belum ada target aktif yang dapat dipilih.</p>
+              ) : (
+                <form className="settings-editor" onSubmit={queue}>
+                  <label>
+                    Target
+                    <select
+                      value={target}
+                      required
+                      disabled={busy}
+                      onChange={(event) => setTarget(event.target.value)}
+                    >
+                      <option value="">Pilih target</option>
+                      {active.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Profil
+                    <select
+                      value={profile}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setProfile(
+                          event.target.value === 'full' ? 'full' : 'quick',
+                        )
+                      }
+                    >
+                      <option value="quick">Cepat</option>
+                      <option value="full">Lengkap</option>
+                    </select>
+                  </label>
+                  <div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="button button-primary"
+                    >
+                      Antrekan
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
+          )}
+          <section className="settings-card">
+            <h2>Riwayat pekerjaan</h2>
+            <button
+              type="button"
+              disabled={busy}
+              className="button button-secondary"
+              onClick={() => void update()}
+            >
+              Perbarui daftar
+            </button>
+            {!page?.items.length && <p>Belum ada pekerjaan.</p>}
+            {page?.items.map((job) => (
+              <article className="settings-audit" key={job.id}>
+                <h3>
+                  {targets.find((item) => item.id === job.target_id)?.name ??
+                    job.target_id}
+                </h3>
+                <p>
+                  {labels[job.status]} ·{' '}
+                  {job.origin === 'offline_schedule'
+                    ? 'Jadwal lokal agent'
+                    : job.origin === 'upload'
+                      ? 'Upload dashboard'
+                      : 'Antrean pusat'}
+                  {(job.status === 'queued' || job.status === 'running') &&
+                  job.cancel_requested
+                    ? ' · Pembatalan diminta'
+                    : ''}
+                </p>
+                <p>
+                  <time dateTime={job.created_at}>
+                    {formatDate(job.created_at)}
+                  </time>
+                  {' · '}
+                  {job.files_processed.toLocaleString('id-ID')} file diperiksa
+                  {job.error_code === 'scanner_unavailable'
+                    ? ' · Mesin scan belum tersedia'
+                    : job.error_code
+                      ? ` · ${job.error_code}`
+                      : ''}
+                </p>
+                {canWrite &&
+                  !job.cancel_requested &&
+                  (job.status === 'queued' || job.status === 'running') && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="button button-secondary"
+                      onClick={() =>
+                        void submit(`jobs/${job.id}/cancel`, `cancel/${job.id}`)
+                      }
+                    >
+                      Minta pembatalan
+                    </button>
+                  )}
+              </article>
+            ))}
+            {page?.next_cursor && (
               <button
                 type="button"
                 disabled={busy}
                 className="button button-secondary"
-                onClick={() => void update()}
+                onClick={() => void update(page.next_cursor)}
               >
-                Perbarui daftar
+                Muat berikutnya
               </button>
-              {!page?.items.length && <p>Belum ada pekerjaan.</p>}
-              {page?.items.map((job) => (
-                <article className="settings-audit" key={job.id}>
-                  <h3>
-                    {targets.find((item) => item.id === job.target_id)?.name ??
-                      job.target_id}
-                  </h3>
-                  <p>
-                    {labels[job.status]} ·{' '}
-                    {job.origin === 'offline_schedule'
-                      ? 'Jadwal lokal agent'
-                      : job.origin === 'upload'
-                        ? 'Upload dashboard'
-                        : 'Antrean pusat'}
-                    {(job.status === 'queued' || job.status === 'running') &&
-                    job.cancel_requested
-                      ? ' · Pembatalan diminta'
-                      : ''}
-                  </p>
-                  <p>
-                    <time dateTime={job.created_at}>
-                      {formatDate(job.created_at)}
-                    </time>
-                    {' · '}
-                    {job.files_processed.toLocaleString('id-ID')} file diperiksa
-                    {job.error_code === 'scanner_unavailable'
-                      ? ' · Mesin scan belum tersedia'
-                      : job.error_code
-                        ? ` · ${job.error_code}`
-                        : ''}
-                  </p>
-                  {canWrite &&
-                    !job.cancel_requested &&
-                    (job.status === 'queued' || job.status === 'running') && (
-                      <button
-                        type="button"
-                        disabled={busy}
-                        className="button button-secondary"
-                        onClick={() =>
-                          void submit(
-                            `jobs/${job.id}/cancel`,
-                            `cancel/${job.id}`,
-                          )
-                        }
-                      >
-                        Minta pembatalan
-                      </button>
-                    )}
-                </article>
-              ))}
-              {page?.next_cursor && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="button button-secondary"
-                  onClick={() => void update(page.next_cursor)}
-                >
-                  Muat berikutnya
-                </button>
-              )}
-            </section>
-          </>
-        )}
-      </main>
-    </div>
+            )}
+          </section>
+        </>
+      )}
+    </AdminLayout>
   )
 }

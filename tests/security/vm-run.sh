@@ -68,6 +68,10 @@ vm 'if ! command -v pg_config >/dev/null; then sudo apt-get update -qq && (sudo 
 
 tar -C "$fixtures" -cf - . | vm 'mkdir -p ~/fixtures && tar -C ~/fixtures -xf -'
 tar -C "$repo/tests/security" -cf - . | vm 'mkdir -p ~/tests-security && tar -C ~/tests-security -xf -'
-vm 'sudo bash ~/tests-security/run.sh ~/fixtures'
+online=
+if [[ -n ${HEEMALSCAN_TEST_ONLINE_ADVISORIES:-} ]]; then
+    online="HEEMALSCAN_TEST_ONLINE_ADVISORIES=$HEEMALSCAN_TEST_ONLINE_ADVISORIES"
+fi
+vm "sudo env $online bash ~/tests-security/run.sh ~/fixtures"
 vm 'sudo systemctl poweroff' || true
 status=0

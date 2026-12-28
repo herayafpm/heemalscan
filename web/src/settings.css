@@ -237,6 +237,35 @@
   font-weight: normal;
 }
 
+@media (prefers-color-scheme: dark) {
+  .settings-main input:not([type='checkbox']):not([type='file']),
+  .settings-main select,
+  .settings-main textarea,
+  .inventory-table-wrap,
+  .upload-preview,
+  .settings-main > p[role='status'] {
+    background: var(--surface-soft);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .inventory-table th {
+    background: #173328;
+    color: var(--muted);
+  }
+  .inventory-table td,
+  .inventory-table th {
+    border-color: var(--line);
+  }
+  .inventory-table tbody tr:hover td {
+    background: #163026;
+  }
+  .settings-notice {
+    background: #163828;
+    border-color: #2a5a43;
+    color: #bde8cd;
+  }
+}
+
 @media (max-width: 640px) {
   .settings-main {
     padding-top: 22px;

@@ -408,6 +408,41 @@
   }
 }
 
+@media (prefers-color-scheme: dark) {
+  .account-shell {
+    background: var(--bg);
+  }
+  .account-content {
+    background:
+      radial-gradient(
+        circle at 88% 4%,
+        rgba(31, 76, 58, 0.45),
+        transparent 24rem
+      ),
+      var(--surface);
+  }
+  .account-card {
+    background: var(--surface);
+    border-color: var(--line);
+  }
+  .account-form input,
+  .account-form select {
+    background: var(--surface-soft);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .account-form input:focus,
+  .account-form select:focus {
+    background: var(--surface);
+  }
+  .totp-secret,
+  .recovery-list li {
+    background: var(--surface-soft);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+}
+
 @media (max-width: 560px) {
   .account-header {
     padding: 14px 18px;

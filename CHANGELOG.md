@@ -2,6 +2,22 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.3.2] - 2026-12-28
+
+### English
+
+- Added the new HeemalScan brand icon (shield-H with scan frame) across the web dashboard, favicon, Apple touch icon, landing page, and documentation icon.
+- Refreshed the GitHub Pages landing page with bilingual content, hero, screenshots, architecture, installation, live catalog metadata, and a new 1280×640 social preview image.
+- Enriched release SBOMs with npm license metadata from installed package manifests while keeping Go module license fields as `NOASSERTION` unless declared by the source.
+- Published the latest signed Aprensec catalog and landing page together on GitHub Pages, with stable catalog URLs and SHA256SUMS.
+
+### Bahasa Indonesia
+
+- Menambahkan icon merek HeemalScan baru (perisai-H dengan bingkai pindai) di dasbor web, favicon, Apple touch icon, halaman landasan, dan icon dokumentasi.
+- Memperbarui halaman landasan GitHub Pages dengan konten dwibahasa, hero, tangkapan layar, arsitektur, instalasi, metadata katalog live, dan gambar social preview 1280×640 baru.
+- Memperkaya SBOM rilis dengan metadata lisensi npm dari manifest paket terpasang, sementara lisensi modul Go tetap `NOASSERTION` kecuali dinyatakan sumber.
+- Menerbitkan katalog Aprensec bertanda tangan terbaru dan halaman landasan bersama-sama di GitHub Pages, dengan URL katalog stabil dan SHA256SUMS.
+
 ## [0.3.1] - 2026-12-28
 
 ### English

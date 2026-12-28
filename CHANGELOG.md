@@ -2,6 +2,24 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [Unreleased]
+
+### English
+
+- Added SBOM validation against upstream CycloneDX 1.5 and SPDX 2.3 JSON schemas (`npm run sbom:validate`) and Go module license detection from local module caches.
+- Added reproducible test scripts for RPM container install/uninstall, Fedora VM RPM lifecycle, fresh-VM APT upgrade, and ARM64 QEMU smoke; added a native ARM64 CI job on `ubuntu-26.04-arm` and an RPM container check in the release gate.
+- Added an encrypted signing-key backup script and a key backup/rotation/emergency runbook.
+- Added a security RFC for Git repository and commit-history integration (not implemented yet).
+- Documented the Fedora 43 VM lifecycle validation under SELinux enforcing.
+
+### Bahasa Indonesia
+
+- Menambahkan validasi SBOM terhadap skema JSON resmi CycloneDX 1.5 dan SPDX 2.3 (`npm run sbom:validate`) serta deteksi lisensi modul Go dari cache modul lokal.
+- Menambahkan skrip uji reproducible untuk instalasi/uninstall RPM di container, lifecycle RPM VM Fedora, upgrade APT VM baru, dan smoke ARM64 QEMU; menambahkan job CI ARM64 native pada `ubuntu-26.04-arm` serta pemeriksaan container RPM di release gate.
+- Menambahkan skrip backup kunci penandatanganan terenkripsi serta runbook backup/rotasi/darurat kunci.
+- Menambahkan RFC keamanan untuk integrasi repositori Git dan riwayat commit (belum diimplementasikan).
+- Mendokumentasikan validasi lifecycle VM Fedora 43 dengan SELinux enforcing.
+
 ## [0.3.2] - 2026-12-28
 
 ### English

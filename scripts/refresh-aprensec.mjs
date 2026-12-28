@@ -85,7 +85,9 @@ function jsonOutput(output, label) {
   try {
     return JSON.parse(output)
   } catch (error) {
-    throw new Error(`Keluaran JSON ${label} tidak valid: ${error.message}`)
+    throw new Error(`Keluaran JSON ${label} tidak valid: ${error.message}`, {
+      cause: error,
+    })
   }
 }
 

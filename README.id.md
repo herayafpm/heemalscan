@@ -23,7 +23,7 @@ HeemalScan adalah **platform keamanan self-hosted** untuk memindai file dan dire
 - **Deteksi berlapis.** Heuristik aturan untuk PHP, JavaScript/TypeScript, dan Python; deteksi secret; inspeksi arsip (ZIP/TAR, `docker save`, layout OCI); katalog signature hash; serta aturan pola lintas baris.
 - **Inventaris dan pengelolaan kerentanan.** Inventaris dependency dan runtime (termasuk modul Go), pencocokan advisori Packagist, PyPI, npm, dan Go, advisori paket OCI Ubuntu 26.04 (OVAL/USN), rencana perbaikan, tenggat, penerimaan risiko, dan verifikasi sesudah upgrade.
 - **Respons yang tetap terkendali.** Karantina dengan pemulihan, whitelist, penghapusan, dan jejak audit; mode observasi sebelum karantina otomatis; RBAC dan MFA dengan cakupan target.
-- **Siap dioperasikan.** Paket `.deb` native untuk Ubuntu Server 26.04 LTS, backup terenkripsi dengan restore, upgrade bertanda tangan dengan rollback, paket pembaruan bertanda tangan, serta notifikasi email/webhook keluar.
+- **Siap dioperasikan.** Paket `.deb` native untuk Ubuntu Server 26.04 LTS dan Debian 13 pada amd64 dan arm64, repositori APT bertanda tangan, SBOM rilis (CycloneDX dan SPDX), backup terenkripsi dengan restore, upgrade bertanda tangan dengan rollback, paket pembaruan dan katalog hash malware CC0 bertanda tangan, serta notifikasi email/webhook keluar.
 - **Tanpa ketergantungan tersembunyi pada dasbor.** Tidak ada CDN, font jarak jauh, atau analytics di dasbor. Frontend statis disertakan ke dalam binary server Go.
 
 ## Tangkapan layar
@@ -163,18 +163,18 @@ HeemalScan adalah produk keamanan, sehingga batas kepercayaannya didokumentasika
 - **Integritas:** paket aturan/pembaruan bertanda tangan, backup `age` terenkripsi dengan manifest SHA-256, upgrade bertanda tangan dengan snapshot pra-upgrade, dan kunci lisensi Ed25519 yang tetap di sisi penerbit.
 - **Penanganan data:** nilai secret disamarkan pada bukti dan log; source code lengkap tetap di host agent dan hanya bukti minimum yang disinkronkan; upload dasbor memakai staging privat; dasbor tidak memuat analytics atau aset runtime pihak ketiga.
 
-Beberapa batas memang dinyatakan terbuka: karantina tidak menghentikan proses yang sudah berjalan, audit tingkat aplikasi tidak kebal manipulasi oleh administrator database, dan katalog hash malware bawaan tidak berisi hash malware nyata sampai sumber terverifikasi diimpor (termasuk feed Aprensec gratis berlisensi CC0-1.0 lewat `catalog fetch`). Lihat [panduan arsitektur](docs/ARCHITECTURE.md) dan [catatan validasi](docs/VALIDATION.md) untuk detailnya.
+Beberapa batas memang dinyatakan terbuka: karantina tidak menghentikan proses yang sudah berjalan, audit tingkat aplikasi tidak kebal manipulasi oleh administrator database, dan katalog hash bawaan repository tidak berisi hash malware nyata; rilis melampirkan katalog bertanda tangan dari feed Aprensec gratis berlisensi CC0-1.0, dan operator dapat mengimpor sumber terverifikasi sendiri dengan `catalog add` atau `catalog fetch`. Lihat [panduan arsitektur](docs/ARCHITECTURE.md) dan [catatan validasi](docs/VALIDATION.md) untuk detailnya.
 
 Untuk melaporkan kerentanan, ikuti [SECURITY.md](SECURITY.md) dan hindari membuka issue publik yang memuat detail eksploitasi.
 
 ## Status proyek
 
-- **Versi:** `0.2.0` (implementasi MVP yang mencakup HS001–HS036).
-- **Tervalidasi pada:** VM dan WSL Ubuntu 26.04 LTS amd64, mencakup lifecycle paket, backup/restore, upgrade/rollback, scan paralel, binary uji Go dengan race detector, suite keamanan HS026, dan pembaruan advisori OVAL daring. Lihat [docs/VALIDATION.md](docs/VALIDATION.md) untuk bukti dan celah yang tersisa.
+- **Versi:** `0.3.0` (implementasi MVP yang mencakup HS001–HS036).
+- **Tervalidasi pada:** build dan VM Ubuntu 26.04 LTS amd64/arm64 serta Debian 13 amd64, mencakup lifecycle paket, backup/restore, upgrade/rollback, scan paralel, binary uji Go dengan race detector, suite keamanan HS026, dan pembaruan advisori OVAL daring. Lihat [docs/VALIDATION.md](docs/VALIDATION.md) untuk bukti dan celah yang tersisa.
 - **Keterbatasan yang diketahui:**
-  - Jalur impor/distribusi katalog signature hash sudah siap, termasuk `catalog fetch` untuk feed Aprensec gratis berlisensi CC0-1.0, tetapi katalog bawaan belum berisi hash malware nyata; fixture memakai hash sintetis.
+  - Jalur impor/distribusi katalog signature hash sudah siap, termasuk `catalog fetch` dan katalog rilis bertanda tangan untuk feed Aprensec gratis berlisensi CC0-1.0, tetapi katalog bawaan di repository tidak berisi hash malware nyata; fixture memakai hash sintetis.
   - Pembaruan advisori daring bersifat opt-in dan membutuhkan akses jaringan; paket offline bertanda tangan juga didukung.
-  - Satu instalasi pusat melayani satu organisasi; ARM64 dan distribusi Linux lain berada di luar MVP.
+  - Satu instalasi pusat melayani satu organisasi; Ubuntu 26.04 (amd64/arm64) dan Debian 13 (amd64) menjadi target tervalidasi, sedangkan distribusi Linux lain tetap di luar MVP.
 
 ## Berkontribusi
 

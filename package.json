@@ -1,6 +1,6 @@
 {
   "name": "heemalscan",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
   "workspaces": [
@@ -16,9 +16,12 @@
     "dev:server": "go run ./cmd/server",
     "build": "node scripts/tasks.mjs build",
     "build:linux": "node scripts/tasks.mjs build-linux",
+    "build:linux:arm64": "node scripts/tasks.mjs build-linux-arm64",
     "package:deb": "bash scripts/build-deb.sh",
+    "package:deb:arm64": "bash scripts/build-deb.sh arm64",
     "build:issuer": "node scripts/tasks.mjs build-issuer",
     "build:issuer:linux": "node scripts/tasks.mjs build-issuer-linux",
+    "build:issuer:linux:arm64": "node scripts/tasks.mjs build-issuer-linux-arm64",
     "build:web": "npm run build --workspace @heemalscan/web",
     "lint": "node scripts/tasks.mjs lint",
     "format": "node scripts/tasks.mjs format",
@@ -28,6 +31,8 @@
     "check": "node scripts/tasks.mjs check",
     "api:generate": "node scripts/api-types.mjs",
     "api:check": "node scripts/api-types.mjs --check",
+    "sbom": "node scripts/sbom.mjs --out dist/sbom dist/linux-amd64 dist/linux-arm64 dist/issuer/linux-amd64 dist/issuer/linux-arm64",
+    "apt:repo": "node scripts/apt-repo.mjs",
     "db:migrate": "node scripts/migrate.mjs"
   },
   "devDependencies": {

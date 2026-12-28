@@ -330,7 +330,7 @@ Status complete. Admins configure HMAC-SHA256-signed HTTPS webhook channels and 
 
 ## Outside the MVP gate
 
-In-depth AST/data-flow analysis, additional language parsers, all lockfile formats, general combined-filesystem analysis, image OS package advisories for other distributions, running-container scanning, full OS audit, active websites, multi-tenant SaaS, ARM64 installer, Git integration, SSO, billing, and automatic remediation are follow-up backlog.
+In-depth AST/data-flow analysis, additional language parsers, all lockfile formats, general combined-filesystem analysis, image OS package advisories for other distributions, running-container scanning, full OS audit, active websites, multi-tenant SaaS, Linux distributions beyond Ubuntu 26.04/Debian 13, Git repository and commit-history integration, SSO, billing, and automatic remediation are follow-up backlog.
 
 ## Checklist before the first feature code
 

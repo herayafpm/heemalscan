@@ -16,8 +16,8 @@ for command in qemu-system-x86_64 qemu-img cloud-localds ssh ssh-keygen tar; do
     command -v "$command" >/dev/null || { echo "Perintah tidak tersedia: $command" >&2; exit 2; }
 done
 [[ -r /dev/kvm ]] || { echo 'KVM tidak tersedia.' >&2; exit 2; }
-for file in dist/deb/heemalscan-server_0.2.0_amd64.deb dist/deb/heemalscan-agent_0.2.0_amd64.deb \
-    dist/issuer/linux-amd64/heemalscan-license-issuer; do
+for file in dist/deb/heemalscan-server_0.3.0_amd64.deb dist/deb/heemalscan-agent_0.3.0_amd64.deb \
+    dist/issuer/linux-amd64/heemalscan-license-issuer dist/issuer/linux-amd64/heemalscan-update-package; do
     [[ -f "$repo/$file" ]] || { echo "Bangun artefak dulu: $file" >&2; exit 2; }
 done
 if [[ -n $fixtures ]]; then
@@ -72,7 +72,7 @@ done
 "$ready" || { echo 'VM tidak siap dalam 10 menit.' >&2; exit 1; }
 vm 'head -n 1 /etc/os-release; uname -r; psql --version'
 
-files=(tests/packaging dist/deb dist/issuer/linux-amd64/heemalscan-license-issuer)
+files=(tests/packaging dist/deb dist/issuer/linux-amd64/heemalscan-license-issuer dist/issuer/linux-amd64/heemalscan-update-package)
 tar -C "$repo" -cf - "${files[@]}" | vm 'mkdir -p ~/hs && tar -C ~/hs -xf -'
 upgrade=
 if [[ -n $fixtures ]]; then
@@ -84,7 +84,7 @@ fi
 backup=
 if [[ ${HEEMALSCAN_TEST_BACKUP:-} == 1 ]]; then backup='HEEMALSCAN_TEST_BACKUP=1'; fi
 vm "cd ~/hs && sudo env $upgrade $backup bash tests/packaging/lifecycle.sh --disposable-vm \
-    dist/deb/heemalscan-server_0.2.0_amd64.deb dist/deb/heemalscan-agent_0.2.0_amd64.deb \
-    dist/issuer/linux-amd64/heemalscan-license-issuer"
+    dist/deb/heemalscan-server_0.3.0_amd64.deb dist/deb/heemalscan-agent_0.3.0_amd64.deb \
+    dist/issuer/linux-amd64/heemalscan-license-issuer dist/issuer/linux-amd64/heemalscan-update-package"
 vm 'sudo systemctl poweroff' || true
 status=0

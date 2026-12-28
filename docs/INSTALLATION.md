@@ -2,15 +2,15 @@
 
 > **Bahasa Indonesia** | [English](en/INSTALLATION.md)
 
-Paket pusat dan agent ditujukan untuk Ubuntu Server 26.04 LTS amd64 dengan systemd, cgroup v2 (`cpu`, `memory`, `pids`) dan Landlock ABI 6. Pusat membutuhkan PostgreSQL 15 atau lebih baru. Setiap volume paket dan state memerlukan setidaknya 1 GiB dan 10% ruang kosong. Rencanakan ruang terpisah untuk PostgreSQL, upload, dan karantina sesuai kuota. [Rilis Ubuntu 26.04](https://documentation.ubuntu.com/release-notes/26.04/)
+Paket pusat dan agent ditujukan untuk Ubuntu Server 26.04 LTS dan Debian 13 pada amd64 dan arm64 dengan systemd, cgroup v2 (`cpu`, `memory`, `pids`) dan Landlock ABI 6. Pusat membutuhkan PostgreSQL 15 atau lebih baru. Setiap volume paket dan state memerlukan setidaknya 1 GiB dan 10% ruang kosong. Rencanakan ruang terpisah untuk PostgreSQL, upload, dan karantina sesuai kuota. [Rilis Ubuntu 26.04](https://documentation.ubuntu.com/release-notes/26.04/)
 
 ## Siapkan paket
 
-Gunakan artefak dari kanal distribusi tepercaya. Cocokkan `SHA256SUMS` yang diterima melalui kanal itu. Rilis GitHub untuk tag `v*` menyertakan paket `.deb`, binary penerbit Linux amd64, `LICENSE`, `NOTICE`, `SHA256SUMS`, signature Sigstore `SHA256SUMS.sigstore.json`, dan attestation provenance GitHub sebagai aset rilis yang dibangun oleh workflow [`release.yml`](../.github/workflows/release.yml). Untuk build internal, jalankan `npm run build:linux` lalu `npm run package:deb` pada Linux dengan Node.js dan `dpkg-deb`. Hasil ada di `dist/deb`. Versi aplikasi `0.2.0` menjadi versi Debian `0.2.0`.
+Gunakan artefak dari kanal distribusi tepercaya. Cocokkan `SHA256SUMS` yang diterima melalui kanal itu. Rilis GitHub untuk tag `v*` menyertakan paket `.deb` amd64 dan arm64, binary penerbit Linux amd64, `LICENSE`, `NOTICE`, SBOM CycloneDX dan SPDX, katalog hash Aprensec bertanda tangan (`heemalscan-malware-hashes.hsupdate`), metadata feed, kunci publik `heemalscan-update-1.pem`, keyring APT, `SHA256SUMS`, signature Sigstore `SHA256SUMS.sigstore.json`, dan attestation provenance GitHub sebagai aset rilis yang dibangun oleh workflow [`release.yml`](../.github/workflows/release.yml). Untuk build internal, jalankan `npm run build:linux` lalu `npm run package:deb` pada Linux dengan Node.js dan `dpkg-deb`. Untuk arm64 jalankan `npm run build:linux:arm64` dan `npm run package:deb:arm64`. Hasil ada di `dist/deb` (amd64) dan `dist/deb-arm64` (arm64). Versi aplikasi `0.3.0` menjadi versi Debian `0.3.0`. SBOM rilis dibuat dengan `npm run sbom` dan ditulis ke `dist/sbom/`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.2.0_amd64.deb
+sudo apt install ./heemalscan-server_0.3.0_amd64.deb
 ```
 
 Verifikasi tanda tangan Sigstore dan attestation provenance (memerlukan `cosign` dan GitHub CLI):
@@ -20,8 +20,26 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
-gh attestation verify heemalscan-server_0.2.0_amd64.deb --repo herayafpm/heemalscan
+gh attestation verify heemalscan-server_0.3.0_amd64.deb --repo herayafpm/heemalscan
 ```
+
+SBOM rilis tersedia sebagai `heemalscan-0.3.0.cdx.json` (CycloneDX 1.5) dan `heemalscan-0.3.0.spdx.json` (SPDX 2.3). Keduanya mencantumkan modul Go yang tertaut ke binary rilis beserta paket npm yang dikunci di `package-lock.json`.
+
+### Repositori APT
+
+Rilis juga dipublikasikan ke repositori APT di `https://herayafpm.github.io/heemalscan` untuk `amd64` dan `arm64`. Kunci arsip tersedia di `heemalscan-archive-keyring.asc` pada halaman tersebut dan di aset rilis.
+
+```sh
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://herayafpm.github.io/heemalscan/heemalscan-archive-keyring.asc |
+  sudo gpg --dearmor -o /etc/apt/keyrings/heemalscan.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/heemalscan.gpg] https://herayafpm.github.io/heemalscan stable main' |
+  sudo tee /etc/apt/sources.list.d/heemalscan.list
+sudo apt update
+sudo apt install heemalscan-server heemalscan-agent
+```
+
+Repositori hanya memuat rilis terbaru dan dapat diverifikasi dengan kunci tersebut; paket `.deb` individual tetap tersedia di setiap aset rilis GitHub.
 
 Pemasangan menyediakan binary, akun layanan, direktori privat, dan unit systemd. Admin memulai layanan setelah penyiapan. Paket pusat memakai database yang dipilih admin.
 
@@ -65,7 +83,7 @@ Buka `https://127.0.0.1:8080/siapkan`, masukkan token sekali pakai, buat kata sa
 Gunakan prosedur yang sama pada host pusat untuk standalone. Dalam mode multi-VPS, jalankan langkah berikut pada masing-masing VPS.
 
 ```sh
-sudo apt install ./heemalscan-agent_0.2.0_amd64.deb
+sudo apt install ./heemalscan-agent_0.3.0_amd64.deb
 sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
 sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
 ```
@@ -100,11 +118,12 @@ Jika backup terjadwal sudah aktif, mulai kembali timer setelah pemasangan ulang.
 
 ## Jalankan uji paket
 
-Siapkan VM Ubuntu 26.04 amd64 baru dengan PostgreSQL, Python 3, dan curl. Salin kedua `.deb`, binary Linux `heemalscan-license-issuer`, dan isi `tests/packaging/` ke VM. Uji membuat database fixture, menerbitkan lisensi trial sementara, menjalankan systemd, dan mencoba remove serta purge. Gunakan VM yang memang disiapkan untuk dibuang.
+Siapkan VM Ubuntu 26.04 atau Debian 13 amd64 baru dengan PostgreSQL, Python 3, dan curl. Salin kedua `.deb`, binary Linux `heemalscan-license-issuer` dan `heemalscan-update-package`, serta isi `tests/packaging/` ke VM. Uji membuat database fixture, menerbitkan lisensi trial sementara, mengimpor katalog signature sintetis bertanda tangan, menjalankan systemd, dan mencoba remove serta purge. Gunakan VM yang memang disiapkan untuk dibuang.
 
 ```sh
 sudo bash lifecycle.sh --disposable-vm \
-  heemalscan-server_0.2.0_amd64.deb \
-  heemalscan-agent_0.2.0_amd64.deb \
-  heemalscan-license-issuer
+  heemalscan-server_0.3.0_amd64.deb \
+  heemalscan-agent_0.3.0_amd64.deb \
+  heemalscan-license-issuer \
+  heemalscan-update-package
 ```

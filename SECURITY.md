@@ -8,8 +8,8 @@
 
 | Version | Status |
 | --- | --- |
-| `0.2.x` (`0.2.0` and subsequent `0.2.x` releases) | Supported |
-| `0.1.x` and older releases | Not supported |
+| `0.3.x` (`0.3.0` and subsequent `0.3.x` releases) | Supported |
+| `0.2.x` and older releases | Not supported |
 
 ### Reporting a vulnerability
 
@@ -66,8 +66,8 @@ for the full model and test coverage.
 
 | Versi | Status |
 | --- | --- |
-| `0.2.x` (`0.2.0` dan rilis `0.2.x` berikutnya) | Didukung |
-| `0.1.x` dan rilis lama lainnya | Tidak didukung |
+| `0.3.x` (`0.3.0` dan rilis `0.3.x` berikutnya) | Didukung |
+| `0.2.x` dan rilis lama lainnya | Tidak didukung |
 
 ### Melaporkan kerentanan
 

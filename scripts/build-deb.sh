@@ -2,8 +2,10 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "$0")/.."
-input=$(realpath dist/linux-amd64)
-output=$(realpath -m dist/deb)
+arch=${1:-amd64}
+case "$arch" in amd64|arm64) ;; *) echo 'Arsitektur harus amd64 atau arm64.' >&2; exit 2 ;; esac
+input=$(realpath "dist/linux-$arch")
+output=$(realpath -m "$(if [[ "$arch" == amd64 ]]; then echo dist/deb; else echo dist/deb-$arch; fi)")
 source_dir=$(realpath packaging/deb)
 for command in node dpkg dpkg-deb sha256sum; do command -v "$command" >/dev/null; done
 (cd "$input"; sha256sum -c --strict SHA256SUMS)
@@ -13,10 +15,44 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+
     echo 'Versi aplikasi bukan SemVer.' >&2
     exit 1
 fi
+host_arch=$(dpkg --print-architecture)
+binary_value() {
+    local role=$1 flag=$2
+    if [[ "$arch" == "$host_arch" ]]; then
+        "$input/heemalscan-$role" "$flag"
+        return
+    fi
+    if command -v qemu-aarch64-static >/dev/null 2>&1; then
+        qemu-aarch64-static "$input/heemalscan-$role" "$flag"
+        return
+    fi
+    node --input-type=module - "$flag" <<'JS'
+import { readFileSync } from 'node:fs'
+const flag = process.argv[2]
+const [file, name] =
+  flag === '--protocol-version'
+    ? ['internal/agentlink/protocol.go', 'ProtocolVersion']
+    : ['internal/agentclient/spool.go', 'SpoolSchema']
+const match = readFileSync(file, 'utf8').match(
+  new RegExp(`const ${name}\\s*=\\s*(?:"([^"]+)"|([0-9]+))`),
+)
+if (!match) throw new Error(`Konstanta ${name} tidak ditemukan`)
+process.stdout.write(`${match[1] ?? match[2]}\n`)
+JS
+}
 for component in server agent; do
-    if ! "$input/heemalscan-$component" --version | grep -Fq "\"version\":\"$version\""; then
-        echo 'Jalankan npm run build:linux untuk versi aplikasi ini.' >&2
-        exit 1
+    if [[ "$arch" == "$host_arch" ]]; then
+        version_json=$("$input/heemalscan-$component" --version)
+        if [[ "$version_json" != *"\"version\":\"$version\""* ]]; then
+            echo "Jalankan build Linux $arch untuk versi aplikasi ini." >&2
+            exit 1
+        fi
+    elif command -v file >/dev/null; then
+        file_info=$(file -b "$input/heemalscan-$component")
+        if [[ "$file_info" != *'ARM aarch64'* ]]; then
+            echo "Binary $component bukan ELF ARM64." >&2
+            exit 1
+        fi
     fi
 done
 debian_version="${version/-/\~}"
@@ -48,7 +84,7 @@ for role in server agent; do
     install -m 0755 "$source_dir/backup-control" "$lib/backup-control"
     install -m 0755 "$input/heemalscan-upgrade" "$lib/upgrade"
     install -m 0755 "$source_dir/upgrade-control" "$lib/upgrade-control"
-    "$input/$name" --protocol-version > "$share/protocol-version"
+    binary_value "$role" --protocol-version > "$share/protocol-version"
     chmod 0644 "$share/protocol-version"
     install -m 0644 "$input/THIRD-PARTY-NOTICES.txt" "$stage/usr/share/doc/$name/copyright"
     install -m 0644 LICENSE "$stage/usr/share/doc/$name/LICENSE"
@@ -70,14 +106,14 @@ for role in server agent; do
         description='HeemalScan Linux agent, isolated worker and quarantine helper'
         install -m 0755 "$input/heemalscan-quarantine" "$stage/usr/bin/heemalscan-quarantine"
         install -m 0755 "$source_dir/agent/quarantine-launch" "$lib/quarantine-launch"
-        "$input/$name" --spool-version > "$share/spool-version"
+        binary_value "$role" --spool-version > "$share/spool-version"
         chmod 0644 "$share/spool-version"
     fi
     size=$(du -sk "$stage/usr" | cut -f1)
     cat > "$stage/DEBIAN/control" <<EOF
 Package: $name
 Version: $debian_version
-Architecture: amd64
+Architecture: $arch
 Section: admin
 Priority: optional
 Maintainer: HeemalScan <49826694+herayafpm@users.noreply.github.com>
@@ -85,7 +121,7 @@ Depends: $depends
 Installed-Size: $size
 Description: $description
 EOF
-    artifact="${name}_${debian_version}_amd64.deb"
+    artifact="${name}_${debian_version}_${arch}.deb"
     dpkg-deb --build --root-owner-group "$stage" "$work/$artifact"
     deb_files+=("$artifact")
 done

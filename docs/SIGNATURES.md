@@ -68,6 +68,19 @@ heemalscan-update-package catalog build --version 2026.12.28 --out catalog.txt \
 
 Perintah `catalog fetch` aman diulang: hash yang sudah tercatat dengan klasifikasi sama dilewati. Data yang diunduh tidak disimpan di repository; hanya registri dan katalog di sisi penerbit. Letakkan registri `own` sebelum `aprensec.hsreg` pada `catalog build` bila ingin menimpa klasifikasi feed untuk kasus tertentu, lalu kemas dan tandatangani katalog dengan `pack --kind signatures` seperti di atas. Periksa ulang ketentuan dan lisensi Aprensec secara berkala karena feed pihak ketiga dapat berubah format, lisensi, atau ketersediaan; kegagalan format akan ditolak oleh `catalog fetch`. Evaluasi false positive sebelum menaikkan kebijakan karantina.
 
+#### Katalog rilis dan otomatisasi
+
+`scripts/refresh-aprensec.mjs` menjalankan `catalog fetch`, `catalog build`, `pack --kind signatures`, dan `verify` dalam satu langkah. Skrip menerima `--out`, `--package`, `--private-key`, `--public-key`, `--key-id`, `--minimum-engine`, `--version`, `--serial`, dan `--url`; nilai dapat juga diberikan lewat `HEEMALSCAN_UPDATE_PACKAGE`, `HEEMALSCAN_UPDATE_SIGNING_KEY`, `HEEMALSCAN_UPDATE_PUBLIC_KEY`, `HEEMALSCAN_CATALOG_VERSION`, dan `HEEMALSCAN_MINIMUM_ENGINE`. Versi default diturunkan dari tanggal `listed_max` feed (`YYYY.M.D`) dan serial `YYYYMMDD`; hasilnya ditulis ke `aprensec.hsreg`, `malware-hashes.txt`, `malware-hashes.hsupdate`, `aprensec-catalog.json`, dan kunci publik `heemalscan-<key-id>.pem`.
+
+Workflow `Aprensec catalog refresh` berjalan harian pukul 05:15 UTC (setelah feed dibangun ulang) dan dapat dipicu manual. Workflow membangun `heemalscan-update-package`, menjalankan skrip dengan kunci privat `update-1` dari secret repositori, lalu mengunggah katalog bertanda tangan dan metadata sebagai artefak Actions selama 30 hari. Workflow `Release assets` juga menjalankan skrip yang sama pada saat rilis dan melampirkan `heemalscan-malware-hashes.hsupdate`, `heemalscan-malware-hashes.txt`, `heemalscan-malware-hashes.json`, serta `heemalscan-update-1.pem` ke aset rilis. Kunci publik `update-1` ada di `packaging/update-trust/update-1.pem`.
+
+```sh
+heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
+  --trust update-1=heemalscan-update-1.pem --engine 0.3.0
+```
+
+Pasang kunci publik `heemalscan-update-1.pem` sebagai `/etc/heemalscan-server/update-trust/update-1.pem` dan pada agent melalui `--update-trust update-1=...`, pastikan lisensi memiliki fitur `paid_rules`, lalu impor `.hsupdate` di menu **Pembaruan**. Pusat memeriksa serial yang meningkat dan versi katalog; artefak harian memakai versi berbasis waktu `YYYY.MMDD.<menit>` dan serial detik Unix agar tetap menaik saat dijalankan berulang pada hari yang sama.
+
 Penerbit menyimpan satu registri per sumber (`.hsreg`) di luar repository. Registri mencatat hash, kategori, severity, kode keluarga, dan kode sumber, serta komentar `#` untuk nomor kasus. Registri tidak dikirim ke pelanggan; katalog hanya memuat hash dan klasifikasinya.
 
 ```text
@@ -105,4 +118,4 @@ Hash hanya cocok dengan berkas yang identik. Katalog efektif untuk malware yang 
 
 ## Menerbitkan
 
-Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.2.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.
+Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.3.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.

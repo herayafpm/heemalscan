@@ -8,7 +8,7 @@
 
 | Version | Status |
 | --- | --- |
-| `0.1.x` (`0.1.0-dev` and subsequent `0.1.x` releases) | Supported |
+| `0.1.x` (`0.1.0` and subsequent `0.1.x` releases) | Supported |
 | Older or unreleased development snapshots | Not supported |
 
 ### Reporting a vulnerability
@@ -66,7 +66,7 @@ for the full model and test coverage.
 
 | Versi | Status |
 | --- | --- |
-| `0.1.x` (`0.1.0-dev` dan rilis `0.1.x` berikutnya) | Didukung |
+| `0.1.x` (`0.1.0` dan rilis `0.1.x` berikutnya) | Didukung |
 | Snapshot pengembangan lama atau yang belum dirilis | Tidak didukung |
 
 ### Melaporkan kerentanan

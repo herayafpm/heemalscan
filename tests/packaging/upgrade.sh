@@ -6,7 +6,7 @@ json_value() {
 
 sign_deb() {
     "$HEEMALSCAN_TEST_UPGRADE/heemalscan-update-package" pack --kind software --channel "$1-linux-amd64" \
-        --version "$2" --serial "$3" --minimum-engine 0.1.0-dev --released-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        --version "$2" --serial "$3" --minimum-engine 0.1.0 --released-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         --provenance integration/upgrade --key-id fixture --private-key "$work/update.key" --payload "$4" --out "$work/$5.hsupdate"
 }
 
@@ -24,8 +24,8 @@ exercise_upgrade() {
         install -d -m 0700 "$work/snapshots-$role"
         printf 'HEEMALSCAN_BACKUP_DIR=%s/snapshots-%s\nHEEMALSCAN_BACKUP_RECIPIENTS=%s\n' "$work" "$role" "$recipient" > "/etc/heemalscan-$role/backup.env"
     done
-    sign_deb server 0.1.0-dev 1 "$server_deb" previous-server
-    sign_deb agent 0.1.0-dev 1 "$agent_deb" previous-agent
+    sign_deb server 0.1.0 1 "$server_deb" previous-server
+    sign_deb agent 0.1.0 1 "$agent_deb" previous-agent
     sign_deb server 0.1.1-dev 2 "$HEEMALSCAN_TEST_UPGRADE/bad-migration.deb" bad-migration
     sign_deb server 0.1.1-dev 3 "$HEEMALSCAN_TEST_UPGRADE/next-server.deb" next-server
     sign_deb agent 0.1.1-dev 2 "$HEEMALSCAN_TEST_UPGRADE/next-agent.deb" next-agent
@@ -52,7 +52,7 @@ exercise_upgrade() {
     heemalscan-server-admin upgrade status > "$work/status.json"
     [[ $(json_value "$work/status.json" phase) == rolled_back ]]
     [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == "$base" ]]
-    [[ $(dpkg-query -W -f='${Version}' heemalscan-server) == 0.1.0~dev && ! -e "$server_state/.maintenance" ]]
+    [[ $(dpkg-query -W -f='${Version}' heemalscan-server) == 0.1.0 && ! -e "$server_state/.maintenance" ]]
     check_pending
     echo 'PASS: paket rusak ditolak dan kesalahan SQL memulihkan paket lama tanpa kehilangan antrean.'
 

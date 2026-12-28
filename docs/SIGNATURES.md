@@ -88,4 +88,4 @@ Hash hanya cocok dengan berkas yang identik. Katalog efektif untuk malware yang 
 
 ## Menerbitkan
 
-Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.1.0 diuji dikemas dan diverifikasi dengan kunci sementara. Build pengembangan melaporkan versi engine `0.1.0-dev`, yang menurut SemVer lebih rendah dari `0.1.0`; gunakan `--minimum-engine 0.1.0-dev` bila paket harus berjalan pada build tersebut.
+Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.1.0 diuji dikemas dan diverifikasi dengan kunci sementara. Build rilis melaporkan versi engine `0.1.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.

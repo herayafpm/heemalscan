@@ -99,6 +99,8 @@ Liveness memeriksa proses HTTP. Readiness memeriksa database dan antrean. Dashbo
 | npm run build:linux:arm64 | Build Linux arm64 |
 | npm run package:deb | Paket `.deb` amd64 dari `dist/linux-amd64` |
 | npm run package:deb:arm64 | Paket `.deb` arm64 dari `dist/linux-arm64` |
+| npm run package:rpm | Paket `.rpm` x86_64 dari `dist/linux-amd64` |
+| npm run package:rpm:aarch64 | Paket `.rpm` aarch64 dari `dist/linux-arm64` |
 | npm run sbom | SBOM CycloneDX/SPDX di `dist/sbom/` |
 | npm run build:issuer:linux | Build Linux amd64 untuk CLI penerbit, layanan aktivasi, dan pengubah paket |
 | npm run build:issuer:linux:arm64 | Build Linux arm64 untuk CLI penerbit, layanan aktivasi, dan pengubah paket |

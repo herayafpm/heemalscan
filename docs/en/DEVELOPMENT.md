@@ -99,6 +99,8 @@ Liveness checks the HTTP process. Readiness checks the database and queue. The d
 | npm run build:linux:arm64 | Linux arm64 build |
 | npm run package:deb | amd64 `.deb` package from `dist/linux-amd64` |
 | npm run package:deb:arm64 | arm64 `.deb` package from `dist/linux-arm64` |
+| npm run package:rpm | x86_64 `.rpm` package from `dist/linux-amd64` |
+| npm run package:rpm:aarch64 | aarch64 `.rpm` package from `dist/linux-arm64` |
 | npm run sbom | CycloneDX/SPDX SBOMs in `dist/sbom/` |
 | npm run build:issuer:linux | Linux amd64 build for the issuer CLI, activation service, and package modifier |
 | npm run build:issuer:linux:arm64 | Linux arm64 build for the issuer CLI, activation service, and package modifier |

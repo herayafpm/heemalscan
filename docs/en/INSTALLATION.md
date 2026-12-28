@@ -41,6 +41,17 @@ sudo apt install heemalscan-server heemalscan-agent
 
 The repository contains the latest release only and can be verified with that key; individual `.deb` packages remain available in every GitHub release.
 
+### RPM packages (Fedora/RHEL-compatible)
+
+Release assets also include `heemalscan-server` and `heemalscan-agent` RPM packages for `x86_64` and `aarch64`:
+
+```sh
+sudo dnf install ./heemalscan-server-0.3.2-1.x86_64.rpm \
+  ./heemalscan-agent-0.3.2-1.x86_64.rpm
+```
+
+Service names, system accounts, configuration directories, and binary paths match the Debian packages. Prepare PostgreSQL and TLS with the same steps above using the appropriate Fedora package locations. Package installation, account/directory creation, and binaries were tested in a Fedora 43 container; the full systemd lifecycle on a Fedora/RHEL VM has not been validated yet.
+
 Installation provides the binary, service account, private directories, and systemd units. The admin starts the service after setup. The central package uses the database chosen by the admin.
 
 ## Standalone central server

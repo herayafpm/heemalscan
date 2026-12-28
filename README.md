@@ -27,7 +27,7 @@ HeemalScan is a **self-hosted security platform** for scanning files and project
 - **Layered detection.** Rule-based heuristics for PHP, JavaScript/TypeScript, and Python; secret detection; archive inspection (ZIP/TAR, `docker save`, OCI layout); hash-signature catalogs; and cross-line pattern rules.
 - **Inventory and vulnerability management.** Dependency and runtime inventories (including Go modules), advisory matching for Packagist, PyPI, npm, and Go, Ubuntu 26.04 OCI package advisories (OVAL/USN), remediation plans, deadlines, risk acceptance, and post-upgrade verification.
 - **Response that stays under control.** Quarantine with restore, whitelist, delete, and audit trails; observation mode before automatic quarantine; target-scoped RBAC and MFA.
-- **Operable from day one.** Native `.deb` packages for Ubuntu Server 26.04 LTS and Debian 13 on amd64 and arm64, a signed APT repository, release SBOMs (CycloneDX and SPDX), encrypted backups with restore, signed upgrades with rollback, signed update packages and a signed CC0 malware-hash catalog, and outbound email/webhook notifications.
+- **Operable from day one.** Native `.deb` packages for Ubuntu Server 26.04 LTS and Debian 13 on amd64 and arm64, `.rpm` packages for Fedora/RHEL-compatible `x86_64` and `aarch64`, a signed APT repository, release SBOMs (CycloneDX and SPDX), encrypted backups with restore, signed upgrades with rollback, signed update packages and a signed CC0 malware-hash catalog, and outbound email/webhook notifications.
 - **No hidden dashboard dependencies.** No CDNs, remote fonts, or analytics in the dashboard. The static frontend is embedded in the Go server binary.
 
 ## Screenshots
@@ -178,7 +178,7 @@ To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and avoid op
 - **Known limitations:**
   - The hash-signature catalog import/distribution path is ready, including `catalog fetch` and a signed release catalog for the free CC0-1.0 Aprensec feed, but the bundled catalog inside the repository contains no real malware hashes; fixtures use synthetic hashes.
   - Online advisory refresh is opt-in and requires network access; offline signed packages are also supported.
-  - One organization per central installation; Ubuntu 26.04 (amd64/arm64) and Debian 13 (amd64) are validated targets, while other Linux distributions remain outside the MVP.
+  - One organization per central installation; Ubuntu 26.04 (amd64/arm64) and Debian 13 (amd64) are validated lifecycle targets. RPM packages are tested for package installation and binaries in a Fedora 43 container; full Fedora/RHEL systemd lifecycle validation and other Linux distributions remain follow-up work.
 
 ## Contributing
 

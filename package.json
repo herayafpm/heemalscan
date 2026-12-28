@@ -19,6 +19,8 @@
     "build:linux:arm64": "node scripts/tasks.mjs build-linux-arm64",
     "package:deb": "bash scripts/build-deb.sh",
     "package:deb:arm64": "bash scripts/build-deb.sh arm64",
+    "package:rpm": "bash scripts/build-rpm.sh x86_64",
+    "package:rpm:aarch64": "bash scripts/build-rpm.sh aarch64",
     "build:issuer": "node scripts/tasks.mjs build-issuer",
     "build:issuer:linux": "node scripts/tasks.mjs build-issuer-linux",
     "build:issuer:linux:arm64": "node scripts/tasks.mjs build-issuer-linux-arm64",

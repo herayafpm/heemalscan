@@ -27,7 +27,7 @@ HeemalScan adalah **platform keamanan self-hosted** untuk memindai file dan dire
 - **Deteksi berlapis.** Heuristik aturan untuk PHP, JavaScript/TypeScript, dan Python; deteksi secret; inspeksi arsip (ZIP/TAR, `docker save`, layout OCI); katalog signature hash; serta aturan pola lintas baris.
 - **Inventaris dan pengelolaan kerentanan.** Inventaris dependency dan runtime (termasuk modul Go), pencocokan advisori Packagist, PyPI, npm, dan Go, advisori paket OCI Ubuntu 26.04 (OVAL/USN), rencana perbaikan, tenggat, penerimaan risiko, dan verifikasi sesudah upgrade.
 - **Respons yang tetap terkendali.** Karantina dengan pemulihan, whitelist, penghapusan, dan jejak audit; mode observasi sebelum karantina otomatis; RBAC dan MFA dengan cakupan target.
-- **Siap dioperasikan.** Paket `.deb` native untuk Ubuntu Server 26.04 LTS dan Debian 13 pada amd64 dan arm64, repositori APT bertanda tangan, SBOM rilis (CycloneDX dan SPDX), backup terenkripsi dengan restore, upgrade bertanda tangan dengan rollback, paket pembaruan dan katalog hash malware CC0 bertanda tangan, serta notifikasi email/webhook keluar.
+- **Siap dioperasikan.** Paket `.deb` native untuk Ubuntu Server 26.04 LTS dan Debian 13 pada amd64 dan arm64, paket `.rpm` untuk Fedora/RHEL-compatible `x86_64` dan `aarch64`, repositori APT bertanda tangan, SBOM rilis (CycloneDX dan SPDX), backup terenkripsi dengan restore, upgrade bertanda tangan dengan rollback, paket pembaruan dan katalog hash malware CC0 bertanda tangan, serta notifikasi email/webhook keluar.
 - **Tanpa ketergantungan tersembunyi pada dasbor.** Tidak ada CDN, font jarak jauh, atau analytics di dasbor. Frontend statis disertakan ke dalam binary server Go.
 
 ## Tangkapan layar
@@ -178,7 +178,7 @@ Untuk melaporkan kerentanan, ikuti [SECURITY.md](SECURITY.md) dan hindari membuk
 - **Keterbatasan yang diketahui:**
   - Jalur impor/distribusi katalog signature hash sudah siap, termasuk `catalog fetch` dan katalog rilis bertanda tangan untuk feed Aprensec gratis berlisensi CC0-1.0, tetapi katalog bawaan di repository tidak berisi hash malware nyata; fixture memakai hash sintetis.
   - Pembaruan advisori daring bersifat opt-in dan membutuhkan akses jaringan; paket offline bertanda tangan juga didukung.
-  - Satu instalasi pusat melayani satu organisasi; Ubuntu 26.04 (amd64/arm64) dan Debian 13 (amd64) menjadi target tervalidasi, sedangkan distribusi Linux lain tetap di luar MVP.
+  - Satu instalasi pusat melayani satu organisasi; Ubuntu 26.04 (amd64/arm64) dan Debian 13 (amd64) menjadi target lifecycle tervalidasi. Paket RPM diuji untuk instalasi paket dan binary di container Fedora 43; validasi lifecycle systemd penuh di Fedora/RHEL serta distribusi Linux lain masih menjadi tindak lanjut.
 
 ## Berkontribusi
 

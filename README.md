@@ -176,7 +176,6 @@ To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and avoid op
   - The hash-signature catalog import/distribution path is ready, but the bundled catalog contains no real malware hashes; fixtures use synthetic hashes.
   - Online advisory refresh is opt-in and requires network access; offline signed packages are also supported.
   - One organization per central installation; ARM64 and other Linux distributions are outside the MVP.
-  - A second-host restore test remains a documented follow-up in the validation record.
 
 ## Contributing
 

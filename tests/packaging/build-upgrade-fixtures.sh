@@ -11,6 +11,10 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 input=$(realpath dist/deb)
 baseline=0.3.1
+baseline_patch=${baseline##*.}
+fixture_version() {
+    printf '%s.%d' "${baseline%.*}" "$((baseline_patch + $1))"
+}
 fixture_binaries=${HEEMALSCAN_FIXTURE_BINARIES:-$work/bin}
 if [[ -z ${HEEMALSCAN_FIXTURE_BINARIES:-} ]]; then
     mkdir "$fixture_binaries"
@@ -18,7 +22,7 @@ if [[ -z ${HEEMALSCAN_FIXTURE_BINARIES:-} ]]; then
         for component in server agent backup upgrade; do
             if [[ "$version" == 2 && "$component" != server ]]; then continue; fi
             CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-                -ldflags "-s -w -X github.com/herayafpm/heemalscan/internal/buildinfo.Version=${baseline%.*}.$version-dev" \
+                -ldflags "-s -w -X github.com/herayafpm/heemalscan/internal/buildinfo.Version=$(fixture_version "$version")-dev" \
                 -o "$fixture_binaries/$component-$version" "./cmd/$component"
         done
     done
@@ -38,7 +42,7 @@ make_deb() {
     local role=$1 version=$2 name=$3 share
     rm -rf -- "$stage"
     dpkg-deb --raw-extract "$input/heemalscan-${role}_${baseline}_amd64.deb" "$stage"
-    sed -i "s/^Version:.*/Version: ${baseline%.*}.$version~dev/" "$stage/DEBIAN/control"
+    sed -i "s/^Version:.*/Version: $(fixture_version "$version")~dev/" "$stage/DEBIAN/control"
     install -m 0755 "$fixture_binaries/$role-$version" "$stage/usr/bin/heemalscan-$role"
     if [[ "$version" == 1 ]]; then
         install -m 0755 "$fixture_binaries/backup-1" "$stage/usr/libexec/heemalscan-$role/backup"

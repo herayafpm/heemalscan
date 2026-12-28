@@ -533,3 +533,8 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Analisis CodeQL untuk Go (1m 47s) dan JavaScript/TypeScript (55s) lulus pada pull request tersebut.
 - `Release gate Ubuntu 26.04` pada tag `v0.1.1` lulus (run `52229456377`, 4m 47s) dengan PostgreSQL 18.
 - Workflow `Release assets` lulus saat publikasi rilis (run `52230149940`, 2m 49s) dan melampirkan 10 aset ke GitHub Release `v0.1.1`: dua paket `.deb`, tiga binary penerbit Linux amd64, `LICENSE`, `NOTICE`, dua berkas notifikasi pihak ketiga, dan `SHA256SUMS`.
+
+## Validasi notifikasi eksternal 28 Desember 2026
+
+- Pengiriman webhook nyata melalui HTTPS ke `webhook.site` lulus: server pusat mengirim `POST` dengan `X-HeemalScan-Event: notification.test`, timestamp, delivery ID, dan tanda tangan `X-HeemalScan-Signature: sha256=...`; endpoint eksternal menerima payload 301 byte dan status pengiriman `sent`.
+- Pengiriman email nyata melalui `smtp.ethereal.email:587` dengan STARTTLS lulus (`sent`); pesan `[HeemalScan] Uji notifikasi HeemalScan` diterima di INBOX untuk penerima uji. Kredensial layanan uji eksternal bersifat sementara dan tidak disimpan di repository.

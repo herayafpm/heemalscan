@@ -6,11 +6,21 @@ The central and agent packages are intended for Ubuntu Server 26.04 LTS amd64 wi
 
 ## Prepare packages
 
-Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include the `.deb` packages, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, and `SHA256SUMS` as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application version `0.1.1` becomes Debian version `0.1.1`.
+Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include the `.deb` packages, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application version `0.1.1` becomes Debian version `0.1.1`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
 sudo apt install ./heemalscan-server_0.1.1_amd64.deb
+```
+
+Verify the Sigstore signature and provenance attestation (requires `cosign` and the GitHub CLI):
+
+```sh
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  SHA256SUMS
+gh attestation verify heemalscan-server_0.1.1_amd64.deb --repo herayafpm/heemalscan
 ```
 
 Installation provides the binary, service account, private directories, and systemd units. The admin starts the service after setup. The central package uses the database chosen by the admin.

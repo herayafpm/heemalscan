@@ -6,11 +6,21 @@ Paket pusat dan agent ditujukan untuk Ubuntu Server 26.04 LTS amd64 dengan syste
 
 ## Siapkan paket
 
-Gunakan artefak dari kanal distribusi tepercaya. Cocokkan `SHA256SUMS` yang diterima melalui kanal itu. Rilis GitHub untuk tag `v*` menyertakan paket `.deb`, binary penerbit Linux amd64, `LICENSE`, `NOTICE`, dan `SHA256SUMS` sebagai aset rilis yang dibangun oleh workflow [`release.yml`](../.github/workflows/release.yml). Untuk build internal, jalankan `npm run build:linux` lalu `npm run package:deb` pada Linux dengan Node.js dan `dpkg-deb`. Hasil ada di `dist/deb`. Versi aplikasi `0.1.1` menjadi versi Debian `0.1.1`.
+Gunakan artefak dari kanal distribusi tepercaya. Cocokkan `SHA256SUMS` yang diterima melalui kanal itu. Rilis GitHub untuk tag `v*` menyertakan paket `.deb`, binary penerbit Linux amd64, `LICENSE`, `NOTICE`, `SHA256SUMS`, signature Sigstore `SHA256SUMS.sigstore.json`, dan attestation provenance GitHub sebagai aset rilis yang dibangun oleh workflow [`release.yml`](../.github/workflows/release.yml). Untuk build internal, jalankan `npm run build:linux` lalu `npm run package:deb` pada Linux dengan Node.js dan `dpkg-deb`. Hasil ada di `dist/deb`. Versi aplikasi `0.1.1` menjadi versi Debian `0.1.1`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
 sudo apt install ./heemalscan-server_0.1.1_amd64.deb
+```
+
+Verifikasi tanda tangan Sigstore dan attestation provenance (memerlukan `cosign` dan GitHub CLI):
+
+```sh
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  SHA256SUMS
+gh attestation verify heemalscan-server_0.1.1_amd64.deb --repo herayafpm/heemalscan
 ```
 
 Pemasangan menyediakan binary, akun layanan, direktori privat, dan unit systemd. Admin memulai layanan setelah penyiapan. Paket pusat memakai database yang dipilih admin.

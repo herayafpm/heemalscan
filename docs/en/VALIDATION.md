@@ -533,3 +533,8 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - CodeQL analysis for Go (1m 47s) and JavaScript/TypeScript (55s) passed on that pull request.
 - `Release gate Ubuntu 26.04` on tag `v0.1.1` passed (run `52229456377`, 4m 47s) with PostgreSQL 18.
 - The `Release assets` workflow passed when the release was published (run `52230149940`, 2m 49s) and attached 10 assets to GitHub Release `v0.1.1`: two `.deb` packages, three Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, two third-party notice files, and `SHA256SUMS`.
+
+## External notification validation 28 December 2026
+
+- Real HTTPS webhook delivery to `webhook.site` passed: the central server sent a `POST` with `X-HeemalScan-Event: notification.test`, timestamp, delivery ID, and `X-HeemalScan-Signature: sha256=...`; the external endpoint received the 301-byte payload and the delivery status was `sent`.
+- Real email delivery through `smtp.ethereal.email:587` with STARTTLS passed (`sent`); the message `[HeemalScan] Uji notifikasi HeemalScan` appeared in the inbox for the test recipient. External test-service credentials were temporary and are not stored in the repository.

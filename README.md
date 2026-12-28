@@ -169,7 +169,7 @@ To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and avoid op
 
 ## Project status
 
-- **Version:** `0.1.0-dev` (MVP implementation covering HS001–HS036).
+- **Version:** `0.1.0` (MVP implementation covering HS001–HS036).
 - **Validated on:** Ubuntu 26.04 LTS amd64 VMs and WSL, including package lifecycle, backup/restore, upgrade/rollback, parallel scans, race-enabled Go test binaries, HS026 security suites, and online OVAL advisory refresh. See [docs/VALIDATION.md](docs/en/VALIDATION.md) for the exact evidence and remaining gaps.
 - **Known limitations:**
   - The dashboard UI is currently in Indonesian.

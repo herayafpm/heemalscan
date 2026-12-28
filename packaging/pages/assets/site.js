@@ -24,8 +24,7 @@ const translations = {
     'hero.fact1': 'Self-hosted: source code tidak meninggalkan host',
     'hero.fact2':
       'Agent Linux dengan mTLS, SQLite spool, dan worker terisolasi',
-    'hero.fact3':
-      'Rilis bertanda tangan Sigstore, SBOM, dan katalog hash CC0',
+    'hero.fact3': 'Rilis bertanda tangan Sigstore, SBOM, dan katalog hash CC0',
     'hero.floatA.title': 'Katalog hash bertanda tangan',
     'hero.floatA.text': 'Hash exact-match dengan bukti SHA-256',
     'hero.floatB.title': 'Agent terisolasi',
@@ -95,7 +94,8 @@ const translations = {
     'arch.badge3': 'Debian 13 amd64',
     'arch.badge4': 'Tanpa CDN atau analytics',
     'install.kicker': 'Instalasi',
-    'install.title': 'Mulai dalam hitungan menit di Ubuntu 26.04 atau Debian 13',
+    'install.title':
+      'Mulai dalam hitungan menit di Ubuntu 26.04 atau Debian 13',
     'install.lead':
       'Paket native untuk amd64 dan arm64, dengan repositori APT bertanda tangan atau aset rilis GitHub yang dapat diverifikasi.',
     'install.apt.pill': 'Direkomendasikan',
@@ -199,10 +199,8 @@ const translations = {
     'hero.ctaRelease': 'Download latest release',
     'hero.ctaInstall': 'Install via APT',
     'hero.fact1': 'Self-hosted: source code never leaves the host',
-    'hero.fact2':
-      'Linux agent with mTLS, SQLite spool, and isolated workers',
-    'hero.fact3':
-      'Sigstore-signed releases, SBOMs, and a CC0 hash catalog',
+    'hero.fact2': 'Linux agent with mTLS, SQLite spool, and isolated workers',
+    'hero.fact3': 'Sigstore-signed releases, SBOMs, and a CC0 hash catalog',
     'hero.floatA.title': 'Signed hash catalog',
     'hero.floatA.text': 'Exact-match hashes with SHA-256 evidence',
     'hero.floatB.title': 'Isolated agent',
@@ -252,7 +250,8 @@ const translations = {
       'TOTP MFA, one-time recovery codes, and the initial setup flow.',
     'shot3.title': 'Responsive on mobile',
     'shot3.text': 'The dashboard stays comfortable to read on mobile devices.',
-    'alt.dashboard': 'HeemalScan dashboard showing the security center overview',
+    'alt.dashboard':
+      'HeemalScan dashboard showing the security center overview',
     'alt.login': 'HeemalScan sign-in page with MFA',
     'alt.mobile': 'HeemalScan dashboard on a mobile screen',
     'arch.kicker': 'Architecture',
@@ -353,61 +352,57 @@ const translations = {
     'lightbox.aria': 'Screenshot preview',
     'lightbox.close': 'Close',
   },
-};
+}
 
-const root = document.documentElement;
-const lightbox = document.getElementById('lightbox');
-const lightboxImg = document.getElementById('lightbox-img');
-const lightboxCaption = document.getElementById('lightbox-caption');
-const lightboxClose = document.getElementById('lightbox-close');
-const nav = document.getElementById('primary-nav');
-const menuToggle = document.getElementById('menu-toggle');
-const langToggle = document.getElementById('lang-toggle');
-const localeMap = { id: 'id-ID', en: 'en-US' };
+const root = document.documentElement
+const lightbox = document.getElementById('lightbox')
+const lightboxImg = document.getElementById('lightbox-img')
+const lightboxCaption = document.getElementById('lightbox-caption')
+const lightboxClose = document.getElementById('lightbox-close')
+const nav = document.getElementById('primary-nav')
+const menuToggle = document.getElementById('menu-toggle')
+const langToggle = document.getElementById('lang-toggle')
+const localeMap = { id: 'id-ID', en: 'en-US' }
 
-let currentLang = 'id';
-let catalogMeta = null;
-let lightboxKeys = null;
-let lastFocus = null;
+let currentLang = 'id'
+let catalogMeta = null
+let lightboxKeys = null
+let lastFocus = null
 
 function t(key) {
-  return (
-    translations[currentLang]?.[key] ??
-    translations.id[key] ??
-    ''
-  );
+  return translations[currentLang]?.[key] ?? translations.id[key] ?? ''
 }
 
 function readInitialLang() {
   try {
-    const query = new URLSearchParams(window.location.search).get('lang');
-    if (query === 'id' || query === 'en') return query;
-    const stored = window.localStorage.getItem('heemalscan-lang');
-    if (stored === 'id' || stored === 'en') return stored;
+    const query = new URLSearchParams(window.location.search).get('lang')
+    if (query === 'id' || query === 'en') return query
+    const stored = window.localStorage.getItem('heemalscan-lang')
+    if (stored === 'id' || stored === 'en') return stored
   } catch {
     // Abbungkan penolakan storage; bahasa default tetap Indonesia.
   }
-  return 'id';
+  return 'id'
 }
 
 function formatCatalogMeta() {
-  if (!catalogMeta) return;
-  const locale = localeMap[currentLang];
+  if (!catalogMeta) return
+  const locale = localeMap[currentLang]
   const set = (id, value) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = value;
-  };
-  set('catalog-version', catalogMeta.catalog_version || '—');
+    const el = document.getElementById(id)
+    if (el) el.textContent = value
+  }
+  set('catalog-version', catalogMeta.catalog_version || '—')
   set(
     'catalog-entries',
     typeof catalogMeta.catalog_entries === 'number'
       ? new Intl.NumberFormat(locale).format(catalogMeta.catalog_entries)
       : String(catalogMeta.catalog_entries ?? '—'),
-  );
-  set('catalog-serial', String(catalogMeta.catalog_serial ?? '—'));
-  set('catalog-license', catalogMeta.license || 'CC0-1.0');
+  )
+  set('catalog-serial', String(catalogMeta.catalog_serial ?? '—'))
+  set('catalog-license', catalogMeta.license || 'CC0-1.0')
   if (catalogMeta.released_at) {
-    const date = new Date(catalogMeta.released_at);
+    const date = new Date(catalogMeta.released_at)
     set(
       'catalog-updated',
       Number.isNaN(date.getTime())
@@ -417,63 +412,63 @@ function formatCatalogMeta() {
             timeStyle: 'short',
             timeZone: 'UTC',
           }).format(date),
-    );
+    )
   } else {
-    set('catalog-updated', '—');
+    set('catalog-updated', '—')
   }
 }
 
 function applyLanguage(lang, { persist = true } = {}) {
-  currentLang = lang === 'en' ? 'en' : 'id';
-  const dict = translations[currentLang];
-  root.lang = currentLang;
-  document.title = dict['meta.title'];
+  currentLang = lang === 'en' ? 'en' : 'id'
+  const dict = translations[currentLang]
+  root.lang = currentLang
+  document.title = dict['meta.title']
 
-  const description = document.querySelector('meta[name="description"]');
-  if (description) description.setAttribute('content', dict['meta.description']);
+  const description = document.querySelector('meta[name="description"]')
+  if (description) description.setAttribute('content', dict['meta.description'])
 
   for (const el of document.querySelectorAll('[data-i18n]')) {
-    const value = dict[el.dataset.i18n];
-    if (value != null) el.textContent = value;
+    const value = dict[el.dataset.i18n]
+    if (value != null) el.textContent = value
   }
   for (const el of document.querySelectorAll('[data-i18n-alt]')) {
-    const value = dict[el.dataset.i18nAlt];
-    if (value != null) el.setAttribute('alt', value);
+    const value = dict[el.dataset.i18nAlt]
+    if (value != null) el.setAttribute('alt', value)
   }
   for (const el of document.querySelectorAll('[data-i18n-aria]')) {
-    const value = dict[el.dataset.i18nAria];
-    if (value != null) el.setAttribute('aria-label', value);
+    const value = dict[el.dataset.i18nAria]
+    if (value != null) el.setAttribute('aria-label', value)
   }
   if (lightboxClose) {
-    lightboxClose.setAttribute('aria-label', t('lightbox.close'));
+    lightboxClose.setAttribute('aria-label', t('lightbox.close'))
   }
   if (langToggle) {
-    langToggle.textContent = currentLang === 'id' ? 'EN' : 'ID';
-    langToggle.setAttribute('aria-label', t('lang.aria'));
-    langToggle.title = t('lang.aria');
+    langToggle.textContent = currentLang === 'id' ? 'EN' : 'ID'
+    langToggle.setAttribute('aria-label', t('lang.aria'))
+    langToggle.title = t('lang.aria')
   }
   for (const button of document.querySelectorAll('.copy-btn')) {
     if (!button.classList.contains('copied')) {
-      button.textContent = t('copy.label');
+      button.textContent = t('copy.label')
     }
   }
   if (lightbox && !lightbox.hidden && lightboxKeys) {
-    lightboxImg.alt = t(lightboxKeys.altKey);
-    lightboxCaption.textContent = t(lightboxKeys.captionKey);
+    lightboxImg.alt = t(lightboxKeys.altKey)
+    lightboxCaption.textContent = t(lightboxKeys.captionKey)
   }
-  formatCatalogMeta();
+  formatCatalogMeta()
 
   if (persist) {
     try {
-      window.localStorage.setItem('heemalscan-lang', currentLang);
+      window.localStorage.setItem('heemalscan-lang', currentLang)
     } catch {
       // Bahasa tetap berfungsi tanpa localStorage.
     }
     try {
-      const url = new URL(window.location.href);
-      if (currentLang === 'id') url.searchParams.delete('lang');
-      else url.searchParams.set('lang', currentLang);
-      window.history.replaceState(null, '', url);
+      const url = new URL(window.location.href)
+      if (currentLang === 'id') url.searchParams.delete('lang')
+      else url.searchParams.set('lang', currentLang)
+      window.history.replaceState(null, '', url)
     } catch {
       // URL tidak dapat diubah pada konteks tertentu.
     }
@@ -484,142 +479,142 @@ async function loadCatalogMeta() {
   try {
     const response = await fetch('catalog/heemalscan-malware-hashes.json', {
       cache: 'no-store',
-    });
-    if (!response.ok) return;
-    catalogMeta = await response.json();
-    formatCatalogMeta();
+    })
+    if (!response.ok) return
+    catalogMeta = await response.json()
+    formatCatalogMeta()
   } catch {
     // Nilai cadangan tetap ditampilkan jika metadata belum tersedia.
   }
 }
 
 function setMenu(open) {
-  if (!nav || !menuToggle) return;
-  nav.classList.toggle('open', open);
-  menuToggle.setAttribute('aria-expanded', String(open));
+  if (!nav || !menuToggle) return
+  nav.classList.toggle('open', open)
+  menuToggle.setAttribute('aria-expanded', String(open))
 }
 
 function openLightbox(button) {
-  if (!lightbox || !lightboxImg || !lightboxCaption) return;
-  const { lightbox: src, captionKey, altKey } = button.dataset;
-  if (!src) return;
-  lightboxKeys = { captionKey: captionKey || '', altKey: altKey || '' };
-  lightboxImg.src = src;
-  lightboxImg.alt = t(lightboxKeys.altKey);
-  lightboxCaption.textContent = t(lightboxKeys.captionKey);
-  lastFocus = document.activeElement;
-  lightbox.hidden = false;
-  document.body.classList.add('no-scroll');
-  lightboxClose?.focus();
+  if (!lightbox || !lightboxImg || !lightboxCaption) return
+  const { lightbox: src, captionKey, altKey } = button.dataset
+  if (!src) return
+  lightboxKeys = { captionKey: captionKey || '', altKey: altKey || '' }
+  lightboxImg.src = src
+  lightboxImg.alt = t(lightboxKeys.altKey)
+  lightboxCaption.textContent = t(lightboxKeys.captionKey)
+  lastFocus = document.activeElement
+  lightbox.hidden = false
+  document.body.classList.add('no-scroll')
+  lightboxClose?.focus()
 }
 
 function closeLightbox() {
-  if (!lightbox || lightbox.hidden) return;
-  lightbox.hidden = true;
-  lightboxImg.src = '';
-  lightboxKeys = null;
-  document.body.classList.remove('no-scroll');
+  if (!lightbox || lightbox.hidden) return
+  lightbox.hidden = true
+  lightboxImg.src = ''
+  lightboxKeys = null
+  document.body.classList.remove('no-scroll')
   if (lastFocus && typeof lastFocus.focus === 'function') {
-    lastFocus.focus();
+    lastFocus.focus()
   }
 }
 
 async function copyText(text) {
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
+    await navigator.clipboard.writeText(text)
+    return
   }
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand('copy');
-  textarea.remove();
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  textarea.select()
+  document.execCommand('copy')
+  textarea.remove()
 }
 
 function setupReveal() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (!('IntersectionObserver' in window)) return;
-  root.classList.add('js');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!('IntersectionObserver' in window)) return
+  root.classList.add('js')
   const observer = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('visible');
-        observer.unobserve(entry.target);
+        if (!entry.isIntersecting) continue
+        entry.target.classList.add('visible')
+        observer.unobserve(entry.target)
       }
     },
     { threshold: 0.12, rootMargin: '0px 0px -36px 0px' },
-  );
+  )
   for (const el of document.querySelectorAll('.reveal')) {
-    observer.observe(el);
+    observer.observe(el)
   }
 }
 
 function setup() {
-  applyLanguage(readInitialLang(), { persist: false });
-  loadCatalogMeta();
+  applyLanguage(readInitialLang(), { persist: false })
+  loadCatalogMeta()
 
   langToggle?.addEventListener('click', () => {
-    applyLanguage(currentLang === 'id' ? 'en' : 'id');
-  });
+    applyLanguage(currentLang === 'id' ? 'en' : 'id')
+  })
 
   menuToggle?.addEventListener('click', () => {
-    setMenu(!nav?.classList.contains('open'));
-  });
+    setMenu(!nav?.classList.contains('open'))
+  })
   nav?.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => setMenu(false));
-  });
+    link.addEventListener('click', () => setMenu(false))
+  })
   document.addEventListener('click', (event) => {
     if (
       nav?.classList.contains('open') &&
       event.target instanceof Element &&
       !event.target.closest('.site-header')
     ) {
-      setMenu(false);
+      setMenu(false)
     }
-  });
+  })
   window.addEventListener('resize', () => {
-    if (window.innerWidth > 860) setMenu(false);
-  });
+    if (window.innerWidth > 860) setMenu(false)
+  })
 
   for (const button of document.querySelectorAll('[data-copy]')) {
     button.addEventListener('click', async () => {
-      const target = document.getElementById(button.dataset.copy);
-      if (!target) return;
+      const target = document.getElementById(button.dataset.copy)
+      if (!target) return
       try {
-        await copyText(target.innerText.trim());
-        button.classList.add('copied');
-        button.textContent = t('copy.copied');
-        window.clearTimeout(button._resetTimer);
+        await copyText(target.innerText.trim())
+        button.classList.add('copied')
+        button.textContent = t('copy.copied')
+        window.clearTimeout(button._resetTimer)
         button._resetTimer = window.setTimeout(() => {
-          button.classList.remove('copied');
-          button.textContent = t('copy.label');
-        }, 1800);
+          button.classList.remove('copied')
+          button.textContent = t('copy.label')
+        }, 1800)
       } catch {
         // Clipboard dapat diblokir; pengguna masih dapat menyalin manual.
       }
-    });
+    })
   }
 
   for (const button of document.querySelectorAll('[data-lightbox]')) {
-    button.addEventListener('click', () => openLightbox(button));
+    button.addEventListener('click', () => openLightbox(button))
   }
-  lightboxClose?.addEventListener('click', closeLightbox);
+  lightboxClose?.addEventListener('click', closeLightbox)
   lightbox?.addEventListener('click', (event) => {
-    if (event.target === lightbox) closeLightbox();
-  });
+    if (event.target === lightbox) closeLightbox()
+  })
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
-    setMenu(false);
-    closeLightbox();
-  });
+    if (event.key !== 'Escape') return
+    setMenu(false)
+    closeLightbox()
+  })
 
-  setupReveal();
+  setupReveal()
 }
 
-setup();
+setup()

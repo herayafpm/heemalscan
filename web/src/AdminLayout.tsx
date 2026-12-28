@@ -189,7 +189,7 @@ export default function AdminLayout({
           aria-label={tr('HeemalScan beranda', 'HeemalScan home')}
         >
           <span className="brand-symbol">
-            <Icon name="shield" />
+            <img src="/favicon.svg" alt="" width="40" height="40" />
           </span>
           <span>
             heemal<span className="brand-light">scan</span>

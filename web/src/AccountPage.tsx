@@ -137,15 +137,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
       <aside className="account-aside">
         <a href="/" className="account-brand account-brand-light">
           <span className="account-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 3 20 6v6c0 5-8 9-8 9s-8-4-8-9V6z M8 12h8 M12 8v8"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <img src="/favicon.svg" alt="" width="38" height="38" />
           </span>
           HeemalScan
         </a>

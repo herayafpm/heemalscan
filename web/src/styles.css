@@ -139,23 +139,18 @@ a {
   line-height: 1;
 }
 .brand-symbol {
-  display: grid;
-  place-items: center;
+  display: block;
+  flex: none;
   width: 40px;
   height: 40px;
+  overflow: hidden;
   border-radius: 12px;
-  background: linear-gradient(
-    145deg,
-    rgba(183, 236, 194, 0.22),
-    rgba(183, 236, 194, 0.06)
-  );
-  border: 1px solid rgba(183, 236, 194, 0.2);
-  color: var(--mint-strong);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
 }
-.brand-symbol .icon {
-  width: 24px;
-  height: 24px;
+.brand-symbol img {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 .brand-light {
   font-weight: 400;

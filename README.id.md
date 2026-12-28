@@ -176,7 +176,6 @@ Untuk melaporkan kerentanan, ikuti [SECURITY.md](SECURITY.md) dan hindari membuk
   - Jalur impor/distribusi katalog signature hash sudah siap, tetapi katalog bawaan belum berisi hash malware nyata; fixture memakai hash sintetis.
   - Pembaruan advisori daring bersifat opt-in dan membutuhkan akses jaringan; paket offline bertanda tangan juga didukung.
   - Satu instalasi pusat melayani satu organisasi; ARM64 dan distribusi Linux lain berada di luar MVP.
-  - Uji restore host kedua masih tercatat sebagai tindak lanjut di catatan validasi.
 
 ## Berkontribusi
 

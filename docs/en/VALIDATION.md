@@ -526,3 +526,10 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 
 - The second-host restore test (`tests/packaging/restore-host.sh`) passed with the `0.1.0` release packages on two Ubuntu 26.04.1 LTS VMs (kernel `7.0.0-48-generic`, PostgreSQL 18.7). The first VM ran `tests/packaging/lifecycle.sh` with `HEEMALSCAN_TEST_BACKUP=1` and `HEEMALSCAN_TEST_EXPORT` and exported encrypted central and agent bundles. A clean second VM restored the central server and agent using a new PostgreSQL role and database, then verified login, active license, mTLS heartbeat, quarantine metadata, and quarantine blobs.
 - The `Foundation checks` workflow passed for the `0.1.0` release pull request (#3) and its squash commit; the Dependabot pull requests #1 (`cross-spawn` 7.1.2) and #2 (`minimatch` 11.0.28) also passed and were merged.
+
+## Release 0.1.1 validation 28 December 2026
+
+- `Foundation checks` on the `0.1.1` release pull request (#6) passed: `build-and-test` (3m 22s) and `database` (1m 31s), including `.deb` package builds and checksum verification.
+- CodeQL analysis for Go (1m 47s) and JavaScript/TypeScript (55s) passed on that pull request.
+- `Release gate Ubuntu 26.04` on tag `v0.1.1` passed (run `52229456377`, 4m 47s) with PostgreSQL 18.
+- The `Release assets` workflow passed when the release was published (run `52230149940`, 2m 49s) and attached 10 assets to GitHub Release `v0.1.1`: two `.deb` packages, three Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, two third-party notice files, and `SHA256SUMS`.

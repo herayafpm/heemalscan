@@ -1,6 +1,8 @@
 # HeemalScan
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Foundation checks](https://github.com/herayafpm/heemalscan/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/herayafpm/heemalscan/actions/workflows/ci.yml)
+[![Release gate Ubuntu 26.04](https://github.com/herayafpm/heemalscan/actions/workflows/release-gate.yml/badge.svg?branch=main)](https://github.com/herayafpm/heemalscan/actions/workflows/release-gate.yml)
 [![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](go.mod)
 [![Node.js 22](https://img.shields.io/badge/Node.js-22.22-5FA04E?logo=nodedotjs&logoColor=white)](.node-version)
 [![Ubuntu 26.04](https://img.shields.io/badge/Ubuntu-26.04%20LTS-E95420?logo=ubuntu&logoColor=white)](docs/en/INSTALLATION.md)

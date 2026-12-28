@@ -12,6 +12,7 @@ coverage/
 identity.json
 .identity-*
 *.pem
+!packaging/update-trust/*.pem
 *.p12
 *.pfx
 *.sqlite*

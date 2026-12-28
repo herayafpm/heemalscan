@@ -545,3 +545,13 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Migrasi `0021_go_advisories.sql` lulus pengujian migrasi PostgreSQL (konkurensi, retry, constraint, backup/restore, dan deteksi drift checksum).
 - Sumber `osv-go` diuji daring dengan `TestOfficialOSVRefreshWithPostgres` dan mengaktifkan 10.292 rekaman advisori Go pada database uji.
 - Pemetaan OpenAPI diperbarui untuk ekosistem `Go` dan sumber `osv-go`; tipe klien dihasilkan ulang.
+
+## Validasi rilis 0.2.0 28 Desember 2026
+
+- `Foundation checks` dan `CodeQL` (Go dan JavaScript/TypeScript) lulus pada pull request rilis `0.2.0` (#16), termasuk build paket `.deb`, uji migrasi, autentikasi, dan integrasi HTTPS.
+- `Release gate Ubuntu 26.04` pada tag `v0.2.0` lulus (run `52236339203`).
+- Workflow `Release assets` pada rilis `v0.2.0` lulus (run `52236895583`) dan melampirkan 11 aset termasuk `SHA256SUMS.sigstore.json`. Verifikasi lokal: `sha256sum -c --strict SHA256SUMS` seluruhnya OK, `cosign verify-blob` menghasilkan `Verified OK`, dan `gh attestation verify` lulus.
+- Uji VM packaging dengan paket `0.2.0` lulus: instalasi, preflight, TLS, PostgreSQL, systemd, pemasangan ulang, remove, dan purge.
+- Uji VM upgrade/rollback dengan fixture `0.2.0` lulus: penolakan paket rusak, rollback kegagalan SQL, interupsi migrasi yang dapat dilanjutkan, upgrade agent mempertahankan identitas, serta kegagalan pasca-migrasi yang memblokir downgrade dan memulihkan antrean dari snapshot.
+- Refresh daring seluruh sumber advisori dengan `HEEMALSCAN_TEST_ONLINE_ADVISORIES=1` lulus pada database PostgreSQL baru dalam 132,98 detik: `osv-go` 10.292 rekaman, `osv-npm` 234.876, `osv-packagist` 7.659, `osv-pypi` 27.478, dan `ubuntu-2604-oci` 806.
+- UI dwibahasa diverifikasi lewat screenshot headless untuk Bahasa Indonesia dan Inggris (`?lang=en`/`?lang=id`) pada halaman admin, ringkasan, dan halaman masuk; bahasa default tetap Bahasa Indonesia.

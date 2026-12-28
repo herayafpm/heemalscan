@@ -545,3 +545,13 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - Migration `0021_go_advisories.sql` passed PostgreSQL migration testing (concurrency, retries, constraints, backup/restore, and checksum drift detection).
 - The `osv-go` source was tested online with `TestOfficialOSVRefreshWithPostgres` and activated 10,292 Go advisory records in the test database.
 - OpenAPI enums were updated for ecosystem `Go` and source `osv-go`, and client types were regenerated.
+
+## Release 0.2.0 validation 28 December 2026
+
+- `Foundation checks` and `CodeQL` (Go and JavaScript/TypeScript) passed on the `0.2.0` release pull request (#16), including `.deb` package builds, migration, authentication, and HTTPS integration tests.
+- `Release gate Ubuntu 26.04` on tag `v0.2.0` passed (run `52236339203`).
+- The `Release assets` workflow for `v0.2.0` passed (run `52236895583`) and attached 11 assets including `SHA256SUMS.sigstore.json`. Local verification: `sha256sum -c --strict SHA256SUMS` passed for every asset, `cosign verify-blob` returned `Verified OK`, and `gh attestation verify` passed.
+- VM packaging test with the `0.2.0` packages passed: installation, preflight, TLS, PostgreSQL, systemd, reinstall, remove, and purge.
+- VM upgrade/rollback test with the `0.2.0` fixture passed: corrupt package rejection, SQL failure rollback, resumable migration interruption, agent upgrade preserving identity, and post-migration failure blocking downgrade and restoring the queue from snapshot.
+- Online refresh of all advisory sources with `HEEMALSCAN_TEST_ONLINE_ADVISORIES=1` passed on a fresh PostgreSQL database in 132.98 seconds: `osv-go` 10,292 records, `osv-npm` 234,876, `osv-packagist` 7,659, `osv-pypi` 27,478, and `ubuntu-2604-oci` 806.
+- Bilingual UI was verified with headless screenshots in Indonesian and English (`?lang=en`/`?lang=id`) for admin pages, overview, and sign-in; Indonesian remains the default.

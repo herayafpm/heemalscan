@@ -34,11 +34,13 @@
     "api:generate": "node scripts/api-types.mjs",
     "api:check": "node scripts/api-types.mjs --check",
     "sbom": "node scripts/sbom.mjs --out dist/sbom dist/linux-amd64 dist/linux-arm64 dist/issuer/linux-amd64 dist/issuer/linux-arm64",
+    "sbom:validate": "node scripts/validate-sbom.mjs dist/sbom",
     "apt:repo": "node scripts/apt-repo.mjs",
     "db:migrate": "node scripts/migrate.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "ajv": "6.15.0",
     "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-react-refresh": "0.5.8",

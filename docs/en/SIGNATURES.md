@@ -83,7 +83,7 @@ Install the `heemalscan-update-1.pem` public key as `/etc/heemalscan-server/upda
 
 The daily workflow also publishes the latest catalog copy to `https://herayafpm.github.io/heemalscan/catalog/` with stable names `heemalscan-malware-hashes.hsupdate`, `heemalscan-malware-hashes.txt`, `heemalscan-malware-hashes.json`, `heemalscan-update-1.pem`, and `SHA256SUMS`, so operators can download it without a GitHub login. The landing page `https://herayafpm.github.io/heemalscan/` provides APT setup instructions and catalog links with the latest version. The `catalog/` directory is preserved when a release publishes the APT repository at the same site root; both workflows share the `gh-pages` concurrency group so they do not overwrite each other.
 
-The `update-1` private key and the APT archive GPG key are stored only as repository secrets (`HEEMALSCAN_UPDATE_PRIVATE_KEY` and `HEEMALSCAN_APT_GPG_PRIVATE_KEY`) and in an encrypted offline copy on the publisher machine. The repository contains only public keys under `packaging/update-trust/` and `packaging/apt/`; never commit private keys.
+The `update-1` private key and the APT archive GPG key are stored only as repository secrets (`HEEMALSCAN_UPDATE_PRIVATE_KEY` and `HEEMALSCAN_APT_GPG_PRIVATE_KEY`) and in a local copy on the publisher machine with restricted ACLs; create an encrypted offline backup with the [key management procedure](#key-management-backup-and-rotation). The repository contains only public keys under `packaging/update-trust/` and `packaging/apt/`; never commit private keys.
 
 The issuer keeps one registry per source (`.hsreg`) outside the repository. The registry records hash, category, severity, family code, and source code, plus `#` comments for case numbers. The registry is not sent to customers; the catalog only contains hashes and their classifications.
 
@@ -110,6 +110,64 @@ heemalscan-update-package catalog build --version 2026.12.1 --out catalog.txt ow
 `catalog add` skips hashes already recorded with the same classification and rejects the same hash with a different classification. `catalog build` produces a deterministic sorted catalog, validates it with the engine parser, then prints the number of entries per source and hashes whose classification was overridden by a higher-priority registry. Pack the catalog with `pack --kind signatures` as in the example above. Malware samples are stored outside the repository and are never executed by this tool.
 
 Hashes only match identical files. The catalog is effective for malware distributed unchanged, whereas webshells modified per attack still rely on heuristic rules.
+
+## Key management, backup, and rotation
+
+Signing private keys never enter the repository, release artifacts, logs, or test fixtures. The publisher keeps two working copies:
+
+- GitHub secrets `HEEMALSCAN_UPDATE_PRIVATE_KEY` (Ed25519 `update-1`) and `HEEMALSCAN_APT_GPG_PRIVATE_KEY` (APT archive GPG key);
+- a local directory `~/.config/heemalscan/keys` (on Windows `%USERPROFILE%\.config\heemalscan\keys`) restricted to the current user and SYSTEM, containing `update-1.key`, `update-1.pem`, `apt-archive.key`, `apt-archive-keyring.asc`, and `README.txt`.
+
+### Encrypted backup and recovery
+
+`scripts/backup-signing-keys.sh` checks that the public keys match the private keys, creates a `tar.gz` archive, encrypts it with GPG symmetric AES-256 (`--s2k-mode 3`, SHA-512, 65011712 iterations), then decrypts and compares every file byte-for-byte before writing a mode `0600` output:
+
+```sh
+bash scripts/backup-signing-keys.sh "$HOME/.config/heemalscan/keys" \
+  "/media/offline/heemalscan-signing-keys-$(date -u +%Y%m%d).tar.gz.gpg"
+```
+
+Store the passphrase in a password manager separate from the backup file, and keep a backup copy on offline media or encrypted storage. Never place the passphrase in the repository, scripts, or shell history. The `HEEMALSCAN_BACKUP_PASSPHRASE_FILE` variable is for automated tests only and should not be used in production.
+
+Restoring to a temporary directory:
+
+```sh
+install -d -m 0700 /var/tmp/heemalscan-keys-restore
+gpg --decrypt heemalscan-signing-keys-YYYYMMDD.tar.gz.gpg |
+  tar -xz -C /var/tmp/heemalscan-keys-restore
+cmp <(openssl pkey -in /var/tmp/heemalscan-keys-restore/update-1.key -pubout) \
+  /var/tmp/heemalscan-keys-restore/update-1.pem
+gpg --show-keys --with-colons /var/tmp/heemalscan-keys-restore/apt-archive-keyring.asc
+```
+
+Expected public fingerprints: `update-1` SPKI SHA-256 `a6e3ee8ac7aaca06adbac07222448b386fe5afbdbafb70212ca54cf53a88c41a`; APT archive GPG fingerprint `43910CDEDCFC8B0C2877DF4876631268C2A4D071`. After restoring or replacing keys in GitHub secrets, verify by dispatching `Aprensec catalog refresh` manually and running `heemalscan-update-package verify` on the generated catalog.
+
+### Planned `update-N` key rotation
+
+1. Generate a new Ed25519 key outside the repository, for example `update-2`:
+   ```sh
+   openssl genpkey -algorithm Ed25519 -out update-2.key
+   openssl pkey -in update-2.key -pubout -out update-2.pem
+   ```
+   Record its public SPKI SHA-256 fingerprint and create an encrypted backup.
+2. Commit only `update-2.pem` under `packaging/update-trust/update-2.pem`. Keep `update-1.pem` during the transition. Update the key backup `README.txt` and trust documentation.
+3. Add the new private key as secret `HEEMALSCAN_UPDATE_PRIVATE_KEY_2`, then update workflows `release.yml` and `aprensec-refresh.yml` to write `update-2.key` and use `--key-id update-2`. Update the public asset name `heemalscan-update-2.pem`, landing page links, and release scripts that copy the public key. Validate the pull request with `Foundation checks`.
+4. Before the next daily catalog is signed with `update-2`, ensure operators' servers and agents trust `update-2`: the central launch script loads every `*.pem` in `/etc/heemalscan-server/update-trust/` using the filename as key ID, and agents receive `--update-trust update-2=...` (repeatable for both keys). A package release shipping the new public key must reach operators first.
+5. Dispatch `Aprensec catalog refresh` manually or publish a release signed with `update-2`; verify with `--trust update-1=... --trust update-2=...`. After at least one release cycle and the operator upgrade window, remove `update-1.pem` from operator trust directories, remove `update-1` from workflows/documentation, and archive the old key. Do not retire the old key while older packages or catalogs may still need verification.
+
+### Planned APT GPG key rotation
+
+1. Generate a new RSA 4096-bit key with a bounded validity period and signing-only usage (for example `cert,sign`), with no encryption subkey. Export the public key and store the private key separately encrypted.
+2. During the transition, combine the old and new keys in `packaging/apt/heemalscan-archive-keyring.asc` (one file may contain multiple public blocks). Update secret `HEEMALSCAN_APT_GPG_PRIVATE_KEY` with the new private key and re-run the release workflow to publish `InRelease`/`Release.gpg` signed by the new key.
+3. Operators refresh the keyring from `https://herayafpm.github.io/heemalscan/heemalscan-archive-keyring.asc` and verify `apt-get update` with that `signed-by` keyring. Once the old key no longer signs releases and operators have had time to refresh, remove the old key from the repository keyring and release assets.
+4. Back up the new key with the backup script; never print private key material to logs.
+
+### Emergency rotation after key compromise
+
+- Treat the key as compromised: remove the exposed public key from `packaging/update-trust/` or `packaging/apt/heemalscan-archive-keyring.asc`, stop signing with the old key, and generate a replacement under a new key ID.
+- Revoke the old GitHub secret and replace it with the new secret; do not merely overwrite the value under the old key ID.
+- Publish catalogs/packages signed by the new key, announce the new public key and a security warning to operators (GitHub release, project page, and any available security channel), and ask operators to remove the old key from trust directories and `/etc/apt/keyrings`.
+- Re-verify catalog, APT, and release checksum signatures; keep incident notes outside the public repository if they contain sensitive details.
 
 ## Authoring hash signatures
 

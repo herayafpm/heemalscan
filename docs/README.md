@@ -22,6 +22,7 @@ Dokumentasi Bahasa Inggris ada di [`docs/en/`](en/). Dokumentasi Bahasa Indonesi
 | Signed upgrades and rollback / Upgrade bertanda tangan dan rollback | [UPGRADE.md](en/UPGRADE.md) | [UPGRADE.md](UPGRADE.md) |
 | Rule packages, signatures, hash catalogs / Paket aturan, signature, katalog hash | [SIGNATURES.md](en/SIGNATURES.md) | [SIGNATURES.md](SIGNATURES.md) |
 | Outbound webhook and email notifications / Notifikasi webhook dan email keluar | [NOTIFICATIONS.md](en/NOTIFICATIONS.md) | [NOTIFICATIONS.md](NOTIFICATIONS.md) |
+| Git repository integration design (RFC, not implemented) / Rancangan integrasi repositori Git (RFC, belum diimplementasikan) | [GIT-INTEGRATION.md](en/GIT-INTEGRATION.md) | [GIT-INTEGRATION.md](GIT-INTEGRATION.md) |
 
 ## Architecture and reference / Arsitektur dan referensi
 

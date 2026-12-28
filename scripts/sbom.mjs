@@ -28,6 +28,57 @@ export function parseGoVersionOutput(output) {
   return dependencies
 }
 
+export function classifyLicense(text) {
+  const normalized = String(text ?? '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+  if (!normalized) return ''
+  if (
+    normalized.includes('apache license') &&
+    normalized.includes('version 2.0')
+  ) {
+    return 'Apache-2.0'
+  }
+  if (
+    normalized.includes('mozilla public license') &&
+    normalized.includes('version 2.0')
+  ) {
+    return 'MPL-2.0'
+  }
+  if (
+    normalized.includes('permission is hereby granted, free of charge') ||
+    normalized.startsWith('mit license')
+  ) {
+    return 'MIT'
+  }
+  if (
+    normalized.includes('redistribution and use in source and binary forms')
+  ) {
+    if (
+      normalized.includes('neither the name') ||
+      normalized.includes('may be used to endorse or promote')
+    ) {
+      return 'BSD-3-Clause'
+    }
+    return 'BSD-2-Clause'
+  }
+  if (
+    normalized.includes(
+      'permission to use, copy, modify, and/or distribute this software for any purpose',
+    )
+  ) {
+    return 'ISC'
+  }
+  if (
+    normalized.includes(
+      'this is free and unencumbered software released into the public domain',
+    )
+  ) {
+    return 'Unlicense'
+  }
+  return ''
+}
+
 export function parseNpmLock(lock, manifestFor = () => null) {
   const packages = new Map()
   for (const [key, value] of Object.entries(lock.packages ?? {})) {
@@ -94,6 +145,42 @@ export function collectArtifacts(paths) {
     if (existsSync(path)) visit(resolve(path))
   }
   return files
+}
+
+export function collectGoModuleLicenses(runner = spawnSync) {
+  const result = runner(
+    'go',
+    ['list', '-m', '-f', '{{.Path}}\t{{.Version}}\t{{.Dir}}', 'all'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+  )
+  const licenses = new Map()
+  if (result.error || result.status !== 0) return licenses
+  for (const line of result.stdout.split(/\r?\n/)) {
+    const [modulePath, version, directory] = line.split('\t')
+    if (!modulePath || !version || !directory) continue
+    for (const filename of [
+      'LICENSE',
+      'LICENSE.txt',
+      'LICENSE.md',
+      'COPYING',
+      'COPYING.txt',
+      'LICENSE-MIT',
+      'LICENSE-APACHE',
+    ]) {
+      let text
+      try {
+        text = readFileSync(join(directory, filename), 'utf8')
+      } catch {
+        continue
+      }
+      const license = classifyLicense(text)
+      if (license) {
+        licenses.set(`${modulePath}@${version}`, license)
+        break
+      }
+    }
+  }
+  return licenses
 }
 
 export function collectGoDependencies(files, runner = spawnSync) {
@@ -165,9 +252,17 @@ export function buildDocuments({
           name: 'heemalscan:binaries',
           value: (module.binaries ?? []).join(','),
         },
+        ...(module.license
+          ? [
+              {
+                name: 'heemalscan:license_source',
+                value: 'module LICENSE file',
+              },
+            ]
+          : []),
         { name: 'heemalscan:source', value: 'go version -m' },
       ],
-      license: '',
+      license: module.license ?? '',
       hashes: [],
     })),
     ...npmPackages.map((pkg) => ({
@@ -372,7 +467,11 @@ function main(args) {
   }
   const files = collectArtifacts(paths)
   if (files.length === 0) throw new Error('Tidak ada artefak yang ditemukan')
-  const goModules = collectGoDependencies(files)
+  const moduleLicenses = collectGoModuleLicenses()
+  const goModules = collectGoDependencies(files).map((module) => ({
+    ...module,
+    license: moduleLicenses.get(`${module.name}@${module.version}`) ?? '',
+  }))
   if (goModules.length === 0) {
     throw new Error('Tidak ada dependensi Go yang terbaca dari artefak')
   }

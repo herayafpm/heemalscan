@@ -1,6 +1,43 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildDocuments, parseGoVersionOutput, parseNpmLock } from './sbom.mjs'
+import {
+  buildDocuments,
+  classifyLicense,
+  parseGoVersionOutput,
+  parseNpmLock,
+} from './sbom.mjs'
+
+test('classifyLicense recognizes common SPDX license texts', () => {
+  assert.equal(
+    classifyLicense('Apache License\nVersion 2.0, January 2004'),
+    'Apache-2.0',
+  )
+  assert.equal(
+    classifyLicense(
+      'MIT License\n\nPermission is hereby granted, free of charge',
+    ),
+    'MIT',
+  )
+  assert.equal(
+    classifyLicense(
+      'Redistribution and use in source and binary forms... Neither the name of the copyright holder',
+    ),
+    'BSD-3-Clause',
+  )
+  assert.equal(
+    classifyLicense(
+      'Redistribution and use in source and binary forms, with or without modification',
+    ),
+    'BSD-2-Clause',
+  )
+  assert.equal(
+    classifyLicense(
+      'Permission to use, copy, modify, and/or distribute this software for any purpose',
+    ),
+    'ISC',
+  )
+  assert.equal(classifyLicense('All rights reserved'), '')
+})
 
 test('parseGoVersionOutput reads module dependencies', () => {
   const output = [

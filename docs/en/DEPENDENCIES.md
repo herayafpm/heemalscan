@@ -34,6 +34,7 @@ No fonts, analytics, CDN, or external APIs are required by the dashboard. Status
 | globals | 17.15.1 | MIT |
 | Prettier | 3.10.3 | MIT |
 | openapi-typescript | 7.13.0 | MIT |
+| Ajv | 6.15.0 | MIT |
 | Types React / React DOM / Node | 19.3.4 / 19.3.0 / 26.6.12 | MIT |
 
 Tooling and its transitive dependencies are not copied as node_modules into distributions. Metadata and full licenses of each are available in the installed packages. When changing the bundler or runtime dependencies, re-evaluate bundle contents and update the notices. Native parsers and third-party rules are not currently bundled; OSV/OVAL advisory feeds are fetched or imported as runtime data and are not linked into the binaries.

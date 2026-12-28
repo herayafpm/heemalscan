@@ -35,24 +35,33 @@ test('parseNpmLock deduplicates and decodes integrity hashes', () => {
       'node_modules/dev-only': { version: '1.0.0', dev: true },
     },
   }
-  assert.deepEqual(parseNpmLock(lock), [
-    {
-      name: 'dev-only',
-      version: '1.0.0',
-      resolved: '',
-      hashes: [],
-      dev: true,
-      optional: false,
-    },
-    {
-      name: 'react',
-      version: '19.2.0',
-      resolved: 'https://registry.npmjs.org/react/-/react-19.2.0.tgz',
-      hashes: [{ alg: 'SHA-512', content: '616263' }],
-      dev: false,
-      optional: false,
-    },
-  ])
+  const manifests = {
+    'node_modules/react': { license: 'MIT' },
+    'node_modules/dev-only': { license: { type: 'ISC' } },
+  }
+  assert.deepEqual(
+    parseNpmLock(lock, (key) => manifests[key] ?? null),
+    [
+      {
+        name: 'dev-only',
+        version: '1.0.0',
+        resolved: '',
+        hashes: [],
+        license: 'ISC',
+        dev: true,
+        optional: false,
+      },
+      {
+        name: 'react',
+        version: '19.2.0',
+        resolved: 'https://registry.npmjs.org/react/-/react-19.2.0.tgz',
+        hashes: [{ alg: 'SHA-512', content: '616263' }],
+        license: 'MIT',
+        dev: false,
+        optional: false,
+      },
+    ],
+  )
 })
 
 test('buildDocuments creates deterministic CycloneDX and SPDX documents', () => {
@@ -74,6 +83,7 @@ test('buildDocuments creates deterministic CycloneDX and SPDX documents', () => 
         version: '0.3.0',
         resolved: '',
         hashes: [],
+        license: 'Apache-2.0',
         dev: false,
         optional: false,
       },
@@ -94,10 +104,15 @@ test('buildDocuments creates deterministic CycloneDX and SPDX documents', () => 
       (item) => item.purl === 'pkg:golang/golang.org/x/sys@v0.51.0',
     ),
   )
-  assert.ok(
-    first.cdx.components.some(
-      (item) => item.purl === 'pkg:npm/%40heemalscan/web@0.3.0',
-    ),
+  const npmComponent = first.cdx.components.find(
+    (item) => item.purl === 'pkg:npm/%40heemalscan/web@0.3.0',
+  )
+  assert.ok(npmComponent)
+  assert.deepEqual(npmComponent.licenses, [{ license: { id: 'Apache-2.0' } }])
+  assert.equal(
+    first.spdx.packages.find((item) => item.name === '@heemalscan/web')
+      .licenseDeclared,
+    'Apache-2.0',
   )
   assert.equal(first.spdx.spdxVersion, 'SPDX-2.3')
   assert.equal(first.spdx.dataLicense, 'CC0-1.0')

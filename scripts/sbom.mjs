@@ -28,7 +28,7 @@ export function parseGoVersionOutput(output) {
   return dependencies
 }
 
-export function parseNpmLock(lock) {
+export function parseNpmLock(lock, manifestFor = () => null) {
   const packages = new Map()
   for (const [key, value] of Object.entries(lock.packages ?? {})) {
     const marker = 'node_modules/'
@@ -53,11 +53,20 @@ export function parseNpmLock(lock) {
         })
       }
     }
+    const manifest = manifestFor(key)
+    const declared = manifest?.license
+    const license =
+      typeof declared === 'string'
+        ? declared.trim()
+        : typeof declared?.type === 'string'
+          ? declared.type.trim()
+          : ''
     packages.set(identity, {
       name,
       version: value.version,
       resolved: typeof value.resolved === 'string' ? value.resolved : '',
       hashes,
+      license,
       dev: Boolean(value.dev),
       optional: Boolean(value.optional),
     })
@@ -158,6 +167,7 @@ export function buildDocuments({
         },
         { name: 'heemalscan:source', value: 'go version -m' },
       ],
+      license: '',
       hashes: [],
     })),
     ...npmPackages.map((pkg) => ({
@@ -170,10 +180,14 @@ export function buildDocuments({
         ...(pkg.resolved
           ? [{ name: 'heemalscan:resolved', value: pkg.resolved }]
           : []),
+        ...(pkg.license
+          ? [{ name: 'heemalscan:license', value: pkg.license }]
+          : []),
         { name: 'heemalscan:dev', value: String(pkg.dev) },
         { name: 'heemalscan:optional', value: String(pkg.optional) },
         { name: 'heemalscan:source', value: 'package-lock.json' },
       ],
+      license: pkg.license ?? '',
       hashes: pkg.hashes ?? [],
     })),
   ].sort((a, b) =>
@@ -230,6 +244,15 @@ export function buildDocuments({
       version: component.version,
       purl: component.purl,
       scope: 'required',
+      ...(component.license
+        ? {
+            licenses: [
+              /^[A-Za-z0-9.+-]+$/.test(component.license)
+                ? { license: { id: component.license } }
+                : { license: { name: component.license } },
+            ],
+          }
+        : {}),
       ...(component.hashes.length > 0 ? { hashes: component.hashes } : {}),
       properties: component.properties,
     })),
@@ -270,8 +293,8 @@ export function buildDocuments({
       versionInfo: component.version,
       downloadLocation: 'NOASSERTION',
       filesAnalyzed: false,
-      licenseConcluded: 'NOASSERTION',
-      licenseDeclared: 'NOASSERTION',
+      licenseConcluded: component.license || 'NOASSERTION',
+      licenseDeclared: component.license || 'NOASSERTION',
       sourceInfo: component.properties
         .map((property) => `${property.name}=${property.value}`)
         .join('; '),
@@ -355,6 +378,13 @@ function main(args) {
   }
   const npmPackages = parseNpmLock(
     JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')),
+    (key) => {
+      try {
+        return JSON.parse(readFileSync(join(root, key, 'package.json'), 'utf8'))
+      } catch {
+        return null
+      }
+    },
   )
   const { cdx, spdx } = buildDocuments({
     version,

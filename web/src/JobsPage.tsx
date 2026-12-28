@@ -7,6 +7,7 @@ import {
 } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -16,13 +17,13 @@ type Job = Schema['Job']
 type Page = Schema['JobPage']
 type Target = Schema['Target']
 
-const labels: Record<Job['status'], string> = {
-  queued: 'Menunggu',
-  running: 'Berjalan',
-  completed: 'Selesai',
-  partial: 'Hasil sebagian',
-  failed: 'Gagal',
-  canceled: 'Dibatalkan',
+const labels: Record<Job['status'], [string, string]> = {
+  queued: ['Menunggu', 'Queued'],
+  running: ['Berjalan', 'Running'],
+  completed: ['Selesai', 'Completed'],
+  partial: ['Hasil sebagian', 'Partial results'],
+  failed: ['Gagal', 'Failed'],
+  canceled: ['Dibatalkan', 'Canceled'],
 }
 
 function listJobs(cursor?: string, signal?: AbortSignal) {
@@ -31,16 +32,20 @@ function listJobs(cursor?: string, signal?: AbortSignal) {
   return apiRequest<Page>(`jobs?${query}`, { signal })
 }
 
-function message(error: unknown) {
+function message(error: unknown, tr: (id: string, en: string) => string) {
   if (error instanceof AuthRequestError && error.status === 404) {
-    return 'Target atau pekerjaan tidak tersedia pada cakupan akun ini.'
+    return tr(
+      'Target atau pekerjaan tidak tersedia pada cakupan akun ini.',
+      'Target or job is not available in this account scope.',
+    )
   }
   return error instanceof AuthRequestError
     ? error.message
-    : 'Antrean tidak dapat dihubungi.'
+    : tr('Antrean tidak dapat dihubungi.', 'Queue could not be reached.')
 }
 
 export default function JobsPage() {
+  const { lang, tr } = useText()
   const [session, setSession] = useState<Session>()
   const [targets, setTargets] = useState<Target[]>([])
   const [page, setPage] = useState<Page>()
@@ -92,7 +97,7 @@ export default function JobsPage() {
           : next,
       )
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -115,10 +120,10 @@ export default function JobsPage() {
       keys.current.delete(operation)
       setNotice(
         body
-          ? 'Pekerjaan masuk antrean.'
+          ? tr('Pekerjaan masuk antrean.', 'Job queued.')
           : job.cancel_requested
-            ? 'Pembatalan diminta.'
-            : 'Pekerjaan sudah berakhir.',
+            ? tr('Pembatalan diminta.', 'Cancellation requested.')
+            : tr('Pekerjaan sudah berakhir.', 'Job has already finished.'),
       )
       setPage(await listJobs())
     } catch (cause) {
@@ -129,7 +134,7 @@ export default function JobsPage() {
       ) {
         keys.current.delete(operation)
       }
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -152,20 +157,27 @@ export default function JobsPage() {
 
   return (
     <AdminLayout page="jobs">
-      <h1>Pekerjaan</h1>
-      {access === 'loading' && <p role="status">Memuat antrean…</p>}
+      <h1>{tr('Pekerjaan', 'Jobs')}</h1>
+      {access === 'loading' && (
+        <p role="status">{tr('Memuat antrean…', 'Loading queue…')}</p>
+      )}
       {access === 'login' && (
         <p>
           <a className="account-link" href="/masuk">
-            Masuk
+            {tr('Masuk', 'Sign in')}
           </a>{' '}
-          untuk melihat pekerjaan pada target Anda.
+          {tr(
+            'untuk melihat pekerjaan pada target Anda.',
+            'to view jobs for your targets.',
+          )}
         </p>
       )}
       {access === 'inactive' && (
         <p role="status">
-          Antrean tersedia pada dashboard HTTPS dengan PostgreSQL
-          terkonfigurasi.
+          {tr(
+            'Antrean tersedia pada dashboard HTTPS dengan PostgreSQL terkonfigurasi.',
+            'The queue is available on an HTTPS dashboard with PostgreSQL configured.',
+          )}
         </p>
       )}
       {error && (
@@ -181,25 +193,34 @@ export default function JobsPage() {
       {access === 'ready' && (
         <>
           <p>
-            Mesin pemindaian belum terhubung. Status di sini menampilkan
-            pengiriman dan penanganan pekerjaan.
+            {tr(
+              'Mesin pemindaian belum terhubung. Status di sini menampilkan pengiriman dan penanganan pekerjaan.',
+              'No scanning engine is connected yet. Status here shows job dispatch and handling.',
+            )}
           </p>
           {canWrite && (
             <section className="settings-card">
-              <h2>Antrekan pekerjaan</h2>
+              <h2>{tr('Antrekan pekerjaan', 'Queue job')}</h2>
               {!active.length ? (
-                <p>Belum ada target aktif yang dapat dipilih.</p>
+                <p>
+                  {tr(
+                    'Belum ada target aktif yang dapat dipilih.',
+                    'No active targets are available to select.',
+                  )}
+                </p>
               ) : (
                 <form className="settings-editor" onSubmit={queue}>
                   <label>
-                    Target
+                    {tr('Target', 'Target')}
                     <select
                       value={target}
                       required
                       disabled={busy}
                       onChange={(event) => setTarget(event.target.value)}
                     >
-                      <option value="">Pilih target</option>
+                      <option value="">
+                        {tr('Pilih target', 'Select target')}
+                      </option>
                       {active.map((item) => (
                         <option key={item.id} value={item.id}>
                           {item.name}
@@ -208,7 +229,7 @@ export default function JobsPage() {
                     </select>
                   </label>
                   <label>
-                    Profil
+                    {tr('Profil', 'Profile')}
                     <select
                       value={profile}
                       disabled={busy}
@@ -218,8 +239,8 @@ export default function JobsPage() {
                         )
                       }
                     >
-                      <option value="quick">Cepat</option>
-                      <option value="full">Lengkap</option>
+                      <option value="quick">{tr('Cepat', 'Quick')}</option>
+                      <option value="full">{tr('Lengkap', 'Full')}</option>
                     </select>
                   </label>
                   <div>
@@ -228,7 +249,7 @@ export default function JobsPage() {
                       disabled={busy}
                       className="button button-primary"
                     >
-                      Antrekan
+                      {tr('Antrekan', 'Queue')}
                     </button>
                   </div>
                 </form>
@@ -236,16 +257,18 @@ export default function JobsPage() {
             </section>
           )}
           <section className="settings-card">
-            <h2>Riwayat pekerjaan</h2>
+            <h2>{tr('Riwayat pekerjaan', 'Job history')}</h2>
             <button
               type="button"
               disabled={busy}
               className="button button-secondary"
               onClick={() => void update()}
             >
-              Perbarui daftar
+              {tr('Perbarui daftar', 'Refresh list')}
             </button>
-            {!page?.items.length && <p>Belum ada pekerjaan.</p>}
+            {!page?.items.length && (
+              <p>{tr('Belum ada pekerjaan.', 'No jobs yet.')}</p>
+            )}
             {page?.items.map((job) => (
               <article className="settings-audit" key={job.id}>
                 <h3>
@@ -253,15 +276,15 @@ export default function JobsPage() {
                     job.target_id}
                 </h3>
                 <p>
-                  {labels[job.status]} ·{' '}
+                  {tr(...labels[job.status])} ·{' '}
                   {job.origin === 'offline_schedule'
-                    ? 'Jadwal lokal agent'
+                    ? tr('Jadwal lokal agent', 'Agent local schedule')
                     : job.origin === 'upload'
-                      ? 'Upload dashboard'
-                      : 'Antrean pusat'}
+                      ? tr('Upload dashboard', 'Dashboard upload')
+                      : tr('Antrean pusat', 'Hub queue')}
                   {(job.status === 'queued' || job.status === 'running') &&
                   job.cancel_requested
-                    ? ' · Pembatalan diminta'
+                    ? tr(' · Pembatalan diminta', ' · Cancellation requested')
                     : ''}
                 </p>
                 <p>
@@ -269,9 +292,14 @@ export default function JobsPage() {
                     {formatDate(job.created_at)}
                   </time>
                   {' · '}
-                  {job.files_processed.toLocaleString('id-ID')} file diperiksa
+                  {lang === 'en'
+                    ? `${job.files_processed.toLocaleString('id-ID')} files checked`
+                    : `${job.files_processed.toLocaleString('id-ID')} file diperiksa`}
                   {job.error_code === 'scanner_unavailable'
-                    ? ' · Mesin scan belum tersedia'
+                    ? tr(
+                        ' · Mesin scan belum tersedia',
+                        ' · Scanning engine unavailable',
+                      )
                     : job.error_code
                       ? ` · ${job.error_code}`
                       : ''}
@@ -287,7 +315,7 @@ export default function JobsPage() {
                         void submit(`jobs/${job.id}/cancel`, `cancel/${job.id}`)
                       }
                     >
-                      Minta pembatalan
+                      {tr('Minta pembatalan', 'Request cancellation')}
                     </button>
                   )}
               </article>
@@ -299,7 +327,7 @@ export default function JobsPage() {
                 className="button button-secondary"
                 onClick={() => void update(page.next_cursor)}
               >
-                Muat berikutnya
+                {tr('Muat berikutnya', 'Load more')}
               </button>
             )}
           </section>

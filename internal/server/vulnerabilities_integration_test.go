@@ -237,11 +237,19 @@ func TestVulnerabilityMatchingOverHTTPSWithPostgres(t *testing.T) {
 			t.Helper()
 			return valueOf[vulnerabilities.Page](t, viewer.call("GET", path, nil, "", 200))
 		}
+		catalogStatus := func(page vulnerabilities.Page, ecosystem string) string {
+			for _, item := range page.Catalog {
+				if item.Ecosystem == ecosystem {
+					return item.Status
+				}
+			}
+			return ""
+		}
 		addInventory("1.0.0")
 		run(true)
 		before := read()
-		if before.State != "current" || before.Uncovered != 1 || before.Affected != 0 || len(before.Catalog) != 3 ||
-			before.Catalog[0] != (vulnerabilities.Catalog{Ecosystem: "npm", Status: "unavailable"}) {
+		if before.State != "current" || before.Uncovered != 1 || before.Affected != 0 || len(before.Catalog) != 4 ||
+			catalogStatus(before, "npm") != "unavailable" {
 			t.Fatalf("initial npm coverage should be unavailable: %+v", before)
 		}
 		importFixtureAdvisory(t, ctx, pool, session.Principal, "osv-npm", "@fixture/demo", "CVE-2026-99998", "1.0.1")
@@ -251,7 +259,7 @@ func TestVulnerabilityMatchingOverHTTPSWithPostgres(t *testing.T) {
 		run(true)
 		matched := read()
 		if matched.CheckID == before.CheckID || matched.Uncovered != 0 || matched.Affected != 1 || len(matched.Items) != 1 ||
-			matched.Catalog[0] != (vulnerabilities.Catalog{Ecosystem: "npm", Status: "available"}) ||
+			catalogStatus(matched, "npm") != "available" ||
 			matched.Items[0].Package != "@fixture/demo" || matched.Items[0].FixedVersion != "1.0.1" {
 			t.Fatalf("npm range did not match or did not provide guidance: %+v", matched)
 		}

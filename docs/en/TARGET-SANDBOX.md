@@ -2,7 +2,7 @@
 
 > [Bahasa Indonesia](../TARGET-SANDBOX.md) | **English**
 
-Directory and project targets are registered from the dashboard, then approved by an operator on the Linux server that owns the directory. Each approval records the target ID, version, approved path, as well as the device and inode identity in the agent's private SQLite. Replacing the directory at the same path requires re-approval.
+Directory and project targets are registered from the dashboard, then approved by an operator on the Linux server that owns the directory. Each approval records the target ID, version, approved path, and the device and inode identity in the agent's private SQLite. Replacing the directory at the same path requires re-approval.
 
 ## Prepare the host
 
@@ -88,7 +88,7 @@ Export an existing local image with `docker image save`. HeemalScan reads the ex
 docker image save --output image.tar nama-image:tag
 ```
 
-Upload `image.tar` via **Inspect file**, or place the archive in the agent target directory that has been approved. For `.deb` installations, use `heemalscan-agent-admin inspect-file --target "$TARGET_ID" --path image.tar` while the agent service is stopped to open state exclusively.
+Upload `image.tar` via **Inspect file**, or place the archive in the agent target directory that has been approved. For `.deb` installations, use `heemalscan-agent-admin inspect-file --target "$TARGET_ID" --path image.tar` while the agent service is stopped, because the command needs exclusive access to local state.
 
 The `image_archive` result displays tags when available, declared OS and architecture, configuration digest, and layer count. The worker verifies the SHA-256 of the configuration and layer contents, including blob digests when the archive name contains those digests. Findings come from physical layers referenced by the manifest. Files overwritten or deleted in later layers can still produce findings. Symlinks, hard links, and whiteout markers are skipped when scanning physical content. Inspection runs offline without loading the image or executing its contents. [Layer and whiteout semantics](https://github.com/opencontainers/image-spec/blob/main/layer.md#whiteouts)
 
@@ -202,7 +202,7 @@ The agent records the intended action in SQLite before sending the request. The 
 
 For interrupted actions, the helper resumes verification at startup and the agent requests action status. `contained` is given after the copy is verified, the source path is verified to be empty, and the journal records that the source inode has no remaining hard links. `partial` is also used if the process stopped before the deletion evidence could be saved. `failed` marks actions that failed. Active writes, hard links, quota, and disk reserve can reject an action. The effective quota uses the smaller of the central server and helper limits, with a default of 5 GiB. The helper retains blobs and the quarantine journal.
 
-Open local quarantine history while the `run` process is stopped. The agent SQLite updates its schema when opened. The current schema version is v7.
+Open local quarantine history while the `run` process is stopped. The agent SQLite updates its schema when opened. The current schema version is v9.
 
 ```sh
 heemalscan-agent quarantine-status --state-dir "$STATE_DIR" --target "$TARGET_ID"
@@ -218,7 +218,7 @@ Open **Quarantine**, select a file, then enter a reason for the proposed action.
 - **Restore and add to whitelist** to return the file and exclude that SHA-256 from quarantine actions on the same target. The validity period can be filled in at approval. Detections are still recorded. When content changes, the old hash does not apply to the new content.
 - **Delete permanently** to remove the vault copy after confirmation. Restore keeps the vault copy until this deletion. If the file has been restored, deleting the vault copy does not remove the file at the active path.
 
-The helper validates the hash and directory identity. If the original path is already occupied, including by a symlink, the action fails and the quarantine copy remains available. The helper creates a new inode with normal permissions and restores the recorded UID/GID. Restore can fail if the helper is not authorized to set that ownership or the reserve space on the source filesystem is insufficient. Setuid bits, setgid bits, ACLs inherited from hold, and extended attributes from the old file are not restored.
+The helper validates the hash and directory identity. If the original path is already occupied, including by a symlink, the action fails and the quarantine copy remains available. The helper creates a new inode with normal permissions and restores the recorded UID/GID. Restore can fail if the helper is not authorized to set that ownership or if there is insufficient reserve space on the source filesystem. Setuid bits, setgid bits, ACLs inherited from hold, and extended attributes from the old file are not restored.
 
 The central server records action submissions and results. If the agent is offline, the action waits until the agent can pick it up. The helper journal allows retries with the same action identity. If the original path state cannot be determined after a disruption, the dashboard marks it **Needs manual review**. The local journal remains stored after the blob is deleted. Currently the agent accepts at most 4,096 local quarantine records and the helper accepts at most 4,096 restore or delete journals.
 
@@ -230,7 +230,7 @@ Apply migration `0009_operations.sql` with `npm run db:migrate` before updating 
 
 The central server retains the last finding when a newer report only records partial, skipped, or failed inspection. The finding timestamp shows the age of that evidence. A complete report with no findings or a report that the file no longer exists clears the latest finding for that path. The list shows observations accepted by the central server. Scan history and private upload results remain available in **Jobs** and **Inspect file**.
 
-Administrators can view CPU, RAM, free space on the agent queue filesystem, local report backlog, and the number of scans waiting at the central server via **Server & agents**. CPU appears after two samples. The central server marks agents that exceed `agent.stale_after_seconds`, with an initial value of five minutes. Times on operational pages follow the `ui.timezone` setting (default Asia/Jakarta). After reviewing observation results, administrators can enable **Target quarantine mode** via **Settings**.
+Administrators can view CPU, RAM, free space on the agent queue filesystem, local report backlog, and the number of scans waiting at the central server via **Server & agent**. CPU appears after two samples. The central server marks agents that exceed `agent.stale_after_seconds`, with an initial value of five minutes. Times on operational pages follow the `ui.timezone` setting (default Asia/Jakarta). After reviewing observation results, administrators can enable **Target quarantine mode** via **Settings**.
 
 ## Dependency and runtime inventory
 
@@ -241,8 +241,9 @@ Apply migration `0010_component_inventory.sql` before updating the central serve
 | PHP | `composer.lock` and an exact PHP version declaration in `composer.json` | `vendor/composer/installed.json` |
 | JavaScript and TypeScript | `package-lock.json` or `npm-shrinkwrap.json` v1–v3 and an exact `engines.node` version | `package.json` of packages in `node_modules` |
 | Python | `requirements.txt`, `requirements-*.txt` with `==` pins, and an exact `.python-version` version | `METADATA` in `.dist-info` within `.venv` or the selected environment |
+| Go | `go.mod` with exact module versions; local replaces mark partial coverage, remote replaces use the replacement module and version | No installed-module package inventory yet |
 
-Format references include [Composer](https://getcomposer.org/doc/01-basic-usage.md), [npm lockfile](https://docs.npmjs.com/files/package-lock.json/), [pip requirements format](https://pip.pypa.io/en/stable/reference/requirements-file-format/), and [Python metadata](https://packaging.python.org/en/latest/specifications/core-metadata/).
+Format references include [Composer](https://getcomposer.org/doc/01-basic-usage.md), [npm lockfile](https://docs.npmjs.com/files/package-lock.json/), [pip requirements format](https://pip.pypa.io/en/stable/reference/requirements-file-format/), [Python metadata](https://packaging.python.org/en/latest/specifications/core-metadata/), and [Go module reference](https://go.dev/ref/mod).
 
 The agent records direct and transitive dependencies when metadata allows. Constraints, conditional requirements, includes, local package links, and unsupported formats produce partial coverage. The parser does not follow URLs or symlinks, run installations, or run project hooks. One snapshot is limited to 5,000 components and 4 MiB. The central server displays snapshots as stale after 48 hours, when the target approval version changes, or after target or agent access is disabled. The central server retains the eight latest snapshots and protects snapshots still referenced by vulnerability matching.
 
@@ -262,7 +263,7 @@ Apply migration `0012_vulnerability_matching.sql` with `npm run db:migrate` befo
 
 The engine uses normalized package identities along with ecosystem and compares versions according to Composer, PEP 440, or SemVer formatting on the corresponding OSV ranges. `introduced` and `last_affected` bounds are inclusive. `fixed` and `limit` bounds are exclusive. Advisory aliases are merged per package and target. Lockfile and installed package evidence remain traceable. When available, CVSS v3 vectors from advisories produce a base score. [OSV format](https://ossf.github.io/osv-schema/) · [Composer versions](https://getcomposer.org/doc/04-schema.md#version) · [PEP 440](https://packaging.python.org/en/latest/specifications/version-specifiers/) · [CVSS v3.1](https://www.first.org/cvss/v3.1/specification-document)
 
-Matching versions on stale inventories, unsupported formats, private repositories, and distro or local builds without vendor evidence are marked **Needs verification**. The dashboard lists feeds that are not yet available and matching limits if reached. Advisory coverage comes from OSV Packagist, PyPI, and npm. Vendor backport databases are not yet integrated.
+Matching versions on stale inventories, unsupported formats, private repositories, and distro or local builds without vendor evidence are marked **Needs verification**. The dashboard lists feeds that are not yet available and matching limits if reached. Advisory coverage comes from OSV Packagist, PyPI, npm, and Go. Vendor backport databases are not yet integrated.
 
 The **Upstream runtime support** section uses official schedules for PHP, Node.js, and Python series listed as of 29 November 2026. Series outside the catalog and support end months without an exact date can have an unknown status. Distribution package support periods follow each vendor's policy. Dependency updates remain the user's responsibility. [PHP schedule](https://www.php.net/supported-versions.php) · [PHP archive](https://www.php.net/eol.php) · [Node.js schedule](https://github.com/nodejs/Release#release-schedule) · [Python schedule](https://devguide.python.org/versions/)
 

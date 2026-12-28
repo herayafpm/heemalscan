@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiRequest, AuthRequestError } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -11,44 +12,74 @@ type Group = components['schemas']['VulnerabilityGroup']
 type Runtime = components['schemas']['RuntimeSupport']
 type Target = components['schemas']['Target']
 
-const coverage: Record<string, string> = {
-  complete: 'Inventaris lengkap untuk sumber yang didukung',
-  partial: 'Inventaris parsial',
-  failed: 'Inventaris gagal dikumpulkan',
+const coverage: Record<string, [string, string]> = {
+  complete: [
+    'Inventaris lengkap untuk sumber yang didukung',
+    'Complete inventory for supported sources',
+  ],
+  partial: ['Inventaris parsial', 'Partial inventory'],
+  failed: ['Inventaris gagal dikumpulkan', 'Inventory collection failed'],
 }
-const labels: Record<string, string> = {
-  critical: 'Kritis',
-  high: 'Tinggi',
-  medium: 'Sedang',
-  low: 'Rendah',
-  info: 'Informasi',
+const labels: Record<string, [string, string]> = {
+  critical: ['Kritis', 'Critical'],
+  high: ['Tinggi', 'High'],
+  medium: ['Sedang', 'Medium'],
+  low: ['Rendah', 'Low'],
+  info: ['Informasi', 'Info'],
 }
-const evidenceSources: Record<Runtime['evidence_source'], string> = {
-  declared: 'Deklarasi proyek',
-  installed: 'Metadata terpasang',
-  host_runtime: 'CLI host',
-  running: 'Runtime berjalan',
+const evidenceSources: Record<Runtime['evidence_source'], [string, string]> = {
+  declared: ['Deklarasi proyek', 'Project declaration'],
+  installed: ['Metadata terpasang', 'Installed metadata'],
+  host_runtime: ['CLI host', 'Host CLI'],
+  running: ['Runtime berjalan', 'Running runtime'],
 }
-const catalogStatus: Record<string, string> = {
-  available: 'Data aktif',
-  stale: 'Data advisori usang',
-  unavailable: 'Belum ada dataset',
-  unsupported: 'Feed belum didukung',
+const catalogStatus: Record<string, [string, string]> = {
+  available: ['Data aktif', 'Active data'],
+  stale: ['Data advisori usang', 'Stale advisory data'],
+  unavailable: ['Belum ada dataset', 'No dataset yet'],
+  unsupported: ['Feed belum didukung', 'Feed not supported yet'],
 }
-const reason: Record<string, string> = {
-  explicit_version: 'Versi tercantum pada advisori.',
-  matched_range: 'Versi masuk dalam rentang terdampak.',
-  unsupported_version: 'Format versi belum dapat dibandingkan.',
-  unsupported_range: 'Rentang versi belum dapat dievaluasi.',
-  insufficient_advisory: 'Advisori belum memuat versi atau rentang yang cukup.',
-  repository_unverified: 'Identitas repositori belum bisa diverifikasi.',
-  vendor_evidence_required: 'Perlu bukti versi atau backport dari vendor.',
-  stale_inventory: 'Inventaris usang. Perlu pemeriksaan ulang.',
+const reason: Record<string, [string, string]> = {
+  explicit_version: [
+    'Versi tercantum pada advisori.',
+    'Version is listed in the advisory.',
+  ],
+  matched_range: [
+    'Versi masuk dalam rentang terdampak.',
+    'Version falls within the affected range.',
+  ],
+  unsupported_version: [
+    'Format versi belum dapat dibandingkan.',
+    'Version format cannot be compared yet.',
+  ],
+  unsupported_range: [
+    'Rentang versi belum dapat dievaluasi.',
+    'Version range cannot be evaluated yet.',
+  ],
+  insufficient_advisory: [
+    'Advisori belum memuat versi atau rentang yang cukup.',
+    'The advisory does not include enough version or range information.',
+  ],
+  repository_unverified: [
+    'Identitas repositori belum bisa diverifikasi.',
+    'Repository identity cannot be verified yet.',
+  ],
+  vendor_evidence_required: [
+    'Perlu bukti versi atau backport dari vendor.',
+    'Vendor evidence of the version or backport is required.',
+  ],
+  stale_inventory: [
+    'Inventaris usang. Perlu pemeriksaan ulang.',
+    'Stale inventory. Recheck required.',
+  ],
 }
-const runtimeLabels: Record<string, string> = {
-  supported: 'Dalam jadwal dukungan upstream',
-  end_of_life: 'Dukungan upstream berakhir',
-  unknown: 'Status dukungan belum diketahui',
+const runtimeLabels: Record<string, [string, string]> = {
+  supported: [
+    'Dalam jadwal dukungan upstream',
+    'Within upstream support schedule',
+  ],
+  end_of_life: ['Dukungan upstream berakhir', 'Upstream support ended'],
+  unknown: ['Status dukungan belum diketahui', 'Support status unknown'],
 }
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 type View =
@@ -57,10 +88,13 @@ type View =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; target: Target; page: Page }
 
-function message(error: unknown) {
+function message(error: unknown, tr: (id: string, en: string) => string) {
   return error instanceof AuthRequestError
     ? error.message
-    : 'Hasil pencocokan tidak dapat dimuat.'
+    : tr(
+        'Hasil pencocokan tidak dapat dimuat.',
+        'Match results could not be loaded.',
+      )
 }
 
 function read(target: string, page?: Page, signal?: AbortSignal) {
@@ -74,6 +108,7 @@ function read(target: string, page?: Page, signal?: AbortSignal) {
 }
 
 function FindingsGroup({ group, target }: { group: Group; target: string }) {
+  const { lang, tr } = useText()
   const alternates = group.aliases.filter(
     (alias) => alias !== group.advisory_id,
   )
@@ -85,53 +120,67 @@ function FindingsGroup({ group, target }: { group: Group; target: string }) {
       <p>
         <strong>
           {group.applicability === 'affected'
-            ? 'Terdampak'
-            : 'Perlu verifikasi'}
+            ? tr('Terdampak', 'Affected')
+            : tr('Perlu verifikasi', 'Needs verification')}
         </strong>
         {' · '}
         {group.ecosystem}
         {' · '}
         {group.cvss_base === undefined
-          ? 'Skor CVSS belum tersedia'
-          : `${labels[group.severity]} · CVSS ${group.cvss_base.toLocaleString('id-ID')}`}
-        {' · '}Keyakinan {labels[group.confidence].toLowerCase()}
+          ? tr('Skor CVSS belum tersedia', 'CVSS score not available yet')
+          : `${tr(...labels[group.severity])} · CVSS ${group.cvss_base.toLocaleString('id-ID')}`}
+        {' · '}
+        {tr('Keyakinan', 'Confidence')}{' '}
+        {tr(...labels[group.confidence]).toLowerCase()}
       </p>
       {group.summary && <p>{group.summary}</p>}
-      {alternates.length > 0 && <p>Alias {alternates.join(', ')}</p>}
+      {alternates.length > 0 && (
+        <p>
+          {tr('Alias', 'Aliases')} {alternates.join(', ')}
+        </p>
+      )}
       <ul>
-        {group.evidence.map((item) => (
-          <li className="settings-values" key={JSON.stringify(item)}>
-            <code>{item.version}</code> ·{' '}
-            {evidenceSources[item.evidence_source]} ·{' '}
-            <code>{item.evidence_location}</code>
-            {' · '}
-            {reason[item.reason] ?? 'Perlu pemeriksaan metadata.'}
-          </li>
-        ))}
+        {group.evidence.map((item) => {
+          const evidenceSource = evidenceSources[item.evidence_source]
+          const itemReason = reason[item.reason]
+          return (
+            <li className="settings-values" key={JSON.stringify(item)}>
+              <code>{item.version}</code> · {tr(...evidenceSource)} ·{' '}
+              <code>{item.evidence_location}</code>
+              {' · '}
+              {itemReason
+                ? tr(itemReason[0], itemReason[1])
+                : tr('Perlu pemeriksaan metadata.', 'Metadata check required.')}
+            </li>
+          )
+        })}
       </ul>
       {group.evidence_count > group.evidence.length && (
         <p>
-          Menampilkan {group.evidence.length} dari {group.evidence_count} bukti.
+          {lang === 'en'
+            ? `Showing ${group.evidence.length} of ${group.evidence_count} evidence items.`
+            : `Menampilkan ${group.evidence.length} dari ${group.evidence_count} bukti.`}
         </p>
       )}
       <a
         className="account-link"
         href={`https://osv.dev/vulnerability/${encodeURIComponent(group.advisory_id)}`}
       >
-        Buka advisori OSV
+        {tr('Buka advisori OSV', 'Open OSV advisory')}
       </a>
       {' · '}
       <a
         className="account-link"
         href={`/perbaikan?target=${target}&finding=${group.id}`}
       >
-        Panduan dan rencana perbaikan
+        {tr('Panduan dan rencana perbaikan', 'Remediation guide and plan')}
       </a>
     </article>
   )
 }
 
 export default function VulnerabilitiesPage() {
+  const { lang, tr } = useText()
   const target = new URLSearchParams(window.location.search).get('target') ?? ''
   const secure = window.location.protocol === 'https:'
   const ready = secure && uuid.test(target)
@@ -155,7 +204,7 @@ export default function VulnerabilitiesPage() {
         setView(
           cause instanceof AuthRequestError && cause.status === 401
             ? { kind: 'login' }
-            : { kind: 'error', message: message(cause) },
+            : { kind: 'error', message: message(cause, tr) },
         )
       })
     return () => controller.abort()
@@ -172,7 +221,7 @@ export default function VulnerabilitiesPage() {
         page: { ...page, items: [...view.page.items, ...page.items] },
       })
     } catch (error) {
-      setNotice(message(error))
+      setNotice(message(error, tr))
     } finally {
       setBusy(false)
     }
@@ -180,18 +229,32 @@ export default function VulnerabilitiesPage() {
 
   return (
     <AdminLayout page="vulnerabilities">
-      <h1>Kerentanan dependency</h1>
-      {!secure && <p>Pencocokan kerentanan memerlukan HTTPS.</p>}
-      {secure && !ready && <p>Pilih target dari daftar Target.</p>}
+      <h1>{tr('Kerentanan dependency', 'Dependency vulnerabilities')}</h1>
+      {!secure && (
+        <p>
+          {tr(
+            'Pencocokan kerentanan memerlukan HTTPS.',
+            'Vulnerability matching requires HTTPS.',
+          )}
+        </p>
+      )}
+      {secure && !ready && (
+        <p>
+          {tr(
+            'Pilih target dari daftar Target.',
+            'Select a target from the Targets list.',
+          )}
+        </p>
+      )}
       {ready && view.kind === 'loading' && (
-        <p role="status">Memuat pencocokan…</p>
+        <p role="status">{tr('Memuat pencocokan…', 'Loading matches…')}</p>
       )}
       {view.kind === 'login' && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk
+            {tr('Masuk', 'Sign in')}
           </a>{' '}
-          untuk melihat kerentanan.
+          {tr('untuk melihat kerentanan.', 'to view vulnerabilities.')}
         </p>
       )}
       {view.kind === 'error' && (
@@ -219,72 +282,97 @@ export default function VulnerabilitiesPage() {
                   setRefresh((value) => value + 1)
                 }}
               >
-                Muat ulang hasil
+                {tr('Muat ulang hasil', 'Reload results')}
               </button>
               <a
                 className="account-link"
                 href={`/inventaris?target=${encodeURIComponent(target)}`}
               >
-                Buka inventaris
+                {tr('Buka inventaris', 'Open inventory')}
               </a>
               <a className="account-link" href="/advisori">
-                Status advisori
+                {tr('Status advisori', 'Advisory status')}
               </a>
               <a className="account-link" href={`/perbaikan?target=${target}`}>
-                Rencana perbaikan
+                {tr('Rencana perbaikan', 'Remediation plan')}
               </a>
             </div>
             {view.page.state === 'waiting_inventory' && (
-              <p>Menunggu inventaris target dari agent.</p>
+              <p>
+                {tr(
+                  'Menunggu inventaris target dari agent.',
+                  'Waiting for target inventory from the agent.',
+                )}
+              </p>
             )}
             {view.page.state === 'pending' && (
               <p className="settings-notice">
-                Pencocokan terbaru menunggu. Hasil terakhir ditampilkan jika
-                tersedia.
+                {tr(
+                  'Pencocokan terbaru menunggu. Hasil terakhir ditampilkan jika tersedia.',
+                  'The latest match is pending. The last results are shown if available.',
+                )}
               </p>
             )}
             {view.page.snapshot_at && (
               <p>
-                {coverage[view.page.inventory_coverage ?? '']} ·{' '}
-                {formatDate(view.page.snapshot_at)}
+                {(() => {
+                  const cov = coverage[view.page.inventory_coverage ?? '']
+                  return cov ? tr(cov[0], cov[1]) : ''
+                })()}{' '}
+                · {formatDate(view.page.snapshot_at)}
               </p>
             )}
             {view.page.inventory_stale && (
               <p className="settings-notice">
-                Inventaris usang atau cakupan target telah berubah.
+                {tr(
+                  'Inventaris usang atau cakupan target telah berubah.',
+                  'Inventory is stale or the target scope has changed.',
+                )}
               </p>
             )}
             <ul>
-              {view.page.catalog.map((item) => (
-                <li key={item.ecosystem}>
-                  {item.ecosystem} · {catalogStatus[item.status]}
-                </li>
-              ))}
+              {view.page.catalog.map((item) => {
+                const itemStatus = catalogStatus[item.status]
+                return (
+                  <li key={item.ecosystem}>
+                    {item.ecosystem} ·{' '}
+                    {itemStatus
+                      ? tr(itemStatus[0], itemStatus[1])
+                      : item.status}
+                  </li>
+                )
+              })}
             </ul>
           </section>
           {view.page.checked_at && (
             <section className="settings-card">
-              <h2>Hasil pencocokan</h2>
+              <h2>{tr('Hasil pencocokan', 'Match results')}</h2>
               <p>
-                {view.page.affected} terdampak · {view.page.unknown} perlu
-                verifikasi · {formatDate(view.page.checked_at)}
+                {lang === 'en'
+                  ? `${view.page.affected} affected · ${view.page.unknown} need verification · ${formatDate(view.page.checked_at)}`
+                  : `${view.page.affected} terdampak · ${view.page.unknown} perlu verifikasi · ${formatDate(view.page.checked_at)}`}
               </p>
               {view.page.uncovered_packages > 0 && (
                 <p>
-                  {view.page.uncovered_packages} identitas komponen belum
-                  memiliki cakupan feed yang sesuai.
+                  {lang === 'en'
+                    ? `${view.page.uncovered_packages} component identities do not yet have matching feed coverage.`
+                    : `${view.page.uncovered_packages} identitas komponen belum memiliki cakupan feed yang sesuai.`}
                 </p>
               )}
               {view.page.limited && (
                 <p className="settings-notice">
-                  Batas pencocokan tercapai. Sebagian paket atau bukti belum
-                  tercakup.
+                  {tr(
+                    'Batas pencocokan tercapai. Sebagian paket atau bukti belum tercakup.',
+                    'Match limit reached. Some packages or evidence are not covered yet.',
+                  )}
                 </p>
               )}
               {!view.page.items.length && (
                 <p>
-                  Belum ada kecocokan advisori yang dilaporkan dari cakupan yang
-                  tersedia.
+                  {tr(
+                    'Belum ada kecocokan advisori yang dilaporkan dari cakupan yang tersedia.',
+                    'No advisory matches have been reported from the available coverage yet.',
+                  )}
                 </p>
               )}
               {view.page.items.map((group) => (
@@ -297,47 +385,62 @@ export default function VulnerabilitiesPage() {
                   disabled={busy}
                   onClick={() => void more()}
                 >
-                  Muat hasil berikutnya
+                  {tr('Muat hasil berikutnya', 'Load more results')}
                 </button>
               )}
             </section>
           )}
           {view.page.runtimes.length > 0 && (
             <section className="settings-card">
-              <h2>Dukungan upstream runtime</h2>
+              <h2>
+                {tr('Dukungan upstream runtime', 'Runtime upstream support')}
+              </h2>
               <p>
-                Jadwal upstream ditampilkan terpisah dari advisori paket
-                distribusi.
+                {tr(
+                  'Jadwal upstream ditampilkan terpisah dari advisori paket distribusi.',
+                  'Upstream schedules are shown separately from distribution package advisories.',
+                )}
               </p>
-              {view.page.runtimes.map((runtime) => (
-                <article
-                  className="settings-audit"
-                  key={JSON.stringify(runtime)}
-                >
-                  <h3>
-                    {runtime.ecosystem} {runtime.version}
-                  </h3>
-                  <p>
-                    {runtimeLabels[runtime.status]} ·{' '}
-                    {evidenceSources[runtime.evidence_source]} ·{' '}
-                    <code>{runtime.evidence_location}</code>
-                  </p>
-                  {runtime.support_until && (
-                    <p>Akhir dukungan {runtime.support_until}</p>
-                  )}
-                  {runtime.status === 'end_of_life' && (
+              {view.page.runtimes.map((runtime) => {
+                const runtimeLabel = runtimeLabels[runtime.status]
+                const runtimeSource = evidenceSources[runtime.evidence_source]
+                return (
+                  <article
+                    className="settings-audit"
+                    key={JSON.stringify(runtime)}
+                  >
+                    <h3>
+                      {runtime.ecosystem} {runtime.version}
+                    </h3>
                     <p>
-                      Pilih seri yang masih didukung pada jadwal resmi dan uji
-                      kompatibilitas aplikasi sebelum upgrade manual.
+                      {runtimeLabel
+                        ? tr(runtimeLabel[0], runtimeLabel[1])
+                        : runtime.status}{' '}
+                      · {tr(...runtimeSource)} ·{' '}
+                      <code>{runtime.evidence_location}</code>
                     </p>
-                  )}
-                  {runtime.reference && (
-                    <a className="account-link" href={runtime.reference}>
-                      Jadwal resmi
-                    </a>
-                  )}
-                </article>
-              ))}
+                    {runtime.support_until && (
+                      <p>
+                        {tr('Akhir dukungan', 'Support ends')}{' '}
+                        {runtime.support_until}
+                      </p>
+                    )}
+                    {runtime.status === 'end_of_life' && (
+                      <p>
+                        {tr(
+                          'Pilih seri yang masih didukung pada jadwal resmi dan uji kompatibilitas aplikasi sebelum upgrade manual.',
+                          'Choose a supported series from the official schedule and test application compatibility before upgrading manually.',
+                        )}
+                      </p>
+                    )}
+                    {runtime.reference && (
+                      <a className="account-link" href={runtime.reference}>
+                        {tr('Jadwal resmi', 'Official schedule')}
+                      </a>
+                    )}
+                  </article>
+                )
+              })}
             </section>
           )}
         </>

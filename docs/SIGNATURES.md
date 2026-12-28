@@ -2,7 +2,7 @@
 
 > **Bahasa Indonesia** | [English](en/SIGNATURES.md)
 
-Baseline bawaan (`internal/detect/baseline.json`, versi 1.1.0) hanya berisi heuristik dan satu hash diagnostik sintetis. Signature malware nyata tidak disertakan di repository. Signature dikirim sebagai paket aturan bertanda tangan lewat kanal `baseline` pada fitur lisensi `paid_rules`. Alur penerbitan dan impor ada di [paket pembaruan bertanda tangan](DATABASE-API.md#paket-pembaruan-bertanda-tangan).
+Baseline bawaan (`internal/detect/baseline.json`, versi 1.2.0) hanya berisi heuristik dan satu hash diagnostik sintetis. Signature malware nyata tidak disertakan di repository. Signature dikirim sebagai paket aturan bertanda tangan lewat kanal `baseline` pada fitur lisensi `paid_rules`. Alur penerbitan dan impor ada di [paket pembaruan bertanda tangan](DATABASE-API.md#paket-pembaruan-bertanda-tangan).
 
 ## Batas yang ditegakkan engine
 
@@ -88,4 +88,4 @@ Hash hanya cocok dengan berkas yang identik. Katalog efektif untuk malware yang 
 
 ## Menerbitkan
 
-Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.1.0 diuji dikemas dan diverifikasi dengan kunci sementara. Build rilis melaporkan versi engine `0.1.1`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.
+Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.2.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.

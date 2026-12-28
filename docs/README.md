@@ -39,6 +39,7 @@ Dokumentasi Bahasa Inggris ada di [`docs/en/`](en/). Dokumentasi Bahasa Indonesi
 | Topic / Topik | English | Bahasa Indonesia |
 | --- | --- | --- |
 | Local development, builds, maintenance / Pengembangan lokal, build, pemeliharaan | [DEVELOPMENT.md](en/DEVELOPMENT.md) | [DEVELOPMENT.md](DEVELOPMENT.md) |
+| Changelog / Riwayat perubahan | [CHANGELOG.md](../CHANGELOG.md) | [CHANGELOG.md](../CHANGELOG.md) |
 | Implementation backlog HS001–HS036 (historical/roadmap) / Backlog implementasi HS001–HS036 (historis/roadmap) | [IMPLEMENTATION-BACKLOG.md](en/IMPLEMENTATION-BACKLOG.md) | [IMPLEMENTATION-BACKLOG.md](IMPLEMENTATION-BACKLOG.md) |
 | Contributing guide / Panduan kontribusi | [CONTRIBUTING.md](../CONTRIBUTING.md) | [CONTRIBUTING.md](../CONTRIBUTING.md#bahasa-indonesia) |
 | Security policy / Kebijakan keamanan | [SECURITY.md](../SECURITY.md) | [SECURITY.md](../SECURITY.md#bahasa-indonesia) |

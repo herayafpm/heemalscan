@@ -2,7 +2,7 @@
 
 > [Bahasa Indonesia](../AGENT-ENROLLMENT.md) | **English**
 
-The agent listener serves enrollment, heartbeat, reading of targets owned by the agent, and certificate rotation. The dashboard continues to use the localhost listener. The agent runs as a Linux process and opens a connection to the central server.
+The agent listener handles enrollment, heartbeats, target reads for targets owned by the agent, and certificate rotation. The dashboard continues to use the localhost listener. The agent runs as a Linux process and opens a connection to the central server.
 
 For Ubuntu 26.04 `.deb` packages, follow the [native installation guide](INSTALLATION.md#install-the-agent). The guide below uses binaries directly.
 
@@ -32,7 +32,7 @@ The agent address above is an example private IP of the central server. Enable t
 ## Enroll an agent
 
 1. Sign in to the HTTPS dashboard as admin and enable the license under **License**. [Activation and quota](DATABASE-API.md#license-activation-and-agent-quota)
-2. Open **Server & agents** and create an enrollment token. The token is stored as a hash in PostgreSQL, is single-use, and expires after 15 minutes by default.
+2. Open **Server & agent** and create an enrollment token. The token is stored as a hash in PostgreSQL, is single-use, and expires after 15 minutes by default.
 3. On the Linux VPS, enter the token via stdin and install the issuer license public key from a trusted channel. If the central HTTPS certificate uses a private CA, add `--server-ca /path/ke/ca-https-pusat.pem`.
 
 ```bash

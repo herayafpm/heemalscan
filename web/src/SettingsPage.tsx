@@ -12,63 +12,155 @@ import {
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
+import { useText } from './i18n'
 
-const scopeLabels: Record<Scope, string> = {
-  global: 'Global',
-  agent: 'Agent',
-  target: 'Target',
+type Tr = (id: string, en: string) => string
+
+const scopeLabels: Record<Scope, [string, string]> = {
+  global: ['Global', 'Global'],
+  agent: ['Agent', 'Agent'],
+  target: ['Target', 'Target'],
 }
 
-const labels: Record<string, string> = {
-  'ui.timezone': 'Zona waktu',
-  'scan.full_scan_concurrency_per_agent': 'Scan penuh bersamaan per agent',
-  'scan.file_worker_concurrency_per_agent': 'Worker file bersamaan per agent',
-  'scan.worker_cpu_percent_of_one_core': 'Anggaran CPU (% satu inti)',
-  'scan.worker_memory_total_mib': 'Anggaran memori worker (MiB)',
-  'scan.max_content_file_mib': 'Ukuran file maksimum (MiB)',
-  'scan.archive_total_expanded_mib': 'Batas ekstraksi arsip (MiB)',
-  'scan.archive_max_entries': 'Batas entri dalam arsip',
-  'scan.archive_max_depth': 'Kedalaman arsip maksimum',
-  'scan.per_file_timeout_seconds': 'Batas waktu per file (detik)',
-  'scan.file_stability_seconds': 'Jeda kestabilan file (detik)',
-  'scan.reconciliation_interval_hours': 'Interval rekonsiliasi (jam)',
-  'scan.exclude_paths': 'Path yang dikecualikan',
-  'agent.heartbeat_seconds': 'Interval heartbeat agent (detik)',
-  'agent.stale_after_seconds': 'Ambang agent tidak aktif (detik)',
-  'agent.offline_spool_quota_mib': 'Kuota antrean offline (MiB)',
-  'agent.retry_max_attempts': 'Jumlah percobaan ulang',
-  'agent.retry_initial_seconds': 'Jeda awal percobaan ulang (detik)',
-  'agent.retry_max_seconds': 'Jeda maksimum percobaan ulang (detik)',
-  'updates.advisory_check_interval_hours': 'Interval pembaruan advisory (jam)',
-  'updates.advisory_stale_after_hours': 'Ambang advisory kedaluwarsa (jam)',
-  'quarantine.quota_gib_per_agent': 'Kuota karantina per agent (GiB)',
-  'quarantine.auto_enabled': 'Mode karantina target',
-  'storage.quota_warning_percentages': 'Ambang peringatan kuota (%)',
-  'storage.minimum_disk_headroom_gib': 'Cadangan disk minimum (GiB)',
-  'storage.minimum_disk_headroom_percent': 'Cadangan disk minimum (%)',
-  'storage.scan_detail_retention_days': 'Retensi detail scan (hari)',
-  'storage.operational_log_retention_days': 'Retensi log operasional (hari)',
-  'storage.audit_retention_days': 'Retensi audit (hari)',
-  'backup.destination': 'Tujuan backup lokal',
-  'backup.enabled': 'Aktifkan backup terjadwal',
-  'backup.interval_hours_after_setup': 'Interval backup setelah aktivasi (jam)',
-  'backup.retain_successful_snapshots': 'Jumlah snapshot yang dipertahankan',
+const labels: Record<string, [string, string]> = {
+  'ui.timezone': ['Zona waktu', 'Time zone'],
+  'scan.full_scan_concurrency_per_agent': [
+    'Scan penuh bersamaan per agent',
+    'Concurrent full scans per agent',
+  ],
+  'scan.file_worker_concurrency_per_agent': [
+    'Worker file bersamaan per agent',
+    'Concurrent file workers per agent',
+  ],
+  'scan.worker_cpu_percent_of_one_core': [
+    'Anggaran CPU (% satu inti)',
+    'CPU budget (% of one core)',
+  ],
+  'scan.worker_memory_total_mib': [
+    'Anggaran memori worker (MiB)',
+    'Worker memory budget (MiB)',
+  ],
+  'scan.max_content_file_mib': [
+    'Ukuran file maksimum (MiB)',
+    'Maximum file size (MiB)',
+  ],
+  'scan.archive_total_expanded_mib': [
+    'Batas ekstraksi arsip (MiB)',
+    'Archive extraction limit (MiB)',
+  ],
+  'scan.archive_max_entries': [
+    'Batas entri dalam arsip',
+    'Maximum archive entries',
+  ],
+  'scan.archive_max_depth': [
+    'Kedalaman arsip maksimum',
+    'Maximum archive depth',
+  ],
+  'scan.per_file_timeout_seconds': [
+    'Batas waktu per file (detik)',
+    'Per-file timeout (seconds)',
+  ],
+  'scan.file_stability_seconds': [
+    'Jeda kestabilan file (detik)',
+    'File stability delay (seconds)',
+  ],
+  'scan.reconciliation_interval_hours': [
+    'Interval rekonsiliasi (jam)',
+    'Reconciliation interval (hours)',
+  ],
+  'scan.exclude_paths': ['Path yang dikecualikan', 'Excluded paths'],
+  'agent.heartbeat_seconds': [
+    'Interval heartbeat agent (detik)',
+    'Agent heartbeat interval (seconds)',
+  ],
+  'agent.stale_after_seconds': [
+    'Ambang agent tidak aktif (detik)',
+    'Agent inactive threshold (seconds)',
+  ],
+  'agent.offline_spool_quota_mib': [
+    'Kuota antrean offline (MiB)',
+    'Offline spool quota (MiB)',
+  ],
+  'agent.retry_max_attempts': [
+    'Jumlah percobaan ulang',
+    'Maximum retry attempts',
+  ],
+  'agent.retry_initial_seconds': [
+    'Jeda awal percobaan ulang (detik)',
+    'Initial retry delay (seconds)',
+  ],
+  'agent.retry_max_seconds': [
+    'Jeda maksimum percobaan ulang (detik)',
+    'Maximum retry delay (seconds)',
+  ],
+  'updates.advisory_check_interval_hours': [
+    'Interval pembaruan advisory (jam)',
+    'Advisory update interval (hours)',
+  ],
+  'updates.advisory_stale_after_hours': [
+    'Ambang advisory kedaluwarsa (jam)',
+    'Advisory expiry threshold (hours)',
+  ],
+  'quarantine.quota_gib_per_agent': [
+    'Kuota karantina per agent (GiB)',
+    'Quarantine quota per agent (GiB)',
+  ],
+  'quarantine.auto_enabled': [
+    'Mode karantina target',
+    'Target quarantine mode',
+  ],
+  'storage.quota_warning_percentages': [
+    'Ambang peringatan kuota (%)',
+    'Quota warning thresholds (%)',
+  ],
+  'storage.minimum_disk_headroom_gib': [
+    'Cadangan disk minimum (GiB)',
+    'Minimum disk headroom (GiB)',
+  ],
+  'storage.minimum_disk_headroom_percent': [
+    'Cadangan disk minimum (%)',
+    'Minimum disk headroom (%)',
+  ],
+  'storage.scan_detail_retention_days': [
+    'Retensi detail scan (hari)',
+    'Scan detail retention (days)',
+  ],
+  'storage.operational_log_retention_days': [
+    'Retensi log operasional (hari)',
+    'Operational log retention (days)',
+  ],
+  'storage.audit_retention_days': [
+    'Retensi audit (hari)',
+    'Audit retention (days)',
+  ],
+  'backup.destination': ['Tujuan backup lokal', 'Local backup destination'],
+  'backup.enabled': ['Aktifkan backup terjadwal', 'Enable scheduled backups'],
+  'backup.interval_hours_after_setup': [
+    'Interval backup setelah aktivasi (jam)',
+    'Backup interval after activation (hours)',
+  ],
+  'backup.retain_successful_snapshots': [
+    'Jumlah snapshot yang dipertahankan',
+    'Number of snapshots retained',
+  ],
 }
 
-const runtimeLabels: Record<Field['runtime'], string> = {
-  applied: 'Diterapkan',
-  partial: 'Diterapkan sebagian',
-  pending: 'Belum diterapkan',
+const runtimeLabels: Record<Field['runtime'], [string, string]> = {
+  applied: ['Diterapkan', 'Applied'],
+  partial: ['Diterapkan sebagian', 'Partially applied'],
+  pending: ['Belum diterapkan', 'Not yet applied'],
 }
 
-function label(field: string) {
-  return labels[field] ?? field
+function label(field: string, tr: Tr) {
+  const value = labels[field]
+  return value ? tr(value[0], value[1]) : field
 }
 
-function display(value: Value | undefined) {
-  if (value === undefined) return 'Warisan'
-  if (value === null) return 'Kosong'
-  if (Array.isArray(value)) return value.length ? value.join(', ') : 'Kosong'
+function display(value: Value | undefined, tr: Tr) {
+  if (value === undefined) return tr('Warisan', 'Inherited')
+  if (value === null) return tr('Kosong', 'Empty')
+  if (Array.isArray(value))
+    return value.length ? value.join(', ') : tr('Kosong', 'Empty')
   return String(value)
 }
 
@@ -98,22 +190,27 @@ function fieldValue(field: Field, input: string): Value {
   }
 }
 
-function message(cause: unknown) {
+function message(cause: unknown, tr: Tr) {
   return cause instanceof AuthRequestError
     ? cause.message
-    : 'Layanan pengaturan tidak dapat dihubungi.'
+    : tr(
+        'Layanan pengaturan tidak dapat dihubungi.',
+        'Settings service is unreachable.',
+      )
 }
 
-function auditTime(value: string, timezone: string) {
+function auditTime(value: string, timezone: string, lang: 'id' | 'en') {
   const date = new Date(value)
+  const locale = lang === 'en' ? 'en-US' : 'id-ID'
   try {
-    return date.toLocaleString('id-ID', { timeZone: timezone })
+    return date.toLocaleString(locale, { timeZone: timezone })
   } catch {
-    return date.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })
+    return date.toLocaleString(locale, { timeZone: 'Asia/Jakarta' })
   }
 }
 
 export default function SettingsPage() {
+  const { tr, lang } = useText()
   const [session, setSession] = useState<Session>()
   const [catalog, setCatalog] = useState<Catalog>()
   const [revision, setRevision] = useState<Revision>()
@@ -183,7 +280,7 @@ export default function SettingsPage() {
       setTimezone(String(settings.effective['ui.timezone']))
       setSelected(undefined)
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -208,18 +305,22 @@ export default function SettingsPage() {
       selectField(selected, updated)
       setNotice(
         updated.revision === revision.revision
-          ? 'Nilai tetap sama.'
-          : `Revisi ${updated.revision} tersimpan.`,
+          ? tr('Nilai tetap sama.', 'Values are unchanged.')
+          : lang === 'en'
+            ? `Revision ${updated.revision} saved.`
+            : `Revisi ${updated.revision} tersimpan.`,
       )
       try {
         setAudit(await configurationAPI.audit())
       } catch {
         setNotice(
-          `Revisi ${updated.revision} tersimpan. Muat ulang untuk melihat audit terbaru.`,
+          lang === 'en'
+            ? `Revision ${updated.revision} saved. Reload to see the latest audit.`
+            : `Revisi ${updated.revision} tersimpan. Muat ulang untuk melihat audit terbaru.`,
         )
       }
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -236,7 +337,7 @@ export default function SettingsPage() {
         next_cursor: next.next_cursor,
       })
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -247,23 +348,32 @@ export default function SettingsPage() {
 
   return (
     <AdminLayout page="settings">
-      <h1>Pengaturan</h1>
-      {access === 'loading' && <p role="status">Memuat pengaturan…</p>}
+      <h1>{tr('Pengaturan', 'Settings')}</h1>
+      {access === 'loading' && (
+        <p role="status">{tr('Memuat pengaturan…', 'Loading settings…')}</p>
+      )}
       {access === 'login' && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk sebagai administrator
+            {tr('Masuk sebagai administrator', 'Sign in as administrator')}
           </a>{' '}
-          untuk membuka pengaturan.
+          {tr('untuk membuka pengaturan.', 'to open settings.')}
         </p>
       )}
       {access === 'forbidden' && (
-        <p role="status">Halaman ini memerlukan akses administrator.</p>
+        <p role="status">
+          {tr(
+            'Halaman ini memerlukan akses administrator.',
+            'This page requires administrator access.',
+          )}
+        </p>
       )}
       {access === 'unavailable' && (
         <p role="status">
-          Buka dashboard HTTPS dengan PostgreSQL terkonfigurasi untuk mengelola
-          pengaturan.
+          {tr(
+            'Buka dashboard HTTPS dengan PostgreSQL terkonfigurasi untuk mengelola pengaturan.',
+            'Open the dashboard over HTTPS with PostgreSQL configured to manage settings.',
+          )}
         </p>
       )}
       {error && (
@@ -280,7 +390,7 @@ export default function SettingsPage() {
         <>
           <form className="settings-scope" onSubmit={load}>
             <label>
-              Cakupan
+              {tr('Cakupan', 'Scope')}
               <select
                 disabled={busy}
                 value={scope}
@@ -293,14 +403,14 @@ export default function SettingsPage() {
               >
                 {(Object.keys(scopeLabels) as Scope[]).map((item) => (
                   <option value={item} key={item}>
-                    {scopeLabels[item]}
+                    {tr(scopeLabels[item][0], scopeLabels[item][1])}
                   </option>
                 ))}
               </select>
             </label>
             {scope !== 'global' && (
               <label>
-                ID {scopeLabels[scope]}
+                ID {tr(scopeLabels[scope][0], scopeLabels[scope][1])}
                 <input
                   value={id}
                   disabled={busy}
@@ -314,17 +424,27 @@ export default function SettingsPage() {
               </label>
             )}
             <button className="button button-secondary" disabled={busy}>
-              Muat pengaturan
+              {tr('Muat pengaturan', 'Load settings')}
             </button>
           </form>
           {revision && (
             <section className="settings-card">
-              <h2>Konfigurasi {scopeLabels[revision.scope]}</h2>
+              <h2>
+                {lang === 'en'
+                  ? `Configuration ${tr(scopeLabels[revision.scope][0], scopeLabels[revision.scope][1])}`
+                  : `Konfigurasi ${tr(scopeLabels[revision.scope][0], scopeLabels[revision.scope][1])}`}
+              </h2>
               <p>
-                Revisi {revision.revision} · Backup{' '}
+                {lang === 'en'
+                  ? `Revision ${revision.revision}`
+                  : `Revisi ${revision.revision}`}{' '}
+                · Backup{' '}
                 {revision.backup_state === 'pending_verification'
-                  ? 'menunggu verifikasi tujuan'
-                  : 'belum dikonfigurasi'}
+                  ? tr(
+                      'menunggu verifikasi tujuan',
+                      'awaiting destination verification',
+                    )
+                  : tr('belum dikonfigurasi', 'not configured')}
               </p>
               <form
                 className="settings-editor"
@@ -334,7 +454,7 @@ export default function SettingsPage() {
                 }}
               >
                 <label>
-                  Pengaturan
+                  {tr('Pengaturan', 'Setting')}
                   <select
                     value={selected?.name ?? ''}
                     disabled={busy}
@@ -346,13 +466,18 @@ export default function SettingsPage() {
                       else setSelected(undefined)
                     }}
                   >
-                    <option value="">Pilih pengaturan</option>
+                    <option value="">
+                      {tr('Pilih pengaturan', 'Select a setting')}
+                    </option>
                     {fields.map((field) => (
                       <option key={field.name} value={field.name}>
-                        {label(field.name)}
+                        {label(field.name, tr)}
                         {field.runtime === 'applied'
                           ? ''
-                          : ` (${runtimeLabels[field.runtime]})`}
+                          : ` (${tr(
+                              runtimeLabels[field.runtime][0],
+                              runtimeLabels[field.runtime][1],
+                            )})`}
                       </option>
                     ))}
                   </select>
@@ -360,38 +485,52 @@ export default function SettingsPage() {
                 {selected && (
                   <>
                     <p className="settings-values">
-                      Nilai efektif{' '}
+                      {tr('Nilai efektif', 'Effective value')}{' '}
                       <strong>
-                        {display(revision.effective[selected.name])}
+                        {display(revision.effective[selected.name], tr)}
                       </strong>{' '}
-                      · Warisan{' '}
+                      · {tr('Warisan', 'Inherited')}{' '}
                       <strong>
-                        {display(revision.inherited[selected.name])}
+                        {display(revision.inherited[selected.name], tr)}
                       </strong>
                     </p>
                     {selected.runtime !== 'applied' && (
                       <p className="settings-notice" role="status">
-                        {runtimeLabels[selected.runtime]}: nilai disimpan dan
-                        diaudit, tetapi belum dipakai penuh oleh runtime.
+                        {lang === 'en'
+                          ? `${tr(
+                              runtimeLabels[selected.runtime][0],
+                              runtimeLabels[selected.runtime][1],
+                            )}: the value is saved and audited, but not yet fully used by the runtime.`
+                          : `${tr(
+                              runtimeLabels[selected.runtime][0],
+                              runtimeLabels[selected.runtime][1],
+                            )}: nilai disimpan dan diaudit, tetapi belum dipakai penuh oleh runtime.`}
                       </p>
                     )}
                     <label>
-                      Override
+                      {tr('Override', 'Override')}
                       {selected.kind === 'boolean' ? (
                         <select
                           value={input}
                           disabled={busy}
                           onChange={(event) => setInput(event.target.value)}
                         >
-                          <option value="false">Observasi</option>
-                          <option value="true">Karantina otomatis</option>
+                          <option value="false">
+                            {tr('Observasi', 'Observation')}
+                          </option>
+                          <option value="true">
+                            {tr('Karantina otomatis', 'Automatic quarantine')}
+                          </option>
                         </select>
                       ) : selected.kind === 'relative_paths' ? (
                         <textarea
                           value={input}
                           disabled={busy}
                           onChange={(event) => setInput(event.target.value)}
-                          placeholder="Satu path relatif per baris"
+                          placeholder={tr(
+                            'Satu path relatif per baris',
+                            'One relative path per line',
+                          )}
                           rows={4}
                         />
                       ) : (
@@ -414,7 +553,7 @@ export default function SettingsPage() {
                     </label>
                     <div className="settings-actions">
                       <button className="button button-primary" disabled={busy}>
-                        Simpan override
+                        {tr('Simpan override', 'Save override')}
                       </button>
                       <button
                         type="button"
@@ -424,7 +563,7 @@ export default function SettingsPage() {
                         }
                         onClick={() => void save(true)}
                       >
-                        Gunakan nilai warisan
+                        {tr('Gunakan nilai warisan', 'Use inherited value')}
                       </button>
                     </div>
                   </>
@@ -433,17 +572,30 @@ export default function SettingsPage() {
             </section>
           )}
           <section className="settings-card" aria-labelledby="audit-title">
-            <h2 id="audit-title">Audit perubahan</h2>
-            {!audit?.items.length && <p>Belum ada perubahan konfigurasi.</p>}
+            <h2 id="audit-title">{tr('Audit perubahan', 'Change audit')}</h2>
+            {!audit?.items.length && (
+              <p>
+                {tr(
+                  'Belum ada perubahan konfigurasi.',
+                  'No configuration changes yet.',
+                )}
+              </p>
+            )}
             {audit?.items.map((event) => (
               <article key={event.id} className="settings-audit">
                 <h3>
-                  {scopeLabels[event.details.scope]} · Revisi{' '}
-                  {event.details.revision}
+                  {tr(
+                    scopeLabels[event.details.scope][0],
+                    scopeLabels[event.details.scope][1],
+                  )}{' '}
+                  ·{' '}
+                  {lang === 'en'
+                    ? `Revision ${event.details.revision}`
+                    : `Revisi ${event.details.revision}`}
                 </h3>
                 <p>
                   <time dateTime={event.created_at}>
-                    {auditTime(event.created_at, timezone)}
+                    {auditTime(event.created_at, timezone, lang)}
                   </time>{' '}
                   · {event.actor_id}
                   {event.object_id ? ` · ${event.object_id}` : ''}
@@ -451,10 +603,12 @@ export default function SettingsPage() {
                 <ul>
                   {event.details.changes.map((change) => (
                     <li key={change.field}>
-                      {label(change.field)} ·{' '}
+                      {label(change.field, tr)} ·{' '}
                       {change.redacted
-                        ? 'Nilai disamarkan'
-                        : `${display(change.before)} menjadi ${display(change.after)}`}
+                        ? tr('Nilai disamarkan', 'Value redacted')
+                        : lang === 'en'
+                          ? `${display(change.before, tr)} to ${display(change.after, tr)}`
+                          : `${display(change.before, tr)} menjadi ${display(change.after, tr)}`}
                     </li>
                   ))}
                 </ul>
@@ -466,7 +620,7 @@ export default function SettingsPage() {
                 disabled={busy}
                 onClick={() => void moreAudit()}
               >
-                Muat audit berikutnya
+                {tr('Muat audit berikutnya', 'Load more audit')}
               </button>
             )}
           </section>

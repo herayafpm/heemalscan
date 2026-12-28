@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiRequest, AuthRequestError } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -10,40 +11,70 @@ type Page = components['schemas']['ScanObservationPage']
 type Item = components['schemas']['ScanObservation']
 type Finding = components['schemas']['ObservationFinding']
 
-const coverage: Record<Item['coverage'], string> = {
-  complete: 'Pemeriksaan tercakup',
-  partial: 'Cakupan sebagian',
-  skipped: 'Dilewati',
-  failed: 'Gagal diperiksa',
-  missing: 'File sudah tidak ada',
+const coverage: Record<Item['coverage'], readonly [string, string]> = {
+  complete: ['Pemeriksaan tercakup', 'Full coverage'],
+  partial: ['Cakupan sebagian', 'Partial coverage'],
+  skipped: ['Dilewati', 'Skipped'],
+  failed: ['Gagal diperiksa', 'Failed to inspect'],
+  missing: ['File sudah tidak ada', 'File no longer exists'],
 }
 
-const level: Record<Finding['severity'], string> = {
-  critical: 'Kritis',
-  high: 'Tinggi',
-  medium: 'Sedang',
-  low: 'Rendah',
+const level: Record<Finding['severity'], readonly [string, string]> = {
+  critical: ['Kritis', 'Critical'],
+  high: ['Tinggi', 'High'],
+  medium: ['Sedang', 'Medium'],
+  low: ['Rendah', 'Low'],
 }
 
-const category: Record<Finding['category'], string> = {
-  malware: 'Malware',
-  backdoor: 'Backdoor',
-  secret: 'Kredensial',
-  obfuscation: 'Obfuscation',
-  diagnostic: 'Diagnostik',
+const category: Record<Finding['category'], readonly [string, string]> = {
+  malware: ['Malware', 'Malware'],
+  backdoor: ['Backdoor', 'Backdoor'],
+  secret: ['Kredensial', 'Credentials'],
+  obfuscation: ['Obfuscation', 'Obfuscation'],
+  diagnostic: ['Diagnostik', 'Diagnostic'],
 }
 
-const reasons: Record<string, string> = {
-  file_size_limit: 'Ukuran file melebihi batas scan.',
-  file_changed: 'File berubah saat diperiksa.',
-  file_unavailable: 'File reguler dalam cakupan tidak dapat diperiksa.',
-  format_unsupported: 'Format file belum didukung untuk pemeriksaan konten.',
-  language_unsupported: 'Bahasa file belum didukung oleh aturan deteksi.',
-  line_limit: 'Sebagian baris melebihi batas panjang pemeriksaan.',
-  text_encoding: 'Sebagian teks memiliki encoding yang belum didukung.',
-  disk_limit: 'Ruang disk cadangan belum mencukupi.',
-  finding_limit: 'Jumlah temuan mencapai batas laporan per file.',
-  quarantine_policy_unavailable: 'Pemeriksaan kebijakan karantina tertunda.',
+const reasons: Record<string, readonly [string, string]> = {
+  file_size_limit: [
+    'Ukuran file melebihi batas scan.',
+    'File size exceeds the scan limit.',
+  ],
+  file_changed: [
+    'File berubah saat diperiksa.',
+    'File changed during inspection.',
+  ],
+  file_unavailable: [
+    'File reguler dalam cakupan tidak dapat diperiksa.',
+    'An in-scope regular file could not be inspected.',
+  ],
+  format_unsupported: [
+    'Format file belum didukung untuk pemeriksaan konten.',
+    'File format is not yet supported for content inspection.',
+  ],
+  language_unsupported: [
+    'Bahasa file belum didukung oleh aturan deteksi.',
+    'File language is not yet supported by detection rules.',
+  ],
+  line_limit: [
+    'Sebagian baris melebihi batas panjang pemeriksaan.',
+    'Some lines exceed the inspection length limit.',
+  ],
+  text_encoding: [
+    'Sebagian teks memiliki encoding yang belum didukung.',
+    'Some text uses an unsupported encoding.',
+  ],
+  disk_limit: [
+    'Ruang disk cadangan belum mencukupi.',
+    'Backup disk space is insufficient.',
+  ],
+  finding_limit: [
+    'Jumlah temuan mencapai batas laporan per file.',
+    'The number of findings reached the per-file report limit.',
+  ],
+  quarantine_policy_unavailable: [
+    'Pemeriksaan kebijakan karantina tertunda.',
+    'Quarantine policy check is pending.',
+  ],
 }
 
 function list(cursor?: string, signal?: AbortSignal) {
@@ -54,6 +85,7 @@ function list(cursor?: string, signal?: AbortSignal) {
 }
 
 export default function FindingsPage() {
+  const { lang, tr } = useText()
   const [page, setPage] = useState<Page>()
   const [error, setError] = useState('')
   const [login, setLogin] = useState(false)
@@ -73,7 +105,10 @@ export default function FindingsPage() {
           setError(
             cause instanceof AuthRequestError
               ? cause.message
-              : 'Layanan temuan tidak dapat dihubungi.',
+              : tr(
+                  'Layanan temuan tidak dapat dihubungi.',
+                  'Findings service is unavailable.',
+                ),
           )
       })
     return () => controller.abort()
@@ -106,7 +141,10 @@ export default function FindingsPage() {
         setError(
           cause instanceof AuthRequestError
             ? cause.message
-            : 'Layanan temuan tidak dapat dihubungi.',
+            : tr(
+                'Layanan temuan tidak dapat dihubungi.',
+                'Findings service is unavailable.',
+              ),
         )
     } finally {
       setBusy(false)
@@ -115,18 +153,20 @@ export default function FindingsPage() {
 
   return (
     <AdminLayout page="findings">
-      <h1>Temuan</h1>
-      {!secure && <p>Temuan memerlukan HTTPS.</p>}
+      <h1>{tr('Temuan', 'Findings')}</h1>
+      {!secure && (
+        <p>{tr('Temuan memerlukan HTTPS.', 'Findings require HTTPS.')}</p>
+      )}
       {login && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk
+            {tr('Masuk', 'Sign in')}
           </a>{' '}
-          untuk melihat temuan.
+          {tr('untuk melihat temuan.', 'to view findings.')}
         </p>
       )}
       {secure && !page && !login && !error && (
-        <p role="status">Memuat temuan…</p>
+        <p role="status">{tr('Memuat temuan…', 'Loading findings…')}</p>
       )}
       {error && (
         <p className="settings-error" role="alert">
@@ -142,28 +182,41 @@ export default function FindingsPage() {
               disabled={busy}
               onClick={() => void update()}
             >
-              Muat ulang
+              {tr('Muat ulang', 'Reload')}
             </button>
             <a className="account-link" href="/karantina">
-              Karantina
+              {tr('Karantina', 'Quarantine')}
             </a>
           </div>
           {page.items.length === 0 && (
             <p>
-              Belum ada laporan temuan atau keterbatasan cakupan dari agent pada
-              target yang dapat Anda baca.
+              {tr(
+                'Belum ada laporan temuan atau keterbatasan cakupan dari agent pada target yang dapat Anda baca.',
+                'No finding reports or coverage limitations from agents on targets you can read.',
+              )}
             </p>
           )}
           {page.items.map((item) => (
             <article className="settings-audit" key={item.id}>
               <h2 className="upload-hash">{item.relative_path}</h2>
               <p>
-                {item.target_name} · {coverage[item.coverage]} ·{' '}
+                {item.target_name} ·{' '}
+                {tr(coverage[item.coverage][0], coverage[item.coverage][1])} ·{' '}
                 {formatDate(item.observed_at)}
               </p>
-              {item.reason && <p>{reasons[item.reason] ?? item.reason}</p>}
+              {item.reason && (
+                <p>
+                  {reasons[item.reason]
+                    ? tr(reasons[item.reason][0], reasons[item.reason][1])
+                    : item.reason}
+                </p>
+              )}
               {item.findings_at && item.findings_at !== item.observed_at && (
-                <p>Temuan terakhir pada {formatDate(item.findings_at)}.</p>
+                <p>
+                  {lang === 'en'
+                    ? `Last finding on ${formatDate(item.findings_at)}.`
+                    : `Temuan terakhir pada ${formatDate(item.findings_at)}.`}
+                </p>
               )}
               {item.findings.length > 0 && (
                 <ul className="settings-values">
@@ -171,14 +224,33 @@ export default function FindingsPage() {
                     <li
                       key={`${finding.rule_id}:${finding.line ?? 0}:${finding.archive_entry ?? 0}:${index}`}
                     >
-                      <strong>{category[finding.category]}</strong> · Keparahan{' '}
-                      {level[finding.severity].toLowerCase()} · Keyakinan{' '}
-                      {level[finding.confidence].toLowerCase()}
+                      <strong>
+                        {tr(
+                          category[finding.category][0],
+                          category[finding.category][1],
+                        )}
+                      </strong>{' '}
+                      · {tr('Keparahan', 'Severity')}{' '}
+                      {tr(
+                        level[finding.severity][0],
+                        level[finding.severity][1],
+                      ).toLowerCase()}{' '}
+                      · {tr('Keyakinan', 'Confidence')}{' '}
+                      {tr(
+                        level[finding.confidence][0],
+                        level[finding.confidence][1],
+                      ).toLowerCase()}
                       {' · '}
                       <code>{finding.rule_id}</code> v{finding.rule_version}
-                      {finding.line ? ` · Baris ${finding.line}` : ''}
+                      {finding.line
+                        ? lang === 'en'
+                          ? ` · Line ${finding.line}`
+                          : ` · Baris ${finding.line}`
+                        : ''}
                       {finding.archive_entry
-                        ? ` · Entri arsip ${finding.archive_entry}`
+                        ? lang === 'en'
+                          ? ` · Archive entry ${finding.archive_entry}`
+                          : ` · Entri arsip ${finding.archive_entry}`
                         : ''}
                     </li>
                   ))}
@@ -193,7 +265,7 @@ export default function FindingsPage() {
               disabled={busy}
               onClick={() => void update(page.next_cursor)}
             >
-              Muat laporan berikutnya
+              {tr('Muat laporan berikutnya', 'Load more reports')}
             </button>
           )}
         </section>

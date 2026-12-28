@@ -7,6 +7,7 @@ import {
 } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -16,30 +17,42 @@ type Plan = components['schemas']['RemediationPlan']
 type PlanStatus = components['schemas']['RemediationStatus']
 type Input = Omit<components['schemas']['RemediationPlanCreate'], 'finding_id'>
 
-const statuses: Record<PlanStatus, string> = {
-  needs_review: 'Perlu ditinjau',
-  planned: 'Direncanakan',
-  mitigated: 'Mitigasi diterapkan',
-  risk_accepted: 'Risiko diterima sementara',
-  awaiting_verification: 'Menunggu verifikasi',
-  verified_fixed: 'Perbaikan terverifikasi',
+const statuses: Record<PlanStatus, readonly [string, string]> = {
+  needs_review: ['Perlu ditinjau', 'Needs review'],
+  planned: ['Direncanakan', 'Planned'],
+  mitigated: ['Mitigasi diterapkan', 'Mitigation applied'],
+  risk_accepted: ['Risiko diterima sementara', 'Risk temporarily accepted'],
+  awaiting_verification: ['Menunggu verifikasi', 'Awaiting verification'],
+  verified_fixed: ['Perbaikan terverifikasi', 'Fix verified'],
 }
 
-const notices: Record<string, string> = {
-  'remediation.deadline_changed': 'Tenggat diperbarui',
-  'remediation.deadline_reached': 'Tenggat telah tiba',
-  'remediation.risk_changed': 'Keputusan penerimaan risiko berubah',
-  'remediation.risk_expired': 'Penerimaan risiko berakhir',
-  'remediation.verified': 'Perbaikan terverifikasi',
-  'remediation.reopened': 'Kerentanan teramati kembali',
+const notices: Record<string, readonly [string, string]> = {
+  'remediation.deadline_changed': ['Tenggat diperbarui', 'Deadline updated'],
+  'remediation.deadline_reached': ['Tenggat telah tiba', 'Deadline reached'],
+  'remediation.risk_changed': [
+    'Keputusan penerimaan risiko berubah',
+    'Risk acceptance decision changed',
+  ],
+  'remediation.risk_expired': [
+    'Penerimaan risiko berakhir',
+    'Risk acceptance expired',
+  ],
+  'remediation.verified': ['Perbaikan terverifikasi', 'Fix verified'],
+  'remediation.reopened': [
+    'Kerentanan teramati kembali',
+    'Vulnerability observed again',
+  ],
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
-function handleError(error: unknown) {
+function handleError(error: unknown, tr: (id: string, en: string) => string) {
   return error instanceof AuthRequestError
     ? error.message
-    : 'Rencana perbaikan tidak dapat dimuat.'
+    : tr(
+        'Rencana perbaikan tidak dapat dimuat.',
+        'Remediation plan could not be loaded.',
+      )
 }
 
 function dateInput(value?: string) {
@@ -62,6 +75,7 @@ function PlanForm({
   finding: string
   changed: () => void
 }) {
+  const { tr } = useText()
   const plan = page.selected_plan
   const [status, setStatus] = useState<Input['status']>(
     plan?.status === 'verified_fixed'
@@ -106,7 +120,7 @@ function PlanForm({
       }
       changed()
     } catch (cause) {
-      setError(handleError(cause))
+      setError(handleError(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -119,9 +133,13 @@ function PlanForm({
       onChange={() => setKey(crypto.randomUUID())}
     >
       <fieldset disabled={busy}>
-        <legend>{plan ? 'Ubah rencana' : 'Buat rencana'}</legend>
+        <legend>
+          {plan
+            ? tr('Ubah rencana', 'Edit plan')
+            : tr('Buat rencana', 'Create plan')}
+        </legend>
         <label className="account-label">
-          Status
+          {tr('Status', 'Status')}
           <select
             value={status}
             onChange={(event) =>
@@ -132,18 +150,18 @@ function PlanForm({
               .filter(([id]) => id !== 'verified_fixed')
               .map(([id, label]) => (
                 <option key={id} value={id}>
-                  {label}
+                  {tr(label[0], label[1])}
                 </option>
               ))}
           </select>
         </label>
         <label className="account-label">
-          Penanggung jawab
+          {tr('Penanggung jawab', 'Owner')}
           <select
             name="owner_id"
             defaultValue={plan?.owner_id ?? session.user_id}
           >
-            <option value="">Belum ditetapkan</option>
+            <option value="">{tr('Belum ditetapkan', 'Unassigned')}</option>
             {page.owners.map((owner) => (
               <option key={owner.id} value={owner.id}>
                 {owner.login}
@@ -152,7 +170,7 @@ function PlanForm({
           </select>
         </label>
         <label className="account-label">
-          Tenggat (waktu perangkat)
+          {tr('Tenggat (waktu perangkat)', 'Deadline (device time)')}
           <input
             name="due_at"
             type="datetime-local"
@@ -161,7 +179,10 @@ function PlanForm({
         </label>
         {status === 'risk_accepted' && (
           <label className="account-label">
-            Penerimaan berakhir (waktu perangkat)
+            {tr(
+              'Penerimaan berakhir (waktu perangkat)',
+              'Risk acceptance expires (device time)',
+            )}
             <input
               required
               name="risk_expires_at"
@@ -171,7 +192,7 @@ function PlanForm({
           </label>
         )}
         <label className="account-label">
-          Alasan atau tindakan manual
+          {tr('Alasan atau tindakan manual', 'Reason or manual action')}
           <textarea
             name="reason"
             rows={4}
@@ -181,7 +202,7 @@ function PlanForm({
           />
         </label>
         <button className="button button-primary" type="submit">
-          Simpan rencana
+          {tr('Simpan rencana', 'Save plan')}
         </button>
       </fieldset>
       {error && (
@@ -194,6 +215,7 @@ function PlanForm({
 }
 
 export default function RemediationPage() {
+  const { lang, tr } = useText()
   const query = new URLSearchParams(window.location.search)
   const target = query.get('target') ?? ''
   const finding = query.get('finding') ?? ''
@@ -234,7 +256,7 @@ export default function RemediationPage() {
             return
           }
         }
-        setError(handleError(cause))
+        setError(handleError(cause, tr))
       })
     return () => controller.abort()
   }, [eligible, endpoint, finding, revision])
@@ -262,7 +284,7 @@ export default function RemediationPage() {
         },
       })
     } catch (cause) {
-      setError(handleError(cause))
+      setError(handleError(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -279,7 +301,7 @@ export default function RemediationPage() {
       )
       refresh()
     } catch (cause) {
-      setError(handleError(cause))
+      setError(handleError(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -290,15 +312,15 @@ export default function RemediationPage() {
   const advisory = page?.finding
   return (
     <AdminLayout page="remediation">
-      <h1>Rencana perbaikan</h1>
+      <h1>{tr('Rencana perbaikan', 'Remediation plans')}</h1>
       {eligible && (
         <div className="settings-actions">
           <a className="account-link" href={`/kerentanan?target=${target}`}>
-            Kerentanan target
+            {tr('Kerentanan target', 'Target vulnerabilities')}
           </a>
           {finding && (
             <a className="account-link" href={link()}>
-              Semua rencana
+              {tr('Semua rencana', 'All plans')}
             </a>
           )}
           <button
@@ -307,23 +329,35 @@ export default function RemediationPage() {
             disabled={busy}
             onClick={refresh}
           >
-            Muat ulang
+            {tr('Muat ulang', 'Reload')}
           </button>
         </div>
       )}
-      {!secure && <p>Buka dashboard melalui HTTPS.</p>}
+      {!secure && (
+        <p>
+          {tr(
+            'Buka dashboard melalui HTTPS.',
+            'Open the dashboard over HTTPS.',
+          )}
+        </p>
+      )}
       {secure && !eligible && (
-        <p>Pilih target dan temuan dari halaman kerentanan.</p>
+        <p>
+          {tr(
+            'Pilih target dan temuan dari halaman kerentanan.',
+            'Select a target and finding from the vulnerabilities page.',
+          )}
+        </p>
       )}
       {eligible && !data && !error && !login && (
-        <p role="status">Memuat rencana…</p>
+        <p role="status">{tr('Memuat rencana…', 'Loading plan…')}</p>
       )}
       {login && (
         <p>
           <a className="account-link" href="/masuk">
-            Masuk
+            {tr('Masuk', 'Sign in')}
           </a>{' '}
-          untuk melihat rencana.
+          {tr('untuk melihat rencana.', 'to view the plan.')}
         </p>
       )}
       {error && (
@@ -343,31 +377,45 @@ export default function RemediationPage() {
               {advisory?.summary && <p>{advisory.summary}</p>}
               {advisory?.fixed_version ? (
                 <p>
-                  Advisori mencatat perbaikan pada versi{' '}
-                  <code>{advisory.fixed_version}</code>. Periksa kompatibilitas
-                  proyek sebelum memilih versi untuk upgrade manual.
+                  {tr(
+                    'Advisori mencatat perbaikan pada versi ',
+                    'The advisory records a fix in version ',
+                  )}
+                  <code>{advisory.fixed_version}</code>
+                  {tr(
+                    '. Periksa kompatibilitas proyek sebelum memilih versi untuk upgrade manual.',
+                    '. Check project compatibility before choosing a version for a manual upgrade.',
+                  )}
                 </p>
               ) : (
                 advisory && (
                   <p>
-                    Tinjau bukti versi dan sumber vendor. Versi perbaikan belum
-                    dapat dipastikan dari data yang tersedia.
+                    {tr(
+                      'Tinjau bukti versi dan sumber vendor. Versi perbaikan belum dapat dipastikan dari data yang tersedia.',
+                      'Review version evidence and vendor sources. The fixed version cannot yet be determined from the available data.',
+                    )}
                   </p>
                 )
               )}
               {advisory && (
                 <ol>
                   <li>
-                    Periksa versi terpasang dan lockfile. Untuk dependency
-                    transitif, identifikasi paket yang membawanya.
+                    {tr(
+                      'Periksa versi terpasang dan lockfile. Untuk dependency transitif, identifikasi paket yang membawanya.',
+                      'Check installed versions and lockfiles. For transitive dependencies, identify the package that brings them in.',
+                    )}
                   </li>
                   <li>
-                    Uji perubahan di lingkungan pengujian dan siapkan rollback
-                    sebelum deployment.
+                    {tr(
+                      'Uji perubahan di lingkungan pengujian dan siapkan rollback sebelum deployment.',
+                      'Test changes in a test environment and prepare a rollback before deployment.',
+                    )}
                   </li>
                   <li>
-                    Setelah deployment, pilih Menunggu verifikasi lalu kumpulkan
-                    inventaris baru dari agent.
+                    {tr(
+                      'Setelah deployment, pilih Menunggu verifikasi lalu kumpulkan inventaris baru dari agent.',
+                      'After deployment, select Awaiting verification, then collect a new inventory from the agent.',
+                    )}
                   </li>
                 </ol>
               )}
@@ -375,33 +423,55 @@ export default function RemediationPage() {
                 className="account-link"
                 href={`https://osv.dev/vulnerability/${encodeURIComponent(advisory?.advisory_id ?? selected?.advisory_id ?? '')}`}
               >
-                Buka advisori OSV
+                {tr('Buka advisori OSV', 'Open OSV advisory')}
               </a>
               {selected && (
                 <div>
                   <p>
-                    <strong>{statuses[selected.status]}</strong>
+                    <strong>
+                      {tr(
+                        statuses[selected.status][0],
+                        statuses[selected.status][1],
+                      )}
+                    </strong>
                     {selected.owner && ` · ${selected.owner}`}
                   </p>
                   {selected.due_at && (
-                    <p>Tenggat {formatDate(selected.due_at)}</p>
+                    <p>
+                      {lang === 'en'
+                        ? `Deadline ${formatDate(selected.due_at)}`
+                        : `Tenggat ${formatDate(selected.due_at)}`}
+                    </p>
                   )}
                   {selected.risk_expires_at && (
                     <p>
-                      Penerimaan berakhir {formatDate(selected.risk_expires_at)}
+                      {lang === 'en'
+                        ? `Risk acceptance expires ${formatDate(selected.risk_expires_at)}`
+                        : `Penerimaan berakhir ${formatDate(selected.risk_expires_at)}`}
                     </p>
                   )}
                   {selected.reason && <p>{selected.reason}</p>}
                   {selected.verified_at && (
-                    <p>Diverifikasi {formatDate(selected.verified_at)}</p>
+                    <p>
+                      {lang === 'en'
+                        ? `Verified ${formatDate(selected.verified_at)}`
+                        : `Diverifikasi ${formatDate(selected.verified_at)}`}
+                    </p>
                   )}
                   {selected.applicability === 'affected' && (
-                    <p>Status advisori masih terdampak.</p>
+                    <p>
+                      {tr(
+                        'Status advisori masih terdampak.',
+                        'The advisory status is still affected.',
+                      )}
+                    </p>
                   )}
                   {selected.status === 'awaiting_verification' && (
                     <p>
-                      Agent perlu melaporkan inventaris lengkap dengan bukti
-                      versi terpasang setelah permintaan ini.
+                      {tr(
+                        'Agent perlu melaporkan inventaris lengkap dengan bukti versi terpasang setelah permintaan ini.',
+                        'The agent needs to report a complete inventory with installed version evidence after this request.',
+                      )}
                     </p>
                   )}
                 </div>
@@ -414,7 +484,7 @@ export default function RemediationPage() {
                   target={target}
                   finding={finding}
                   changed={() => {
-                    setFeedback('Rencana disimpan.')
+                    setFeedback(tr('Rencana disimpan.', 'Plan saved.'))
                     refresh()
                   }}
                 />
@@ -423,11 +493,13 @@ export default function RemediationPage() {
           )}
           {!finding && (
             <section className="settings-card">
-              <h2>Rencana target</h2>
+              <h2>{tr('Rencana target', 'Target plans')}</h2>
               {page.items.length === 0 && (
                 <p>
-                  Belum ada rencana. Pilih temuan dari halaman kerentanan untuk
-                  membuatnya.
+                  {tr(
+                    'Belum ada rencana. Pilih temuan dari halaman kerentanan untuk membuatnya.',
+                    'No plans yet. Select a finding from the vulnerabilities page to create one.',
+                  )}
                 </p>
               )}
               <ul>
@@ -437,9 +509,12 @@ export default function RemediationPage() {
                       {plan.package_name} · {plan.advisory_id}
                     </a>
                     {' · '}
-                    {statuses[plan.status]}
+                    {tr(statuses[plan.status][0], statuses[plan.status][1])}
                     {plan.owner && ` · ${plan.owner}`}
-                    {plan.due_at && ` · Tenggat ${formatDate(plan.due_at)}`}
+                    {plan.due_at &&
+                      (lang === 'en'
+                        ? ` · Deadline ${formatDate(plan.due_at)}`
+                        : ` · Tenggat ${formatDate(plan.due_at)}`)}
                   </li>
                 ))}
               </ul>
@@ -450,21 +525,28 @@ export default function RemediationPage() {
                   disabled={busy}
                   onClick={() => void loadMore()}
                 >
-                  Muat rencana berikutnya
+                  {tr('Muat rencana berikutnya', 'Load more plans')}
                 </button>
               )}
             </section>
           )}
           <section className="settings-card">
-            <h2>Notifikasi perbaikan</h2>
+            <h2>{tr('Notifikasi perbaikan', 'Remediation notifications')}</h2>
             {page.notices.length === 0 && (
-              <p>Belum ada notifikasi untuk akun ini pada target ini.</p>
+              <p>
+                {tr(
+                  'Belum ada notifikasi untuk akun ini pada target ini.',
+                  'No notifications for this account on this target.',
+                )}
+              </p>
             )}
             <ul>
               {page.notices.map((notice) => (
                 <li key={notice.id} className="settings-values">
                   <a className="account-link" href={link(notice.finding_id)}>
-                    {notices[notice.kind] ?? 'Rencana berubah'}
+                    {notices[notice.kind]
+                      ? tr(notices[notice.kind][0], notices[notice.kind][1])
+                      : tr('Rencana berubah', 'Plan changed')}
                   </a>
                   {' · '}
                   {formatDate(notice.created_at)}
@@ -475,7 +557,7 @@ export default function RemediationPage() {
                       disabled={busy}
                       onClick={() => void markRead(notice.id)}
                     >
-                      Tandai dibaca
+                      {tr('Tandai dibaca', 'Mark as read')}
                     </button>
                   )}
                 </li>

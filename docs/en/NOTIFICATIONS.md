@@ -40,7 +40,7 @@ The central server sends JSON `POST` to an HTTPS URL with TLS 1.2 or newer and a
 | `X-HeemalScan-Event` | Event name, for example `finding.detected` or `notification.test` |
 | `X-HeemalScan-Delivery` | Delivery ID; the same on every retry |
 | `X-HeemalScan-Timestamp` | Unix time at delivery |
-| `X-HeemalScan-Signature` | `sha256=` followed by the hexadecimal HMAC-SHA256 over `timestamp + "." + body` with the channel key |
+| `X-HeemalScan-Signature` | `sha256=` followed by the hex-encoded HMAC-SHA256 of `timestamp + "." + body`, using the channel key |
 
 ```json
 {
@@ -56,7 +56,7 @@ The central server sends JSON `POST` to an HTTPS URL with TLS 1.2 or newer and a
 }
 ```
 
-Recipients should recompute the signature using a constant-time comparison, reject timestamps that are too old (for example more than five minutes), and ignore `X-HeemalScan-Delivery` values that have already been processed.
+Recipients should recompute the signature and compare it in constant time, reject timestamps that are too old (for example more than five minutes), and ignore `X-HeemalScan-Delivery` values that have already been processed.
 
 ```python
 import hashlib, hmac, time

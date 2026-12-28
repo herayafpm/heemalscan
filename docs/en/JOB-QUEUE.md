@@ -12,9 +12,9 @@ The dashboard can queue quick or full profiles for active targets assigned to an
 
 `POST /api/v1/scans` and `POST /api/v1/jobs/{id}/cancel` require a session, CSRF, and `Idempotency-Key`. Repeat an uncertain operation with the same key for 24 hours. The same key with a different request yields 409. The central server stores the mutation and replay response in one transaction.
 
-The agent pulls one job at a time from its scope. A lease is valid for 90 seconds and can be extended through progress up to a 24-hour job deadline. An expired lease is closed and can be reclaimed with a new attempt number. Temporary retries use a delay starting at 5 seconds up to 5 minutes, with a maximum of five attempts at this stage.
+The agent pulls one job at a time from its scope. A lease is valid for 90 seconds and can be extended through progress up to a 24-hour job deadline. An expired lease is closed and can be reclaimed with a new attempt number. Temporary retries start with a 5-second delay and back off up to 5 minutes, with a maximum of five attempts at this stage.
 
-Cancellation appears as a request while the status is still queued or running. The central server confirms jobs that have not been claimed during reconciliation. For active jobs, the agent receives the request when sending progress. The central server accepts the cancellation confirmation from the agent or closes the lease after its validity period ends. Valid and already-completed results are still recorded according to the reported status.
+A cancellation is recorded as a request while the job is still queued or running. The central server confirms jobs that have not been claimed during reconciliation. For active jobs, the agent receives the request when sending progress. The central server accepts the cancellation confirmation from the agent or closes the lease after its validity period ends. Valid and already-completed results are still recorded according to the reported status.
 
 ```sh
 heemalscan-agent sync --state-dir "$STATE_DIR" \

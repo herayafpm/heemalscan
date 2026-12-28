@@ -56,7 +56,7 @@ The initial attempt produced zero hits because each `systemd-run` gave a differe
 Each sample waits for central-server acknowledgement before the next file is published. The agent uses rules `1.0.28` for both fixture sizes and verifies the blob hash on every sample.
 
 | File size | Samples | Local p50 | Local p95 | Local p99 | Central p50 | Central p95 | Central p99 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 41 B | 40 | 2.486 s | 2.714 s | 5.005 s | 4.993 s | 5.121 s | 6.990 s |
 | 1 MiB | 20 | 2.494 s | 2.749 s | 3.416 s | 4.972 s | 5.055 s | 5.112 s |
 

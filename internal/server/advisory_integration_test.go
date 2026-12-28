@@ -59,7 +59,7 @@ func exerciseAdvisoryAPI(t *testing.T, ctx context.Context, admin, viewer apiFix
 	state := func(client apiFixture) advisories.SourceStatus {
 		t.Helper()
 		result := valueOf[advisories.Status](t, client.call("GET", statusPath, nil, "", 200))
-		if result.Online || !result.OfflineImport || len(result.Sources) != 4 {
+		if result.Online || !result.OfflineImport || len(result.Sources) != len(advisories.SourceNames(true)) {
 			t.Fatalf("unexpected advisory status %+v", result)
 		}
 		if npm := advisorySource(t, result, "osv-npm"); npm.Ecosystem != "npm" || npm.ActiveID != "" {

@@ -120,14 +120,14 @@ Admins can change global configuration and per-agent/target overrides with valid
 | Operational logs | 14 days |
 | Audit | 365 days |
 | Quota warning thresholds | 80% and 95% |
-| Disk headroom | Maximum of 1 GiB or 10% of the relevant filesystem capacity |
+| Disk headroom | Larger of 1 GiB and 10% of the relevant filesystem capacity |
 | Retry of transient failures | Maximum 5 attempts; backoff 5 seconds to 5 minutes with jitter |
 
 Extraction limits are cumulative including nested archives. Path traversal entries, dangerous symlinks, and encrypted archives are not extracted insecurely. Stop at the limit with partial/unsupported status.
 
 Quarantine files and open findings have no default automatic deletion. A full quota or insufficient headroom can cause quarantine to fail; the source is not considered secured. The UI and local logs show those incidents. A full offline queue must not silently discard results: the agent coalesces events into a reconciliation need, retains an unsent action journal, and flags degradation. If the journal cannot be persisted, destructive actions are not started.
 
-Scan detail retention does not delete evidence still referenced by open findings or quarantine. Memory/CPU limits are applied to the worker group, without killing the agent communication service without reporting. A rescan exceeding resources remains visible as failed/partial.
+Scan detail retention does not delete evidence still referenced by open findings or quarantine. Memory and CPU limits are applied to the worker group; the agent communication service is not killed without reporting it. A rescan exceeding resources remains visible as failed/partial.
 
 ## Product licensing
 
@@ -153,7 +153,7 @@ Offline licenses cannot guarantee instant revocation, prevention of cloning by r
 
 Initial distribution is .deb packages for the central server and agent with systemd units. The central server contains the API, static dashboard, scheduler, central worker, and PostgreSQL connection. The agent provides a controller, isolated workers, and a quarantine helper with limited capabilities. Docker Compose can be added after the native installer is stable.
 
-The installer checks OS/architecture, disk, ports, permissions, and dependencies; it does not take over existing PostgreSQL or application data. TLS can use operator certificates/internal CA. There is no production skip-verification mode. The admin bootstrap UI is only available through a local one-time token with expiry.
+The installer checks OS/architecture, disk, ports, permissions, and dependencies; it does not take over existing PostgreSQL or application data. TLS can use operator certificates or an internal CA. There is no production skip-verification mode. The admin bootstrap UI is only available through a local one-time token with expiry.
 
 Application upgrades are performed by the admin after preflight, signed artifact verification, backup, job drain, migration, and health check. Failures use compatible rollback or database restore in maintenance; binary-only rollback is not considered sufficient after an incompatible migration. Uninstall keeps data by default; purge requires explicit action.
 

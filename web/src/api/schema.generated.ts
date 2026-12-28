@@ -1331,12 +1331,12 @@ export interface components {
             active_dataset_id?: components["schemas"]["Id"];
             datasets: components["schemas"]["AdvisoryDataset"][];
             /** @enum {string} */
-            ecosystem: "Packagist" | "PyPI" | "npm" | "Ubuntu:26.04:LTS";
+            ecosystem: "Packagist" | "Go" | "PyPI" | "npm" | "Ubuntu:26.04:LTS";
             last_attempt_at?: components["schemas"]["DateTime"];
             last_error?: string;
             last_success_at?: components["schemas"]["DateTime"];
             /** @enum {string} */
-            name: "osv-npm" | "osv-packagist" | "osv-pypi" | "ubuntu-2604-oci";
+            name: "osv-go" | "osv-npm" | "osv-packagist" | "osv-pypi" | "ubuntu-2604-oci";
             next_check_at?: components["schemas"]["DateTime"];
             paused: boolean;
             stale: boolean;
@@ -1553,7 +1553,7 @@ export interface components {
             /** @enum {string} */
             dependency_kind: "direct" | "transitive" | "unknown" | "runtime";
             /** @enum {string} */
-            ecosystem: "Packagist" | "npm" | "PyPI" | "php" | "node" | "python";
+            ecosystem: "Packagist" | "Go" | "npm" | "PyPI" | "php" | "node" | "python";
             evidence_location: string;
             /** @enum {string} */
             evidence_source: "declared" | "installed" | "running" | "host_runtime";
@@ -2253,7 +2253,7 @@ export interface components {
         Version: number;
         VulnerabilityCatalog: {
             /** @enum {string} */
-            ecosystem: "Packagist" | "PyPI" | "npm";
+            ecosystem: "Packagist" | "Go" | "PyPI" | "npm";
             /** @enum {string} */
             status: "available" | "stale" | "unavailable" | "unsupported";
         };
@@ -3062,7 +3062,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                source: "osv-npm" | "osv-packagist" | "osv-pypi" | "ubuntu-2604-oci";
+                source: "osv-go" | "osv-npm" | "osv-packagist" | "osv-pypi" | "ubuntu-2604-oci";
             };
             cookie?: never;
         };
@@ -3086,7 +3086,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                source: "osv-npm" | "osv-packagist" | "osv-pypi" | "ubuntu-2604-oci";
+                source: "osv-go" | "osv-npm" | "osv-packagist" | "osv-pypi" | "ubuntu-2604-oci";
             };
             cookie?: never;
         };

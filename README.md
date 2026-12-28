@@ -14,14 +14,14 @@ HeemalScan is a **self-hosted security platform** for scanning files and project
 
 ![HeemalScan dashboard overview](docs/images/dashboard.png)
 
-> The dashboard interface is currently in Indonesian. Technical documentation is available in both English and Indonesian.
+> The dashboard interface supports Indonesian and English. Use the language switch in the sidebar or account page; technical documentation is also available in both languages.
 
 ## Why HeemalScan?
 
 - **Local-first by design.** Agents scan source code on the target host and sync only the minimum evidence needed by policy. The central server does not read the agent filesystem directly.
 - **Linux-native agent.** Outbound mTLS connection, persistent SQLite spool, offline operation, multiple concurrent jobs, and an isolated worker using a dedicated UID/GID, cgroup v2, Landlock, and seccomp.
 - **Layered detection.** Rule-based heuristics for PHP, JavaScript/TypeScript, and Python; secret detection; archive inspection (ZIP/TAR, `docker save`, OCI layout); hash-signature catalogs; and cross-line pattern rules.
-- **Inventory and vulnerability management.** Dependency and runtime inventories, advisory matching for Packagist, PyPI, and npm, Ubuntu 26.04 OCI package advisories (OVAL/USN), remediation plans, deadlines, risk acceptance, and post-upgrade verification.
+- **Inventory and vulnerability management.** Dependency and runtime inventories (including Go modules), advisory matching for Packagist, PyPI, npm, and Go, Ubuntu 26.04 OCI package advisories (OVAL/USN), remediation plans, deadlines, risk acceptance, and post-upgrade verification.
 - **Response that stays under control.** Quarantine with restore, whitelist, delete, and audit trails; observation mode before automatic quarantine; target-scoped RBAC and MFA.
 - **Operable from day one.** Native `.deb` packages for Ubuntu Server 26.04 LTS, encrypted backups with restore, signed upgrades with rollback, signed update packages, and outbound email/webhook notifications.
 - **No hidden dashboard dependencies.** No CDNs, remote fonts, or analytics in the dashboard. The static frontend is embedded in the Go server binary.
@@ -169,17 +169,16 @@ To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and avoid op
 
 ## Project status
 
-- **Version:** `0.1.1` (MVP implementation covering HS001–HS036).
-- **Validated on:** Ubuntu 26.04 LTS amd64 VMs and WSL, including package lifecycle, backup/restore, upgrade/rollback, parallel scans, race-enabled Go test binaries, HS026 security suites, and online OVAL advisory refresh. See [docs/VALIDATION.md](docs/en/VALIDATION.md) for the exact evidence and remaining gaps.
+- **Version:** `0.2.0` (MVP implementation covering HS001–HS036).
+- **Validated on:** Ubuntu 26.04 LTS amd64 VMs and WSL, including package lifecycle, backup/restore, upgrade/rollback, parallel scans, race-enabled Go test binaries, HS026 security suites, and online OVAL advisory refresh. See [docs/en/VALIDATION.md](docs/en/VALIDATION.md) for the exact evidence and remaining gaps.
 - **Known limitations:**
-  - The dashboard UI is currently in Indonesian.
   - The hash-signature catalog import/distribution path is ready, but the bundled catalog contains no real malware hashes; fixtures use synthetic hashes.
   - Online advisory refresh is opt-in and requires network access; offline signed packages are also supported.
   - One organization per central installation; ARM64 and other Linux distributions are outside the MVP.
 
 ## Contributing
 
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. In short:
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md) before opening a pull request. In short:
 
 1. Open an issue to discuss significant changes first.
 2. Keep changes consistent with the existing package structure and security model.

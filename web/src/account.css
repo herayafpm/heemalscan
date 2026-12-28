@@ -203,6 +203,14 @@
   text-decoration-color: currentColor;
 }
 
+.account-text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
 .account-main {
   flex: 1;
   display: grid;

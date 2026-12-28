@@ -119,7 +119,7 @@ Burst/overflow menggabungkan event menjadi penanda direktori perlu rekonsiliasi;
 
 ## Batas keamanan
 
-UI memakai cookie HttpOnly, Secure, kebijakan SameSite, proteksi CSRF untuk mutasi, session expiry, serta revocation sesi. Password di-hash dengan algoritme password adaptif yang dievaluasi pada tahap fondasi; MFA TOTP dan recovery code termasuk MVP. API melakukan RBAC dan scope target di server, bukan hanya menyembunyikan tombol.
+UI memakai cookie HttpOnly, Secure, kebijakan SameSite, proteksi CSRF untuk mutasi, session expiry, serta revocation sesi. Password di-hash dengan Argon2id; MFA TOTP dan recovery code termasuk MVP. API melakukan RBAC dan scope target di server, bukan hanya menyembunyikan tombol.
 
 Agent memakai mTLS dengan CA instalasi dan identitas unik. Listener agent terpisah melayani enrollment serta endpoint yang terkait agent. Enrollment memverifikasi sertifikat pusat sebelum mengirim token. Rotasi mempertahankan identitas agent dan mengganti kunci lokal. Backend memeriksa fingerprint, kedaluwarsa, dan pencabutan pada setiap permintaan mTLS. Pendaftaran ulang memakai token admin dan identitas baru. Lihat [panduan enrollment](AGENT-ENROLLMENT.md) untuk konfigurasi dan pemulihan.
 

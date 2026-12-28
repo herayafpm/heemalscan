@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "HeemalScan API",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "description": "Kontrak pusat, dashboard, dan agent. x-implementation menunjukkan operasi yang tersedia. Endpoint planned disediakan sebagai referensi pengembangan."
   },
   "paths": {
@@ -3030,6 +3030,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "osv-go",
                 "osv-npm",
                 "osv-packagist",
                 "osv-pypi",
@@ -3089,6 +3090,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "osv-go",
                 "osv-npm",
                 "osv-packagist",
                 "osv-pypi",
@@ -7414,7 +7416,7 @@
         "properties": {
           "ecosystem": {
             "type": "string",
-            "enum": ["Packagist", "npm", "PyPI", "php", "node", "python"]
+            "enum": ["Packagist", "Go", "npm", "PyPI", "php", "node", "python"]
           },
           "package_name": {
             "type": "string",
@@ -7596,11 +7598,17 @@
         "properties": {
           "name": {
             "type": "string",
-            "enum": ["osv-npm", "osv-packagist", "osv-pypi", "ubuntu-2604-oci"]
+            "enum": [
+              "osv-go",
+              "osv-npm",
+              "osv-packagist",
+              "osv-pypi",
+              "ubuntu-2604-oci"
+            ]
           },
           "ecosystem": {
             "type": "string",
-            "enum": ["Packagist", "PyPI", "npm", "Ubuntu:26.04:LTS"]
+            "enum": ["Packagist", "Go", "PyPI", "npm", "Ubuntu:26.04:LTS"]
           },
           "active_dataset_id": {
             "$ref": "#/components/schemas/Id"
@@ -7670,7 +7678,7 @@
         "properties": {
           "ecosystem": {
             "type": "string",
-            "enum": ["Packagist", "PyPI", "npm"]
+            "enum": ["Packagist", "Go", "PyPI", "npm"]
           },
           "status": {
             "type": "string",

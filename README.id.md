@@ -14,14 +14,14 @@ HeemalScan adalah **platform keamanan self-hosted** untuk memindai file dan dire
 
 ![Ringkasan dasbor HeemalScan](docs/images/dashboard.png)
 
-> Bahasa antarmuka dasbor saat ini adalah Bahasa Indonesia. Dokumentasi teknis tersedia dalam Bahasa Inggris dan Bahasa Indonesia.
+> Bahasa antarmuka dasbor mendukung Bahasa Indonesia dan Bahasa Inggris. Gunakan tombol bahasa di sidebar atau halaman akun; dokumentasi teknis juga tersedia dalam kedua bahasa.
 
 ## Mengapa HeemalScan?
 
 - **Local-first secara desain.** Agent memindai source code di host target dan hanya menyinkronkan bukti minimum yang dibutuhkan sesuai kebijakan. Pusat tidak membaca filesystem agent secara langsung.
 - **Agent native Linux.** Koneksi keluar mTLS, spool SQLite persisten, operasi offline, beberapa job bersamaan, serta worker terisolasi dengan UID/GID khusus, cgroup v2, Landlock, dan seccomp.
 - **Deteksi berlapis.** Heuristik aturan untuk PHP, JavaScript/TypeScript, dan Python; deteksi secret; inspeksi arsip (ZIP/TAR, `docker save`, layout OCI); katalog signature hash; serta aturan pola lintas baris.
-- **Inventaris dan pengelolaan kerentanan.** Inventaris dependency dan runtime, pencocokan advisori Packagist, PyPI, dan npm, advisori paket OCI Ubuntu 26.04 (OVAL/USN), rencana perbaikan, tenggat, penerimaan risiko, dan verifikasi sesudah upgrade.
+- **Inventaris dan pengelolaan kerentanan.** Inventaris dependency dan runtime (termasuk modul Go), pencocokan advisori Packagist, PyPI, npm, dan Go, advisori paket OCI Ubuntu 26.04 (OVAL/USN), rencana perbaikan, tenggat, penerimaan risiko, dan verifikasi sesudah upgrade.
 - **Respons yang tetap terkendali.** Karantina dengan pemulihan, whitelist, penghapusan, dan jejak audit; mode observasi sebelum karantina otomatis; RBAC dan MFA dengan cakupan target.
 - **Siap dioperasikan.** Paket `.deb` native untuk Ubuntu Server 26.04 LTS, backup terenkripsi dengan restore, upgrade bertanda tangan dengan rollback, paket pembaruan bertanda tangan, serta notifikasi email/webhook keluar.
 - **Tanpa ketergantungan tersembunyi pada dasbor.** Tidak ada CDN, font jarak jauh, atau analytics di dasbor. Frontend statis disertakan ke dalam binary server Go.
@@ -169,17 +169,16 @@ Untuk melaporkan kerentanan, ikuti [SECURITY.md](SECURITY.md) dan hindari membuk
 
 ## Status proyek
 
-- **Versi:** `0.1.1` (implementasi MVP yang mencakup HS001–HS036).
+- **Versi:** `0.2.0` (implementasi MVP yang mencakup HS001–HS036).
 - **Tervalidasi pada:** VM dan WSL Ubuntu 26.04 LTS amd64, mencakup lifecycle paket, backup/restore, upgrade/rollback, scan paralel, binary uji Go dengan race detector, suite keamanan HS026, dan pembaruan advisori OVAL daring. Lihat [docs/VALIDATION.md](docs/VALIDATION.md) untuk bukti dan celah yang tersisa.
 - **Keterbatasan yang diketahui:**
-  - Bahasa antarmuka dasbor saat ini adalah Bahasa Indonesia.
   - Jalur impor/distribusi katalog signature hash sudah siap, tetapi katalog bawaan belum berisi hash malware nyata; fixture memakai hash sintetis.
   - Pembaruan advisori daring bersifat opt-in dan membutuhkan akses jaringan; paket offline bertanda tangan juga didukung.
   - Satu instalasi pusat melayani satu organisasi; ARM64 dan distribusi Linux lain berada di luar MVP.
 
 ## Berkontribusi
 
-Kontribusi sangat diterima. Baca [CONTRIBUTING.md](CONTRIBUTING.md) sebelum membuka pull request. Secara ringkas:
+Kontribusi sangat diterima. Baca [CONTRIBUTING.md](CONTRIBUTING.md) dan [changelog](CHANGELOG.md) sebelum membuka pull request. Secara ringkas:
 
 1. Buka issue untuk mendiskusikan perubahan besar terlebih dahulu.
 2. Jaga perubahan agar konsisten dengan struktur paket dan model keamanan yang ada.

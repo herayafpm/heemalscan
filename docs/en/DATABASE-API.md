@@ -4,7 +4,7 @@
 
 ## Initial migration
 
-Use PostgreSQL 15 or newer because the schema uses partial nulling of foreign key columns when job history is deleted. PostgreSQL 16 is used in migration testing. Prepare the application database and use a migration account that is authorized to create schemas. The connection follows libpq settings, including TLS policy and local credentials.
+Use PostgreSQL 15 or newer because the schema sets foreign key columns to NULL when job history is deleted. PostgreSQL 16 is used in migration testing. Prepare the application database and use a migration account that is authorized to create schemas. The connection follows libpq settings, including TLS policy and local credentials.
 
 Example usage on Linux from the project root:
 
@@ -18,7 +18,7 @@ The migration stores tables in the `heemalscan` schema. The runner takes an advi
 
 ## HTTP contract
 
-[OpenAPI](../../api/openapi.json) is the source of client types. `npm run api:generate` updates the TypeScript types. `npm run api:check` checks that the generated result matches the contract. The `x-implementation` field indicates service status. Central status, health check, [authentication](AUTHENTICATION.md), and target reading with permission are available. Account and target endpoints are active after PostgreSQL and HTTPS are configured.
+[OpenAPI](../../api/openapi.json) is the source of client types. `npm run api:generate` updates the TypeScript types. `npm run api:check` checks that the generated result matches the contract. The `x-implementation` field indicates service status. Central status, health check, [authentication](AUTHENTICATION.md), and permission-checked target reads are available. Account and target endpoints are active after PostgreSQL and HTTPS are configured.
 
 Dashboard endpoints use a session cookie and a CSRF token for mutations. Agent endpoints use mTLS after enrollment; enrollment uses a one-time token and TLS with server verification. Target scope and capabilities are checked by the backend before reads or changes. The next cursor is opaque and bound to the caller's filters and scope.
 
@@ -38,13 +38,13 @@ The central server stores agent event acknowledgements by agent ID and event ID.
 
 ## Advisory data updates
 
-Apply all migrations up to `0020_backup_verifications.sql` before running the central server of this version. Enable `--advisory-online` in the central server configuration or set `HEEMALSCAN_ADVISORY_ONLINE=true` in the `.deb` package configuration to schedule HTTPS downloads of the OSV Packagist, PyPI, and npm dumps as well as the Ubuntu 26.04 image OVAL feed from Canonical. Offline installations can import signed packages. [OSV dumps per ecosystem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Canonical OVAL feed](https://security-metadata.canonical.com/oval/)
+Apply all migrations up to `0021_go_advisories.sql` before running the central server of this version. Enable `--advisory-online` in the central server configuration or set `HEEMALSCAN_ADVISORY_ONLINE=true` in the `.deb` package configuration to schedule HTTPS downloads of the OSV Packagist, PyPI, npm, and Go dumps as well as the Ubuntu 26.04 image OVAL feed from Canonical. Offline installations can import signed packages. [OSV dumps per ecosystem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Canonical OVAL feed](https://security-metadata.canonical.com/oval/)
 
 Administrators can set the check interval and staleness threshold through global settings. The defaults are one hour with jitter and a 24-hour threshold since the last successful check. The central server records the ETag after a successful promotion and performs per-source backoff while respecting `Retry-After`. The **Advisories** page shows upstream data time, the last check, failures, and the active dataset. Requests to feed providers do not include target inventory or identity. URLs from advisory content are not followed.
 
 The central server stages the entire dump and switches the dataset pointer in one transaction after validation succeeds. Changed records produce a new revision. Explicit withdrawals are retained in the `withdrawn_at` column. IDs missing from a per-ecosystem dump do not appear in that source's active dataset and remain findable in stored older snapshots. Valid aliases are stored with the revision without merging packages across ecosystems. OSV repository qualifiers are still stored. For subsequent matching, `heemalscan.active_advisory_revisions` contains active dataset membership along with withdrawal status. [OSV schema](https://ossf.github.io/osv-schema/)
 
-Packagist and PyPI are limited to 64 MiB compressed and 60,000 records each. The npm limit is 320 MiB compressed and 350,000 records. For OSV sources, additional limits are 640 MiB decompressed and 4 MiB per record. The Ubuntu OVAL feed is limited to 8 MiB compressed and 64 MiB decompressed. The last five versions are retained for rollback, along with an older version that is currently active if selected again. Rollback pauses source updates until an administrator selects **Resume updates**. Offline imports and rollbacks are recorded in the audit.
+Packagist, PyPI, and Go are limited to 64 MiB compressed and 60,000 records each. The npm limit is 320 MiB compressed and 350,000 records. For OSV sources, additional limits are 640 MiB decompressed and 4 MiB per record. The Ubuntu OVAL feed is limited to 8 MiB compressed and 64 MiB decompressed. The last five versions are retained for rollback, along with an older version that is currently active if selected again. Rollback pauses source updates until an administrator selects **Resume updates**. Offline imports and rollbacks are recorded in the audit.
 
 ### Signed offline packages
 
@@ -59,7 +59,7 @@ heemalscan-advisory pack \
   --serial "$ADVISORY_SERIAL" --data-at "$ADVISORY_DATA_UTC" --out packagist.hsadv
 ```
 
-Use `osv-pypi` for the PyPI dump, `osv-npm` for the npm dump, and `ubuntu-2604-oci` for `oci.com.ubuntu.resolute.usn.oval.xml.bz2`. For Ubuntu, use the `.xml.bz2` file directly as `--archive`. Fill in the data time from the upstream snapshot time in RFC3339 and increase the serial number on each new issuance per source. Import `.hsadv` through **Advisories → Offline package**. The central server verifies the manifest signature, hash, size, archive structure, and serial number before promotion. The same package can be sent again without re-enabling a rolled-back version.
+Use `osv-pypi` for the PyPI dump, `osv-npm` for the npm dump, `osv-go` for the Go dump, and `ubuntu-2604-oci` for `oci.com.ubuntu.resolute.usn.oval.xml.bz2`. For Ubuntu, use the `.xml.bz2` file directly as `--archive`. Fill in the data time from the upstream snapshot time in RFC3339 and increment the serial number for each new issuance per source. Import `.hsadv` through **Advisories → Offline package**. The central server verifies the manifest signature, hash, size, archive structure, and serial number before promotion. The same package can be sent again without re-enabling a rolled-back version.
 
 The runtime fetches data from OSV and HeemalScan builds do not include advisory dumps. Licenses follow the producer of the records. OSV lists the GitHub Advisory Database and PyPI Advisory Database as CC BY 4.0 and the Drupal Advisory Database as MIT. Before distributing data packages to customers, record attribution and check the licenses of all records from included sources. The package signature proves the package issuer trusted by the installation. [OSV source attribution and licenses](https://google.github.io/osv.dev/data/#current-data-sources)
 
@@ -103,7 +103,7 @@ A trial is valid for up to 30 days with a maximum of three agents. The built-in 
 - `renew` issues a new revision with the same binding. Include `--license-id` and `--expect-revision`. A trial can be converted to a paid plan through `--plan`.
 - `transfer` preserves the quota, features, and applicable end date. Include the ID and revision, the destination installation fingerprint through `--binding`, and new paths for `--out` and `--revocation-out`.
 - `revoke` creates a signed revocation file through `--revocation-out` for the revoked binding and revision.
-- `history` shows history per ID. `export` re-emits a file by ID and the `--revision` option if writing the file fails after the change was recorded. Use a new output path.
+- `history` shows history per ID. `export` re-emits a file by ID; use the `--revision` option if writing the file fails after the change was recorded. Use a new output path.
 
 The central server verifies the signature with the configured public key, then checks the validity period and installation fingerprint match. Add `--license-revocation FILE` to check revocation evidence. For rotation, provide `--license-trust ID=FILE` once per still-trusted key. The issuer registry rejects using one ID for different public keys.
 
@@ -136,7 +136,7 @@ heemalscan-license-issuer activation-code --registry "$ISSUER_DIR/licenses.sqlit
 
 The central server exchanges the code over HTTPS and proves possession of the installation key using a one-time challenge. Retries from the same installation within the code's validity period return the same artifact. The issuer service stores only the code and challenge hashes. The active license status is checked with the issuer every 24 hours if an origin is configured. Service disruptions are reported on the dashboard and the central server applies validity from local evidence. Expiration reminders are available at thresholds of 30, 7, and 1 days.
 
-Active status and available slots are required when issuing and exchanging enrollment tokens. A slot is used when an agent is successfully enrolled. Already-enrolled agents remain available when the quota drops or the license expires. Authorized scans, schedules, quarantine restore, and data access continue to operate. Paid update rights require an active license, a matching feature, and a covered release date. The paid package installation flow enters stage HS021.
+Active status and available slots are required when issuing and exchanging enrollment tokens. A slot is used when an agent is successfully enrolled. Already-enrolled agents remain available when the quota drops or the license expires. Authorized scans, schedules, quarantine restore, and data access continue to operate. Paid update rights require an active license, a matching feature, and a covered release date. The paid package installation flow is covered in stage HS021.
 
 The central server stores the highest observed time in PostgreSQL. When time moves backward by more than one minute, the central server displays an anomaly and records it in the license audit. Restart uses that highest time for validity checks. Store the PKI and database together with backups. Offline activation depends on distributing revocation evidence. Protection against copying by root and clock manipulation has limits on installations fully controlled by the administrator. [Central API contract](../../api/openapi.json)
 
@@ -148,7 +148,7 @@ Apply migration `0015_signed_updates.sql`. Configure the public key on the centr
 | --- | --- | --- | --- |
 | `rules` | `baseline` | `paid_rules` | Rule JSON is validated by the engine. The central server and agent send selected rules as data to an isolated worker. |
 | `signatures` | `malware-hashes` | `paid_rules` | The `HSSIG1` catalog is fully validated. The central server and agent match worker-computed SHA-256 hashes on the trusted side. [Hash catalog](SIGNATURES.md#hash-catalog-signatures) |
-| `advisory` | `osv-packagist`, `osv-pypi`, `osv-npm`, `ubuntu-2604-oci` | `paid_advisories` | OSV ZIP or Ubuntu OVAL `.xml.bz2` payloads use the same validation and dataset promotion as online updates. |
+| `advisory` | `osv-packagist`, `osv-pypi`, `osv-npm`, `osv-go`, `ubuntu-2604-oci` | `paid_advisories` | OSV ZIP or Ubuntu OVAL `.xml.bz2` payloads use the same validation and dataset promotion as online updates. |
 | `software` | `server-linux-amd64`, `agent-linux-amd64` | `paid_software` | Debian container structure is checked. Packages are available for download and installation through the HS022 installer and HS024 upgrade flows. |
 
 Use `heemalscan-update-package` from the issuer build. Each release includes a channel, SemVer version, increasing serial, RFC3339 UTC release time, minimum engine version, and source provenance. For rules, the manifest version must match the JSON version. For advisories, provide the upstream data time through `--data-at`. The signature covers the manifest and SHA-256 digests for the entire payload. [Debian package format](https://manpages.debian.org/unstable/dpkg-dev/deb.5.en.html)

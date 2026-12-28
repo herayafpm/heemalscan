@@ -30,6 +30,8 @@ func TestAdvisoryApplicability(t *testing.T) {
 		{"Composer normalized prerelease", "Packagist", "2.0.0_RC-2", "ECOSYSTEM", "introduced=2.0-rc2 last_affected=2.0-rc2", affected, "matched_range"},
 		{"Composer dev branch", "Packagist", "dev-main", "ECOSYSTEM", "introduced=0 fixed=2.0", unknown, "unsupported_version"},
 		{"SemVer numeric prerelease", "Packagist", "2.0.0-rc.2+build", "SEMVER", "introduced=2.0.0-rc.1 fixed=2.0.0-rc.10", affected, "matched_range"},
+		{"Go semantic version", "Go", "v1.4.0", "ECOSYSTEM", "introduced=0 fixed=1.4.1", affected, "matched_range"},
+		{"Go fixed version excluded", "Go", "v1.4.1", "ECOSYSTEM", "introduced=0 fixed=1.4.1", notAffected, "outside_advisory"},
 		{"unsupported Git range", "PyPI", "1.2", "GIT", "introduced=0", unknown, "unsupported_range"},
 		{"invalid ranges", "PyPI", "1.2", "ECOSYSTEM", "introduced=2 fixed=1.0", unknown, "unsupported_range"},
 		{"duplicate endpoints", "PyPI", "1.2", "ECOSYSTEM", "introduced=1 fixed=1.0", unknown, "unsupported_range"},

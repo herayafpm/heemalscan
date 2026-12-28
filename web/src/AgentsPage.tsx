@@ -7,6 +7,7 @@ import {
 } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -19,13 +20,17 @@ function listAgents(cursor?: string, signal?: AbortSignal) {
   return apiRequest<AgentPage>(`agents?${query}`, { signal })
 }
 
-function message(cause: unknown) {
+function message(cause: unknown, tr: (id: string, en: string) => string) {
   return cause instanceof AuthRequestError
     ? cause.message
-    : 'Layanan agent tidak dapat dihubungi.'
+    : tr(
+        'Layanan agent tidak dapat dihubungi.',
+        'Agent service could not be reached.',
+      )
 }
 
 export default function AgentsPage() {
+  const { lang, tr } = useText()
   const [session, setSession] = useState<Session>()
   const [page, setPage] = useState<AgentPage>()
   const [token, setToken] = useState<EnrollmentToken>()
@@ -60,7 +65,7 @@ export default function AgentsPage() {
         if (!(
           cause instanceof AuthRequestError && [401, 404].includes(cause.status)
         ))
-          setError(message(cause))
+          setError(message(cause, tr))
       })
     return () => controller.abort()
   }, [])
@@ -80,7 +85,7 @@ export default function AgentsPage() {
         }),
       )
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -97,7 +102,7 @@ export default function AgentsPage() {
         next_cursor: moreAgents.next_cursor,
       })
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -109,7 +114,7 @@ export default function AgentsPage() {
     try {
       setPage(await listAgents())
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -127,9 +132,11 @@ export default function AgentsPage() {
       })
       setPage(await listAgents())
       setRevoking('')
-      setNotice('Akses agent telah dicabut.')
+      setNotice(
+        tr('Akses agent telah dicabut.', 'Agent access has been revoked.'),
+      )
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -137,23 +144,32 @@ export default function AgentsPage() {
 
   return (
     <AdminLayout page="agents">
-      <h1>Server &amp; agent</h1>
-      {access === 'loading' && <p role="status">Memuat agent…</p>}
+      <h1>{tr('Server & agent', 'Server & agents')}</h1>
+      {access === 'loading' && (
+        <p role="status">{tr('Memuat agent…', 'Loading agents…')}</p>
+      )}
       {access === 'login' && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk sebagai administrator
+            {tr('Masuk sebagai administrator', 'Sign in as administrator')}
           </a>{' '}
-          untuk mengelola agent.
+          {tr('untuk mengelola agent.', 'to manage agents.')}
         </p>
       )}
       {access === 'forbidden' && (
-        <p role="status">Halaman ini memerlukan akses administrator.</p>
+        <p role="status">
+          {tr(
+            'Halaman ini memerlukan akses administrator.',
+            'This page requires administrator access.',
+          )}
+        </p>
       )}
       {access === 'inactive' && (
         <p role="status">
-          Pengelolaan agent tersedia setelah dashboard HTTPS dan listener agent
-          dikonfigurasi.
+          {tr(
+            'Pengelolaan agent tersedia setelah dashboard HTTPS dan listener agent dikonfigurasi.',
+            'Agent management is available after the HTTPS dashboard and agent listener are configured.',
+          )}
         </p>
       )}
       {error && (
@@ -169,15 +185,16 @@ export default function AgentsPage() {
       {access === 'ready' && (
         <>
           <section className="settings-card">
-            <h2>Daftarkan agent</h2>
+            <h2>{tr('Daftarkan agent', 'Register agent')}</h2>
             <p>
-              Pendaftaran memerlukan lisensi aktif dan slot yang tersedia.
-              Masukkan token sekali pakai melalui stdin dan gunakan kunci publik
-              penerbit tepercaya saat mendaftarkan agent di Linux.
+              {tr(
+                'Pendaftaran memerlukan lisensi aktif dan slot yang tersedia. Masukkan token sekali pakai melalui stdin dan gunakan kunci publik penerbit tepercaya saat mendaftarkan agent di Linux.',
+                'Registration requires an active license and an available slot. Enter the one-time token via stdin and use the trusted issuer public key when registering the agent on Linux.',
+              )}
             </p>
             <div className="settings-actions">
               <a href="/lisensi" className="account-link">
-                Lihat lisensi
+                {tr('Lihat lisensi', 'View license')}
               </a>
               <button
                 type="button"
@@ -185,7 +202,7 @@ export default function AgentsPage() {
                 disabled={busy}
                 onClick={() => void issueToken()}
               >
-                Buat token
+                {tr('Buat token', 'Create token')}
               </button>
               <button
                 type="button"
@@ -193,17 +210,18 @@ export default function AgentsPage() {
                 disabled={busy}
                 onClick={() => window.location.reload()}
               >
-                Perbarui daftar
+                {tr('Perbarui daftar', 'Refresh list')}
               </button>
             </div>
             {token && (
               <div className="settings-editor">
                 <p>
-                  Token ini ditampilkan di sini sampai Anda menutupnya.
-                  Kedaluwarsa {formatDate(token.expires_at)}.
+                  {lang === 'en'
+                    ? `This token is shown here until you close it. Expires ${formatDate(token.expires_at)}.`
+                    : `Token ini ditampilkan di sini sampai Anda menutupnya. Kedaluwarsa ${formatDate(token.expires_at)}.`}
                 </p>
                 <label>
-                  Token pendaftaran
+                  {tr('Token pendaftaran', 'Enrollment token')}
                   <input
                     readOnly
                     value={token.token}
@@ -216,22 +234,26 @@ export default function AgentsPage() {
                   className="button button-secondary"
                   onClick={() => setToken(undefined)}
                 >
-                  Tutup token
+                  {tr('Tutup token', 'Close token')}
                 </button>
               </div>
             )}
           </section>
           <section className="settings-card">
-            <h2>Agent terdaftar</h2>
+            <h2>{tr('Agent terdaftar', 'Registered agents')}</h2>
             <button
               className="button button-secondary"
               type="button"
               disabled={busy}
               onClick={() => void refresh()}
             >
-              Muat ulang
+              {tr('Muat ulang', 'Reload')}
             </button>
-            {!page?.items.length && <p>Belum ada agent terdaftar.</p>}
+            {!page?.items.length && (
+              <p>
+                {tr('Belum ada agent terdaftar.', 'No agents registered yet.')}
+              </p>
+            )}
             {page?.items.map((item) => (
               <article key={item.id} className="settings-audit">
                 <h3>{item.name}</h3>
@@ -240,37 +262,49 @@ export default function AgentsPage() {
                 </p>
                 <p>
                   {item.revoked_at
-                    ? 'Akses dicabut'
+                    ? tr('Akses dicabut', 'Access revoked')
                     : item.last_heartbeat_at
-                      ? `Heartbeat terakhir ${formatDate(item.last_heartbeat_at)}`
-                      : 'Menunggu heartbeat pertama'}
+                      ? lang === 'en'
+                        ? `Last heartbeat ${formatDate(item.last_heartbeat_at)}`
+                        : `Heartbeat terakhir ${formatDate(item.last_heartbeat_at)}`
+                      : tr(
+                          'Menunggu heartbeat pertama',
+                          'Waiting for first heartbeat',
+                        )}
                   {!item.revoked_at && item.health === 'degraded'
-                    ? ' · Gangguan dilaporkan'
+                    ? tr(' · Gangguan dilaporkan', ' · Degradation reported')
                     : ''}
                   {!item.revoked_at && item.health === 'stale'
-                    ? ' · Terlambat melapor'
+                    ? tr(' · Terlambat melapor', ' · Reporting late')
                     : ''}
                 </p>
                 {!item.revoked_at && (
                   <p>
-                    {item.queued_scans.toLocaleString('id-ID')} scan menunggu di
-                    pusat
+                    {lang === 'en'
+                      ? `${item.queued_scans.toLocaleString('id-ID')} scans waiting at the hub`
+                      : `${item.queued_scans.toLocaleString('id-ID')} scan menunggu di pusat`}
                     {item.metrics?.local_backlog !== undefined &&
-                      ` · ${item.metrics.local_backlog.toLocaleString('id-ID')} laporan tertunda di agent`}
+                      (lang === 'en'
+                        ? ` · ${item.metrics.local_backlog.toLocaleString('id-ID')} pending reports on the agent`
+                        : ` · ${item.metrics.local_backlog.toLocaleString('id-ID')} laporan tertunda di agent`)}
                     {item.metrics?.cpu_percent !== undefined &&
                       ` · CPU ${item.metrics.cpu_percent}%`}
                     {item.metrics?.memory_used_percent !== undefined &&
                       ` · RAM ${item.metrics.memory_used_percent}%`}
                     {item.metrics?.disk_free_bytes !== undefined &&
-                      ` · Disk antrean bebas ${(item.metrics.disk_free_bytes / 1073741824).toLocaleString('id-ID', { maximumFractionDigits: 2 })} GiB`}
+                      (lang === 'en'
+                        ? ` · Free queue disk ${(item.metrics.disk_free_bytes / 1073741824).toLocaleString('id-ID', { maximumFractionDigits: 2 })} GiB`
+                        : ` · Disk antrean bebas ${(item.metrics.disk_free_bytes / 1073741824).toLocaleString('id-ID', { maximumFractionDigits: 2 })} GiB`)}
                   </p>
                 )}
                 {!item.revoked_at &&
                   (revoking === item.id ? (
                     <>
                       <p>
-                        Agent ini akan kehilangan akses ke pusat. Pendaftaran
-                        ulang memerlukan token baru.
+                        {tr(
+                          'Agent ini akan kehilangan akses ke pusat. Pendaftaran ulang memerlukan token baru.',
+                          'This agent will lose access to the hub. Re-registering requires a new token.',
+                        )}
                       </p>
                       <div className="settings-actions">
                         <button
@@ -279,7 +313,7 @@ export default function AgentsPage() {
                           disabled={busy}
                           onClick={() => void revoke(item.id)}
                         >
-                          Cabut akses
+                          {tr('Cabut akses', 'Revoke access')}
                         </button>
                         <button
                           type="button"
@@ -287,7 +321,7 @@ export default function AgentsPage() {
                           disabled={busy}
                           onClick={() => setRevoking('')}
                         >
-                          Batal
+                          {tr('Batal', 'Cancel')}
                         </button>
                       </div>
                     </>
@@ -298,7 +332,7 @@ export default function AgentsPage() {
                       disabled={busy}
                       onClick={() => setRevoking(item.id)}
                     >
-                      Kelola pencabutan
+                      {tr('Kelola pencabutan', 'Manage revocation')}
                     </button>
                   ))}
               </article>
@@ -310,7 +344,7 @@ export default function AgentsPage() {
                 disabled={busy}
                 onClick={() => void more()}
               >
-                Muat agent berikutnya
+                {tr('Muat agent berikutnya', 'Load more agents')}
               </button>
             )}
           </section>

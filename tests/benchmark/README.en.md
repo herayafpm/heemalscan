@@ -2,7 +2,7 @@
 
 > [Bahasa Indonesia](README.md) | **English**
 
-The runner uses `.deb` installations on six Ubuntu 26.04 amd64 VMs. The central server gets 2 vCPU and 4 GiB RAM. Five agents each get 2 vCPU and 2 GiB RAM. Each VM disk is a virtual 24 GiB. SSH is forwarded only to the host loopback, while inter-VM networking uses multicast on loopback. The application runs with the packaged systemd units and mTLS.
+The runner uses `.deb` installations on six Ubuntu 26.04 amd64 VMs. The central server gets 2 vCPU and 4 GiB RAM. Five agents each get 2 vCPU and 2 GiB RAM. Each VM has a virtual 24 GiB disk. SSH is forwarded only to the host loopback, while inter-VM networking uses multicast on loopback. The application runs with the packaged systemd units and mTLS.
 
 ## Prepare the lab
 

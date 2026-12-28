@@ -7,6 +7,7 @@ import {
 } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -16,23 +17,36 @@ type Item = Schema['UpdatePackage']
 type Manifest = Schema['UpdateManifest']
 type Rollback = Schema['UpdateRollback']
 
-function message(error: unknown) {
+function message(error: unknown, tr: (id: string, en: string) => string) {
   if (error instanceof AuthRequestError) {
     if (error.status === 404)
-      return 'Siapkan kunci pembaruan tepercaya pada pusat untuk mengelola paket.'
+      return tr(
+        'Siapkan kunci pembaruan tepercaya pada pusat untuk mengelola paket.',
+        'Set up trusted update keys on the hub to manage packages.',
+      )
     return error.message
   }
-  return 'Paket pembaruan sementara tidak dapat diakses.'
+  return tr(
+    'Paket pembaruan sementara tidak dapat diakses.',
+    'Update packages are temporarily unavailable.',
+  )
 }
 
-const channels: Record<string, string> = {
-  baseline: 'Aturan pemindaian',
-  'malware-hashes': 'Katalog signature malware',
-  'server-linux-amd64': 'Software pusat Linux amd64',
-  'agent-linux-amd64': 'Software agent Linux amd64',
+const channels: Record<string, [string, string]> = {
+  baseline: ['Aturan pemindaian', 'Scanning rules'],
+  'malware-hashes': ['Katalog signature malware', 'Malware signature catalog'],
+  'server-linux-amd64': [
+    'Software pusat Linux amd64',
+    'Hub software Linux amd64',
+  ],
+  'agent-linux-amd64': [
+    'Software agent Linux amd64',
+    'Agent software Linux amd64',
+  ],
 }
 
 export default function UpdatesPage() {
+  const { lang, tr } = useText()
   const secure = window.location.protocol === 'https:'
   const [data, setData] = useState<{ items: Item[]; session: Session }>()
   const [login, setLogin] = useState(false)
@@ -56,7 +70,7 @@ export default function UpdatesPage() {
         if (signal.aborted) return
         if (cause instanceof AuthRequestError && cause.status === 401)
           setLogin(true)
-        else setError(message(cause))
+        else setError(message(cause, tr))
       })
     return () => controller.abort()
   }, [secure])
@@ -72,7 +86,7 @@ export default function UpdatesPage() {
     const form = event.currentTarget
     const file = new FormData(form).get('package')
     if (!(file instanceof File) || file.size === 0) {
-      setError('Pilih berkas .hsupdate.')
+      setError(tr('Pilih berkas .hsupdate.', 'Choose a .hsupdate file.'))
       return
     }
     setBusy(true)
@@ -87,12 +101,17 @@ export default function UpdatesPage() {
       form.reset()
       setNotice(
         manifest.kind === 'advisory'
-          ? 'Dataset diterima. Status dan rollback tersedia di Advisori.'
-          : `Paket ${manifest.version} diterima. Periksa versinya di daftar paket.`,
+          ? tr(
+              'Dataset diterima. Status dan rollback tersedia di Advisori.',
+              'Dataset accepted. Status and rollback are available in Advisories.',
+            )
+          : lang === 'en'
+            ? `Package ${manifest.version} accepted. Check its version in the package list.`
+            : `Paket ${manifest.version} diterima. Periksa versinya di daftar paket.`,
       )
       await refresh(data.session)
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -110,10 +129,10 @@ export default function UpdatesPage() {
         body: confirm.data,
       })
       setConfirm(undefined)
-      setNotice('Pilihan paket diperbarui.')
+      setNotice(tr('Pilihan paket diperbarui.', 'Package selection updated.'))
       await refresh(data.session)
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
       setConfirm(undefined)
       await refresh(data.session).catch(() => undefined)
     } finally {
@@ -129,17 +148,26 @@ export default function UpdatesPage() {
   )
   return (
     <AdminLayout page="updates">
-      <h1>Pembaruan</h1>
-      {!secure && <p>Pengelolaan pembaruan memerlukan HTTPS.</p>}
+      <h1>{tr('Pembaruan', 'Updates')}</h1>
+      {!secure && (
+        <p>
+          {tr(
+            'Pengelolaan pembaruan memerlukan HTTPS.',
+            'Update management requires HTTPS.',
+          )}
+        </p>
+      )}
       {secure && !data && !login && !error && (
-        <p role="status">Memuat riwayat paket…</p>
+        <p role="status">
+          {tr('Memuat riwayat paket…', 'Loading package history…')}
+        </p>
       )}
       {login && (
         <p>
           <a className="account-link" href="/masuk">
-            Masuk sebagai administrator
+            {tr('Masuk sebagai administrator', 'Sign in as administrator')}
           </a>{' '}
-          untuk mengelola paket.
+          {tr('untuk mengelola paket.', 'to manage packages.')}
         </p>
       )}
       {error && (
@@ -155,13 +183,15 @@ export default function UpdatesPage() {
       {data && (
         <>
           <section className="settings-card">
-            <h2>Impor paket bertanda tangan</h2>
+            <h2>
+              {tr('Impor paket bertanda tangan', 'Import signed package')}
+            </h2>
             <form
               className="settings-editor"
               onSubmit={(event) => void ingest(event)}
             >
               <label>
-                Berkas pembaruan
+                {tr('Berkas pembaruan', 'Update file')}
                 <input
                   name="package"
                   type="file"
@@ -174,14 +204,16 @@ export default function UpdatesPage() {
                 className="button button-primary"
                 disabled={busy}
               >
-                Periksa dan impor
+                {tr('Periksa dan impor', 'Check and import')}
               </button>
             </form>
           </section>
           {confirm && (
             <section className="settings-card">
-              <h2>Ganti pilihan paket</h2>
-              <p>Gunakan {confirm.label}?</p>
+              <h2>{tr('Ganti pilihan paket', 'Change package selection')}</h2>
+              <p>
+                {tr('Gunakan', 'Use')} {confirm.label}?
+              </p>
               <div className="settings-actions">
                 <button
                   type="button"
@@ -189,7 +221,7 @@ export default function UpdatesPage() {
                   disabled={busy}
                   onClick={() => void rollback()}
                 >
-                  Konfirmasi
+                  {tr('Konfirmasi', 'Confirm')}
                 </button>
                 <button
                   type="button"
@@ -197,13 +229,13 @@ export default function UpdatesPage() {
                   disabled={busy}
                   onClick={() => setConfirm(undefined)}
                 >
-                  Batal
+                  {tr('Batal', 'Cancel')}
                 </button>
               </div>
             </section>
           )}
           <section className="settings-card">
-            <h2>Paket tersimpan</h2>
+            <h2>{tr('Paket tersimpan', 'Stored packages')}</h2>
             <div className="settings-actions">
               {selectedRule ? (
                 <button
@@ -217,14 +249,16 @@ export default function UpdatesPage() {
                         channel: 'baseline',
                         expected_active_id: selectedRule.id,
                       },
-                      label: 'aturan bawaan',
+                      label: tr('aturan bawaan', 'default rules'),
                     })
                   }
                 >
-                  Kembali ke aturan bawaan
+                  {tr('Kembali ke aturan bawaan', 'Return to default rules')}
                 </button>
               ) : (
-                <p>Aturan bawaan dipilih.</p>
+                <p>
+                  {tr('Aturan bawaan dipilih.', 'Default rules are selected.')}
+                </p>
               )}
               {selectedCatalog ? (
                 <button
@@ -238,19 +272,32 @@ export default function UpdatesPage() {
                         channel: 'malware-hashes',
                         expected_active_id: selectedCatalog.id,
                       },
-                      label: 'pemindaian tanpa katalog signature',
+                      label: tr(
+                        'pemindaian tanpa katalog signature',
+                        'scanning without a signature catalog',
+                      ),
                     })
                   }
                 >
-                  Nonaktifkan katalog signature
+                  {tr(
+                    'Nonaktifkan katalog signature',
+                    'Disable signature catalog',
+                  )}
                 </button>
               ) : (
-                <p>Katalog signature malware tidak aktif.</p>
+                <p>
+                  {tr(
+                    'Katalog signature malware tidak aktif.',
+                    'Malware signature catalog is inactive.',
+                  )}
+                </p>
               )}
             </div>
             <p>
-              Paket software yang dipilih tersedia untuk dipasang lewat
-              installer.
+              {tr(
+                'Paket software yang dipilih tersedia untuk dipasang lewat installer.',
+                'The selected software package is available for installation via the installer.',
+              )}
             </p>
             {data.items.map((item) => {
               const m = item.manifest
@@ -260,19 +307,24 @@ export default function UpdatesPage() {
                   record.manifest.kind === m.kind &&
                   record.manifest.channel === m.channel,
               )
+              const channel = channels[m.channel]
               return (
                 <article key={item.id} className="settings-audit">
                   <h3>
-                    {channels[m.channel] ?? m.channel} · {m.version}
+                    {channel ? tr(channel[0], channel[1]) : m.channel} ·{' '}
+                    {m.version}
                   </h3>
                   <p>
-                    {item.active ? 'Terpilih' : 'Tersimpan'} · Rilis{' '}
-                    {formatDate(m.released_at)} · Engine minimum{' '}
+                    {item.active
+                      ? tr('Terpilih', 'Selected')
+                      : tr('Tersimpan', 'Stored')}{' '}
+                    · {tr('Rilis', 'Released')} {formatDate(m.released_at)} ·{' '}
+                    {tr('Engine minimum', 'Minimum engine')}{' '}
                     {m.minimum_engine_version}
                   </p>
                   <p>
-                    Sumber <code>{m.provenance}</code> · Kunci{' '}
-                    <code>{m.key_id}</code>
+                    {tr('Sumber', 'Source')} <code>{m.provenance}</code> ·{' '}
+                    {tr('Kunci', 'Key')} <code>{m.key_id}</code>
                   </p>
                   <div className="settings-actions">
                     {!item.active &&
@@ -292,11 +344,14 @@ export default function UpdatesPage() {
                                 expected_active_id: selected?.id ?? '',
                                 target_id: item.id,
                               },
-                              label: `versi ${m.version}`,
+                              label:
+                                lang === 'en'
+                                  ? `version ${m.version}`
+                                  : `versi ${m.version}`,
                             })
                           }}
                         >
-                          Pilih versi ini
+                          {tr('Pilih versi ini', 'Select this version')}
                         </button>
                       )}
                     {m.kind === 'software' && (
@@ -305,7 +360,10 @@ export default function UpdatesPage() {
                         href={`/api/v1/updates/${item.id}/download`}
                         download
                       >
-                        Unduh paket bertanda tangan
+                        {tr(
+                          'Unduh paket bertanda tangan',
+                          'Download signed package',
+                        )}
                       </a>
                     )}
                   </div>

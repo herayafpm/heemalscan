@@ -2,7 +2,7 @@
 
 > [Bahasa Indonesia](../SIGNATURES.md) | **English**
 
-The built-in baseline (`internal/detect/baseline.json`, version 1.1.0) contains only heuristics and one synthetic diagnostic hash. Real malware signatures are not included in the repository. Signatures are delivered as signed rule packages via the `baseline` channel under the `paid_rules` license feature. The issuance and import flow is in [signed update packages](DATABASE-API.md#signed-update-packages).
+The built-in baseline (`internal/detect/baseline.json`, version 1.2.0) contains only heuristics and one synthetic diagnostic hash. Real malware signatures are not included in the repository. Signatures are delivered as signed rule packages via the `baseline` channel under the `paid_rules` license feature. The issuance and import flow is in [signed update packages](DATABASE-API.md#signed-update-packages).
 
 ## Limits enforced by the engine
 
@@ -10,7 +10,7 @@ The validator rejects packages that violate the following limits, so a package c
 
 | Rule type | Category | Allowed action | Additional condition |
 | --- | --- | --- | --- |
-| `sha256` | `malware`, `backdoor`, `diagnostic` | `review`; `quarantine_candidate` only for categories other than `diagnostic` | `quarantine_candidate` requires `high` confidence and `high` or `critical` severity. Without `languages` and `all_of`. |
+| `sha256` | `malware`, `backdoor`, `diagnostic` | `review`; `quarantine_candidate` only for categories other than `diagnostic` | `quarantine_candidate` requires `high` confidence and `high` or `critical` severity. Must omit `languages` and `all_of`. |
 | `pattern` | `backdoor`, `malware` | `review` | `high` confidence requires at least two signals. |
 | `obfuscation` | `obfuscation` | `review` | `low` confidence, `low` or `medium` severity. |
 | `secret` | `secret` | `notify` | Findings are always masked. |
@@ -28,7 +28,7 @@ HSSIG1 2026.11.30
 <sha256 huruf kecil> <malware|backdoor> <high|critical> <kode-keluarga>
 ```
 
-Limits: 250,000 entries and 24 MiB per catalog, hashes must not be duplicated, family codes use the rule code pattern (`^[a-z][a-z0-9_.-]{0,63}$`). The version on the first line must match the manifest version. A matching hash produces a `signature.exact-hash` finding with `high` confidence and `quarantine_candidate` action; the family code becomes the evidence code. Parsing 250,000 entries takes about 0.4 seconds and about 130 MB of temporary allocation on a development laptop.
+Limits: 250,000 entries and 24 MiB per catalog; hashes must not be duplicated; family codes use the rule code pattern (`^[a-z][a-z0-9_.-]{0,63}$`). The version on the first line must match the manifest version. A matching hash produces a `signature.exact-hash` finding with `high` confidence and `quarantine_candidate` action; the family code becomes the evidence code. Parsing 250,000 entries takes about 0.4 seconds and about 130 MB of temporary allocation on a development laptop.
 
 ```sh
 heemalscan-update-package pack --kind signatures --channel malware-hashes \
@@ -88,4 +88,4 @@ Hashes only match identical files. The catalog is effective for malware distribu
 
 ## Publishing
 
-Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.1.0 package was tested packaged and verified with a temporary key. Release builds report engine version `0.1.1`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.
+Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.2.0`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.

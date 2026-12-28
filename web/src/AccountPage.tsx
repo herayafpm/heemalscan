@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { accountAPI, AuthRequestError, type Session } from './api/auth'
 import { getSystemStatus } from './api/system'
+import { useLanguage, useText } from './i18n'
 import './account.css'
 
 type Availability = 'checking' | 'available' | 'unavailable' | 'insecure'
@@ -15,6 +16,8 @@ type Step =
 const roles = { admin: 'Administrator', operator: 'Operator', viewer: 'Viewer' }
 
 export default function AccountPage({ setup }: { setup: boolean }) {
+  const { tr } = useText()
+  const { lang, setLang } = useLanguage()
   const [availability, setAvailability] = useState<Availability>(
     window.location.protocol === 'https:' ? 'checking' : 'insecure',
   )
@@ -110,7 +113,10 @@ export default function AccountPage({ setup }: { setup: boolean }) {
       setError(
         cause instanceof AuthRequestError
           ? cause.message
-          : 'Layanan tidak dapat dihubungi. Coba lagi.',
+          : tr(
+              'Layanan tidak dapat dihubungi. Coba lagi.',
+              'The service cannot be reached. Try again.',
+            ),
       )
     } finally {
       setBusy(false)
@@ -118,12 +124,12 @@ export default function AccountPage({ setup }: { setup: boolean }) {
   }
 
   const title = {
-    login: 'Masuk',
-    mfa: 'Verifikasi dua langkah',
-    token: 'Siapkan akun',
-    setup: 'Aktifkan autentikator',
-    recovery: 'Simpan kode pemulihan',
-    session: 'Akun Anda',
+    login: tr('Masuk', 'Sign in'),
+    mfa: tr('Verifikasi dua langkah', 'Two-step verification'),
+    token: tr('Siapkan akun', 'Set up account'),
+    setup: tr('Aktifkan autentikator', 'Enable authenticator'),
+    recovery: tr('Simpan kode pemulihan', 'Save recovery codes'),
+    session: tr('Akun Anda', 'Your account'),
   }[step.kind]
 
   return (
@@ -144,16 +150,38 @@ export default function AccountPage({ setup }: { setup: boolean }) {
           HeemalScan
         </a>
         <div className="account-aside-copy">
-          <p className="eyebrow">PUSAT KEAMANAN</p>
-          <h2>Keamanan server dan proyek, lebih tenang dan terkendali.</h2>
+          <p className="eyebrow">{tr('PUSAT KEAMANAN', 'SECURITY CENTER')}</p>
+          <h2>
+            {tr(
+              'Keamanan server dan proyek, lebih tenang dan terkendali.',
+              'Server and project security, calmer and in control.',
+            )}
+          </h2>
           <p>
-            Satu ruang kerja untuk memantau agent, meninjau temuan, dan
-            menangani insiden tanpa membebani tim Anda.
+            {tr(
+              'Satu ruang kerja untuk memantau agent, meninjau temuan, dan menangani insiden tanpa membebani tim Anda.',
+              'One workspace to monitor agents, review findings, and handle incidents without overburdening your team.',
+            )}
           </p>
           <ul className="account-points">
-            <li>Agent Linux dengan isolasi worker</li>
-            <li>Observasi sebelum karantina otomatis</li>
-            <li>Backup terenkripsi dan pembaruan bertanda tangan</li>
+            <li>
+              {tr(
+                'Agent Linux dengan isolasi worker',
+                'Linux agents with worker isolation',
+              )}
+            </li>
+            <li>
+              {tr(
+                'Observasi sebelum karantina otomatis',
+                'Observation before automatic quarantine',
+              )}
+            </li>
+            <li>
+              {tr(
+                'Backup terenkripsi dan pembaruan bertanda tangan',
+                'Encrypted backups and signed updates',
+              )}
+            </li>
           </ul>
         </div>
         <span className="account-aside-foot">SELF-HOSTED · LOCAL-FIRST</span>
@@ -163,26 +191,47 @@ export default function AccountPage({ setup }: { setup: boolean }) {
           <a href="/" className="account-brand account-brand-mobile">
             HeemalScan
           </a>
+          <button
+            type="button"
+            className="account-link account-text-button"
+            onClick={() => setLang(lang === 'id' ? 'en' : 'id')}
+            aria-label={
+              lang === 'id'
+                ? 'Switch language to English'
+                : 'Ganti bahasa ke Bahasa Indonesia'
+            }
+          >
+            {lang === 'id' ? 'English' : 'Bahasa Indonesia'}
+          </button>
           <a href="/" className="account-link">
-            Ringkasan layanan
+            {tr('Ringkasan layanan', 'Service summary')}
           </a>
         </header>
         <main className="account-main">
           <section className="account-card" aria-labelledby="account-title">
-            <p className="account-kicker">AKSES AMAN</p>
+            <p className="account-kicker">
+              {tr('AKSES AMAN', 'SECURE ACCESS')}
+            </p>
             <h1 id="account-title">{title}</h1>
             {availability === 'insecure' && (
               <p role="status">
-                Buka alamat HTTPS instalasi HeemalScan untuk mengelola akun.
+                {tr(
+                  'Buka alamat HTTPS instalasi HeemalScan untuk mengelola akun.',
+                  'Open the HTTPS address of your HeemalScan installation to manage accounts.',
+                )}
               </p>
             )}
             {availability === 'checking' && (
-              <p role="status">Memeriksa layanan akun…</p>
+              <p role="status">
+                {tr('Memeriksa layanan akun…', 'Checking account service…')}
+              </p>
             )}
             {availability === 'unavailable' && (
               <p role="status">
-                Layanan akun belum tersedia. Periksa konfigurasi PostgreSQL dan
-                server HTTPS.
+                {tr(
+                  'Layanan akun belum tersedia. Periksa konfigurasi PostgreSQL dan server HTTPS.',
+                  'The account service is not available yet. Check the PostgreSQL configuration and HTTPS server.',
+                )}
               </p>
             )}
             {error && (
@@ -193,8 +242,10 @@ export default function AccountPage({ setup }: { setup: boolean }) {
             {availability === 'available' && step.kind === 'recovery' && (
               <>
                 <p>
-                  Setiap kode hanya bisa digunakan sekali. Simpan kode ini
-                  sebelum menutup halaman.
+                  {tr(
+                    'Setiap kode hanya bisa digunakan sekali. Simpan kode ini sebelum menutup halaman.',
+                    'Each code can only be used once. Save these codes before closing the page.',
+                  )}
                 </p>
                 <ul className="recovery-list">
                   {step.codes.map((code) => (
@@ -204,7 +255,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                   ))}
                 </ul>
                 <a className="button button-primary" href="/masuk">
-                  Lanjut ke halaman masuk
+                  {tr('Lanjut ke halaman masuk', 'Continue to sign-in page')}
                 </a>
               </>
             )}
@@ -213,7 +264,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                 {step.kind === 'login' && (
                   <>
                     <label>
-                      Nama akun
+                      {tr('Nama akun', 'Account name')}
                       <input
                         name="login"
                         autoComplete="username"
@@ -222,7 +273,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       />
                     </label>
                     <label>
-                      Kata sandi
+                      {tr('Kata sandi', 'Password')}
                       <input
                         name="password"
                         type="password"
@@ -232,17 +283,22 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       />
                     </label>
                     <button className="button button-primary" disabled={busy}>
-                      {busy ? 'Memeriksa…' : 'Lanjutkan'}
+                      {busy
+                        ? tr('Memeriksa…', 'Checking…')
+                        : tr('Lanjutkan', 'Continue')}
                     </button>
                     <a className="account-link" href="/siapkan">
-                      Saya memiliki token penyiapan
+                      {tr(
+                        'Saya memiliki token penyiapan',
+                        'I have a setup token',
+                      )}
                     </a>
                   </>
                 )}
                 {step.kind === 'mfa' && (
                   <>
                     <label>
-                      Metode
+                      {tr('Metode', 'Method')}
                       <select
                         value={method}
                         disabled={busy}
@@ -255,12 +311,18 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                           setError('')
                         }}
                       >
-                        <option value="totp">Aplikasi autentikator</option>
-                        <option value="recovery_code">Kode pemulihan</option>
+                        <option value="totp">
+                          {tr('Aplikasi autentikator', 'Authenticator app')}
+                        </option>
+                        <option value="recovery_code">
+                          {tr('Kode pemulihan', 'Recovery code')}
+                        </option>
                       </select>
                     </label>
                     <label>
-                      {method === 'totp' ? 'Kode enam digit' : 'Kode pemulihan'}
+                      {method === 'totp'
+                        ? tr('Kode enam digit', 'Six-digit code')
+                        : tr('Kode pemulihan', 'Recovery code')}
                       <input
                         key={method}
                         name="code"
@@ -273,7 +335,9 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       />
                     </label>
                     <button className="button button-primary" disabled={busy}>
-                      {busy ? 'Memeriksa…' : 'Verifikasi'}
+                      {busy
+                        ? tr('Memeriksa…', 'Checking…')
+                        : tr('Verifikasi', 'Verify')}
                     </button>
                     <button
                       type="button"
@@ -284,18 +348,20 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                         setStep({ kind: 'login' })
                       }}
                     >
-                      Kembali ke login
+                      {tr('Kembali ke login', 'Back to sign in')}
                     </button>
                   </>
                 )}
                 {step.kind === 'token' && (
                   <>
                     <p>
-                      Masukkan token satu kali dari administrator atau terminal
-                      instalasi.
+                      {tr(
+                        'Masukkan token satu kali dari administrator atau terminal instalasi.',
+                        'Enter the one-time token from the administrator or installation terminal.',
+                      )}
                     </p>
                     <label>
-                      Token penyiapan
+                      {tr('Token penyiapan', 'Setup token')}
                       <input
                         name="token"
                         type="password"
@@ -306,22 +372,26 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       />
                     </label>
                     <button className="button button-primary" disabled={busy}>
-                      {busy ? 'Memeriksa…' : 'Lanjutkan'}
+                      {busy
+                        ? tr('Memeriksa…', 'Checking…')
+                        : tr('Lanjutkan', 'Continue')}
                     </button>
                     <a className="account-link" href="/masuk">
-                      Kembali ke halaman masuk
+                      {tr('Kembali ke halaman masuk', 'Back to sign-in page')}
                     </a>
                   </>
                 )}
                 {step.kind === 'setup' && (
                   <>
                     <p>
-                      Tambahkan kunci ini ke aplikasi autentikator dengan
-                      pengaturan TOTP enam digit dan interval 30 detik.
+                      {tr(
+                        'Tambahkan kunci ini ke aplikasi autentikator dengan pengaturan TOTP enam digit dan interval 30 detik.',
+                        'Add this key to your authenticator app with six-digit TOTP settings and a 30-second interval.',
+                      )}
                     </p>
                     <code className="totp-secret">{step.secret}</code>
                     <label>
-                      Nama akun
+                      {tr('Nama akun', 'Account name')}
                       <input
                         name="login"
                         autoComplete="username"
@@ -332,7 +402,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       />
                     </label>
                     <label>
-                      Kata sandi baru
+                      {tr('Kata sandi baru', 'New password')}
                       <input
                         name="password"
                         type="password"
@@ -343,7 +413,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       />
                     </label>
                     <label>
-                      Kode dari autentikator
+                      {tr('Kode dari autentikator', 'Authenticator code')}
                       <input
                         name="code"
                         inputMode="numeric"
@@ -353,21 +423,25 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       />
                     </label>
                     <button className="button button-primary" disabled={busy}>
-                      {busy ? 'Membuat akun…' : 'Buat akun'}
+                      {busy
+                        ? tr('Membuat akun…', 'Creating account…')
+                        : tr('Buat akun', 'Create account')}
                     </button>
                   </>
                 )}
                 {step.kind === 'session' && (
                   <>
                     <p>
-                      Anda masuk sebagai{' '}
+                      {tr('Anda masuk sebagai', 'You are signed in as')}{' '}
                       <strong>{roles[step.session.role]}</strong>.
                     </p>
                     <a className="button button-primary" href="/">
-                      Buka ringkasan
+                      {tr('Buka ringkasan', 'Open summary')}
                     </a>
                     <button className="button button-secondary" disabled={busy}>
-                      {busy ? 'Menutup sesi…' : 'Keluar'}
+                      {busy
+                        ? tr('Menutup sesi…', 'Signing out…')
+                        : tr('Keluar', 'Sign out')}
                     </button>
                   </>
                 )}

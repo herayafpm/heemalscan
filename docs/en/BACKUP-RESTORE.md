@@ -4,7 +4,7 @@
 
 Run backups on the central server and every agent. The central server stores the PostgreSQL application schema, configuration, installation identity and keys, TLS, and active upload blobs that match the database metadata. Agents store configuration, certificates and identity, the SQLite queue, and quarantine journals and blobs that match their checksums. The central archive also records the IDs of active agents that need their own backups.
 
-Scheduled backup stops the package units during snapshot capture and starts previously active units again. Choose a schedule according to the maintenance window. PostgreSQL keeps running and uses a shared transaction snapshot for metadata and dump. The archive is written directly in the encrypted age format. Each archive content has a SHA-256 in the encrypted manifest. The `.hsbackup` file is published only after a successful write. [age format](https://age-encryption.org/v1) · [PostgreSQL snapshot](https://www.postgresql.org/docs/18/app-pgdump.html)
+Scheduled backup stops the package units during snapshot capture and starts previously active units again. Choose a schedule according to the maintenance window. PostgreSQL keeps running and uses a shared transaction snapshot for metadata and dump. The archive is written directly in the encrypted age format. Each item in the archive has a SHA-256 recorded in the encrypted manifest. The `.hsbackup` file is published only after a successful write. [age format](https://age-encryption.org/v1) · [PostgreSQL snapshot](https://www.postgresql.org/docs/18/app-pgdump.html)
 
 ## Setup and schedule
 
@@ -41,7 +41,7 @@ heemalscan-backup verify --archive /media/backup/snapshot.hsbackup \
   --identity /media/recovery/recovery.key --sha256 HASH_DARI_BUKTI_SUMBER
 ```
 
-For rotation, create a new recovery key. Add the new and old recipients in one space-separated `HEEMALSCAN_BACKUP_RECIPIENTS` value. Run a snapshot, then verify with the new key. After it succeeds, remove the old recipient from the configuration for the next snapshot. Keep the old key for as long as archives addressed only to it are still needed. Old archives require one of their recipient private keys. If all copies of those keys are lost, choose an archive that can still be opened or create a new snapshot from sources that still exist.
+For rotation, create a new recovery key. Add the new and old recipients in one space-separated `HEEMALSCAN_BACKUP_RECIPIENTS` value. Run a snapshot, then verify with the new key. After it succeeds, remove the old recipient from the configuration for the next snapshot. Keep the old key for as long as archives addressed only to it are still needed. Old archives require the private key of one of their recipients. If all copies of those keys are lost, choose an archive that can still be opened or create a new snapshot from sources that still exist.
 
 ## Restore on a clean host
 

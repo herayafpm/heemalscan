@@ -44,6 +44,7 @@ var sources = []Source{
 	{Name: "osv-packagist", Ecosystem: "Packagist", URL: "https://storage.googleapis.com/osv-vulnerabilities/Packagist/all.zip"},
 	{Name: "osv-pypi", Ecosystem: "PyPI", URL: "https://storage.googleapis.com/osv-vulnerabilities/PyPI/all.zip"},
 	{Name: "osv-npm", Ecosystem: "npm", URL: "https://storage.googleapis.com/osv-vulnerabilities/npm/all.zip"},
+	{Name: "osv-go", Ecosystem: "Go", URL: "https://storage.googleapis.com/osv-vulnerabilities/Go/all.zip"},
 	{Name: ubuntuSource, Ecosystem: inventory.Ubuntu2604, URL: "https://security-metadata.canonical.com/oval/oci.com.ubuntu.resolute.usn.oval.xml.bz2"},
 }
 

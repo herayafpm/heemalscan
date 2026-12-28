@@ -120,14 +120,14 @@ Admin dapat mengubah konfigurasi global dan override per agent/target dengan val
 | Log operasional | 14 hari |
 | Audit | 365 hari |
 | Ambang peringatan kuota | 80% dan 95% |
-| Ruang disk cadangan | Maksimum dari 1 GiB atau 10% kapasitas filesystem terkait |
+| Ruang disk cadangan | Nilai yang lebih besar antara 1 GiB dan 10% kapasitas filesystem terkait |
 | Retry kegagalan sementara | Maksimal 5 percobaan; backoff 5 detik sampai 5 menit dengan jitter |
 
 Batas ekstraksi bersifat kumulatif termasuk arsip bertingkat. Entri path traversal, symlink berbahaya, dan arsip terenkripsi tidak diekstrak secara tidak aman. Berhenti pada batas dengan status partial/unsupported.
 
 File karantina dan temuan terbuka tidak memiliki penghapusan otomatis default. Kuota penuh atau headroom tidak cukup dapat menggagalkan karantina; sumber tidak dianggap telah diamankan. UI dan log lokal menampilkan insiden tersebut. Antrean offline penuh tidak boleh membuang hasil diam-diam: agent menggabungkan event menjadi kebutuhan rekonsiliasi, mempertahankan jurnal tindakan yang belum dikirim, dan menandai degradasi. Jika jurnal tidak bisa dipersistenkan, tindakan destruktif tidak dimulai.
 
-Retensi detail scan tidak menghapus bukti yang masih dirujuk temuan terbuka atau karantina. Batas memori/CPU diterapkan pada grup worker, tidak mematikan layanan komunikasi agent tanpa pelaporan. Scan ulang yang melebihi resource tetap terlihat sebagai gagal/parsial.
+Retensi detail scan tidak menghapus bukti yang masih dirujuk temuan terbuka atau karantina. Batas memori/CPU diterapkan pada grup worker; layanan komunikasi agent tidak dimatikan tanpa pelaporan. Scan ulang yang melebihi resource tetap terlihat sebagai gagal/parsial.
 
 ## Lisensi produk
 
@@ -153,7 +153,7 @@ Lisensi offline tidak dapat menjamin revocation instan, pencegahan cloning oleh 
 
 Distribusi awal berupa paket .deb pusat dan agent dengan unit systemd. Pusat berisi API, dashboard statis, scheduler, worker pusat, dan koneksi PostgreSQL. Agent menyediakan controller, worker terisolasi, dan helper karantina dengan kemampuan terbatas. Docker Compose dapat ditambahkan setelah installer native stabil.
 
-Installer memeriksa OS/arsitektur, disk, port, permission, dan dependensi; tidak mengambil alih PostgreSQL atau data aplikasi yang sudah ada. TLS dapat memakai sertifikat operator/CA internal. Tidak ada mode skip-verification produksi. UI bootstrap admin hanya tersedia melalui token sekali pakai lokal dengan expiry.
+Installer memeriksa OS/arsitektur, disk, port, permission, dan dependensi; tidak mengambil alih PostgreSQL atau data aplikasi yang sudah ada. TLS dapat memakai sertifikat operator atau CA internal. Tidak ada mode skip-verification produksi. UI bootstrap admin hanya tersedia melalui token sekali pakai lokal dengan expiry.
 
 Upgrade aplikasi dilakukan admin setelah preflight, verifikasi artifact bertanda tangan, backup, drain pekerjaan, migrasi, dan health check. Kegagalan memakai rollback yang kompatibel atau restore database dalam maintenance; rollback binary saja tidak dianggap cukup setelah migrasi tak kompatibel. Uninstall menyimpan data secara default; purge membutuhkan tindakan eksplisit.
 

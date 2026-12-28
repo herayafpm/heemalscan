@@ -56,7 +56,7 @@ Percobaan awal menghasilkan nol hit karena setiap `systemd-run` memberi path cgr
 Setiap sampel menunggu tanda terima pusat sebelum file berikutnya dipublikasikan. Agent memakai aturan `1.0.28` untuk dua ukuran fixture dan memverifikasi hash blob pada setiap sampel.
 
 | Ukuran file | Sampel | p50 lokal | p95 lokal | p99 lokal | p50 pusat | p95 pusat | p99 pusat |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 41 B | 40 | 2,486 dtk | 2,714 dtk | 5,005 dtk | 4,993 dtk | 5,121 dtk | 6,990 dtk |
 | 1 MiB | 20 | 2,494 dtk | 2,749 dtk | 3,416 dtk | 4,972 dtk | 5,055 dtk | 5,112 dtk |
 

@@ -2,16 +2,16 @@
 
 > [Bahasa Indonesia](../DEVELOPMENT.md) | **English**
 
-Foundation mode provides a local dashboard, status API, health endpoints, and native as well as Linux amd64 builds. Use the [authentication guide](AUTHENTICATION.md) to run account mode with PostgreSQL and HTTPS. Without PostgreSQL, the protection status is `not_active`; once PostgreSQL, TLS, agents, and targets are configured, the status changes to `per_target` according to each target's policy.
+Foundation mode provides a local dashboard, status API, health endpoints, and both native and Linux amd64 builds. Use the [authentication guide](AUTHENTICATION.md) to run account mode with PostgreSQL and HTTPS. Without PostgreSQL, the protection status is `not_active`; once PostgreSQL, TLS, agents, and targets are configured, the status changes to `per_target` according to each target's policy.
 
 ## Toolchain
 
 - Go 1.27 with project toolchain 1.27.4, downloaded automatically by Go if not yet available.
 - Node.js 22.22.1, npm 11.12.1; the Node version is recorded in `.node-version`.
-- React 19.3.1, TypeScript 6.0.3, and Vite 8.4.0, locked via package-lock.json.
+- React 19.3.1, TypeScript 7.1.2, and Vite 8.4.6, locked via package-lock.json.
 - Account mode uses pgx for PostgreSQL and golang.org/x/crypto for Argon2id. Foundation mode runs without PostgreSQL.
 
-TypeScript 6.0 was chosen because the supported range of the typescript-eslint in use does not yet cover TypeScript 7. Do not bump the version without checking lint and build compatibility.
+Check lint and build compatibility before bumping the pinned versions.
 
 ## Dependency installation and checks
 
@@ -41,7 +41,7 @@ In the second terminal:
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. Vite proxies `/api` and `/health` to the backend at 127.0.0.1:8080. The frontend updates automatically; the backend needs to be restarted after Go changes. There are no credentials for this stage.
+Open http://127.0.0.1:5173. Vite proxies `/api` and `/health` to the backend at 127.0.0.1:8080. The frontend updates automatically; the backend needs to be restarted after Go changes. No credentials are required for this development mode.
 
 To check the build result actually served by Go:
 
@@ -104,4 +104,4 @@ CI push/PR (`.github/workflows/ci.yml`) runs on an Ubuntu 24.04 runner with Post
 
 The dashboard listens on the loopback IP. The separate agent listener uses HTTPS and can be enabled on an address reachable from the VPS. Account mode requires HTTPS and a certificate matching the dashboard address. Private key files, agent identities, build binaries, and node_modules are ignored by Git. Use dedicated keys for fixtures.
 
-Defaults from `config/defaults.example.json` are included at build time. Use the [settings page or API](CONFIGURATION.md) to change overrides in PostgreSQL. The agent queue, quarantine helper, systemd units, and installer follow their respective stages.
+Defaults from `config/defaults.example.json` are included at build time. Use the [settings page or API](CONFIGURATION.md) to change overrides in PostgreSQL. The agent queue, quarantine helper, systemd units, and installer are documented in their respective guides.

@@ -3,30 +3,33 @@ import AdminLayout from './AdminLayout'
 import { Icon } from './Icon'
 import { getSystemStatus, type SystemStatus } from './api/system'
 import { formatTime } from './formatDate'
+import { useText } from './i18n'
 
-const componentLabels: Record<string, string> = {
-  api: 'Layanan pusat',
-  dashboard: 'Dashboard',
-  database: 'Penyimpanan data',
-  agent: 'Agent Linux',
-  scanner: 'Mesin pemindaian',
-  licensing: 'Lisensi',
-}
-const statusLabels: Record<string, string> = {
-  available: 'Tersedia',
-  unavailable: 'Tidak dapat dihubungi',
-  not_configured: 'Belum dikonfigurasi',
-  not_implemented: 'Belum tersedia',
-}
 type LoadState =
   | { kind: 'loading' }
   | { kind: 'ready'; data: SystemStatus }
   | { kind: 'error'; message: string }
 
 export default function App() {
+  const { tr, lang } = useText()
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' })
   const [refresh, setRefresh] = useState(0)
   const isSetup = window.location.pathname === '/setup'
+
+  const componentLabels: Record<string, string> = {
+    api: tr('Layanan pusat', 'Central service'),
+    dashboard: 'Dashboard',
+    database: tr('Penyimpanan data', 'Data storage'),
+    agent: tr('Agent Linux', 'Linux agent'),
+    scanner: tr('Mesin pemindaian', 'Scanning engine'),
+    licensing: tr('Lisensi', 'License'),
+  }
+  const statusLabels: Record<string, string> = {
+    available: tr('Tersedia', 'Available'),
+    unavailable: tr('Tidak dapat dihubungi', 'Unreachable'),
+    not_configured: tr('Belum dikonfigurasi', 'Not configured'),
+    not_implemented: tr('Belum tersedia', 'Not available yet'),
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -41,7 +44,9 @@ export default function App() {
           message:
             error instanceof Error && error.name !== 'AbortError'
               ? error.message
-              : 'Pemeriksaan status melewati batas waktu.',
+              : lang === 'en'
+                ? 'The status check timed out.'
+                : 'Pemeriksaan status melewati batas waktu.',
         })
       })
       .finally(() => window.clearTimeout(timer))
@@ -49,7 +54,7 @@ export default function App() {
       controller.abort()
       window.clearTimeout(timer)
     }
-  }, [refresh])
+  }, [refresh, lang])
 
   const status = load.kind === 'ready' ? load.data : null
   const scannerReady = status?.components.some(
@@ -67,13 +72,18 @@ export default function App() {
     <AdminLayout page="dashboard">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">PUSAT KEAMANAN</p>
+          <p className="eyebrow">{tr('PUSAT KEAMANAN', 'SECURITY CENTER')}</p>
           <h1>
             {isSetup
-              ? 'Siapkan perlindungan Anda.'
-              : 'Selamat datang di HeemalScan.'}
+              ? tr('Siapkan perlindungan Anda.', 'Set up your protection.')
+              : tr('Selamat datang di HeemalScan.', 'Welcome to HeemalScan.')}
           </h1>
-          <p>Kelola keamanan proyek dan server dalam satu tempat.</p>
+          <p>
+            {tr(
+              'Kelola keamanan proyek dan server dalam satu tempat.',
+              'Manage project and server security in one place.',
+            )}
+          </p>
         </div>
         <button
           className="button button-secondary"
@@ -84,114 +94,175 @@ export default function App() {
             name="refresh"
             className={load.kind === 'loading' ? 'spinning' : ''}
           />
-          {load.kind === 'loading' ? 'Memeriksa…' : 'Perbarui status'}
+          {load.kind === 'loading'
+            ? tr('Memeriksa…', 'Checking…')
+            : tr('Perbarui status', 'Refresh status')}
         </button>
       </div>
 
-      <section className="notice" aria-label="Status perlindungan">
+      <section
+        className="notice"
+        aria-label={tr('Status perlindungan', 'Protection status')}
+      >
         <span className="notice-icon">
           <Icon name="shield" />
         </span>
         <div>
           <strong>
             {perTarget
-              ? 'Perlindungan diatur per target'
-              : 'Kesiapan perlindungan'}
+              ? tr(
+                  'Perlindungan diatur per target',
+                  'Protection is configured per target',
+                )
+              : tr('Kesiapan perlindungan', 'Protection readiness')}
           </strong>
           <p>
             {perTarget
-              ? 'Tinjau hasil observasi sebelum mengaktifkan karantina otomatis untuk target yang dipilih.'
-              : 'Konfigurasikan pusat, hubungkan agent, dan setujui cakupan target untuk memulai pemantauan.'}
+              ? tr(
+                  'Tinjau hasil observasi sebelum mengaktifkan karantina otomatis untuk target yang dipilih.',
+                  'Review observation results before enabling automatic quarantine for selected targets.',
+                )
+              : tr(
+                  'Konfigurasikan pusat, hubungkan agent, dan setujui cakupan target untuk memulai pemantauan.',
+                  'Configure the center, connect an agent, and approve target scope to start monitoring.',
+                )}
           </p>
         </div>
         <a className="account-link" href={perTarget ? '/pengaturan' : '/setup'}>
-          {perTarget ? 'Kebijakan target' : 'Persiapan'}
+          {perTarget
+            ? tr('Kebijakan target', 'Target policy')
+            : tr('Persiapan', 'Setup')}
         </a>
       </section>
 
       {load.kind === 'error' && (
         <div className="error-panel" role="alert">
-          <strong>Status layanan tidak tersedia.</strong> {load.message} Gunakan
-          Perbarui status untuk mencoba kembali.
+          <strong>
+            {tr(
+              'Status layanan tidak tersedia.',
+              'Service status is unavailable.',
+            )}
+          </strong>{' '}
+          {load.message}{' '}
+          {tr(
+            'Gunakan Perbarui status untuk mencoba kembali.',
+            'Use Refresh status to try again.',
+          )}
         </div>
       )}
 
       {!isSetup && (
         <>
-          <section className="summary-grid" aria-label="Ringkasan layanan">
+          <section
+            className="summary-grid"
+            aria-label={tr('Ringkasan layanan', 'Service summary')}
+          >
             <article className="summary-card">
               <div className="summary-title">
-                Koneksi layanan
+                {tr('Koneksi layanan', 'Service connection')}
                 <Icon name="server" />
               </div>
               <strong>
                 {load.kind === 'loading'
-                  ? 'Memeriksa'
+                  ? tr('Memeriksa', 'Checking')
                   : status
-                    ? 'Terhubung'
-                    : 'Tidak tersedia'}
+                    ? tr('Terhubung', 'Connected')
+                    : tr('Tidak tersedia', 'Unavailable')}
               </strong>
               <p>
                 {status
-                  ? 'Dashboard menerima status dari pusat.'
-                  : 'Menunggu respons dari layanan pusat.'}
+                  ? tr(
+                      'Dashboard menerima status dari pusat.',
+                      'The dashboard receives status from the center.',
+                    )
+                  : tr(
+                      'Menunggu respons dari layanan pusat.',
+                      'Waiting for a response from the central service.',
+                    )}
               </p>
               <span className={`card-indicator ${status ? 'connected' : ''}`}>
                 {status
-                  ? 'Koneksi lokal tersedia'
-                  : 'Status belum terverifikasi'}
+                  ? tr('Koneksi lokal tersedia', 'Local connection available')
+                  : tr('Status belum terverifikasi', 'Status not yet verified')}
               </span>
             </article>
             <article className="summary-card">
               <div className="summary-title">
-                Pemindaian
+                {tr('Pemindaian', 'Scanning')}
                 <Icon name="scan" />
               </div>
-              <strong>{scannerReady ? 'Tersedia' : 'Perlu konfigurasi'}</strong>
-              <p>Lihat cakupan pemeriksaan serta temuan dari agent.</p>
+              <strong>
+                {scannerReady
+                  ? tr('Tersedia', 'Available')
+                  : tr('Perlu konfigurasi', 'Needs configuration')}
+              </strong>
+              <p>
+                {tr(
+                  'Lihat cakupan pemeriksaan serta temuan dari agent.',
+                  'View scan coverage and findings from agents.',
+                )}
+              </p>
               <a className="card-indicator" href="/temuan">
-                Buka temuan
+                {tr('Buka temuan', 'Open findings')}
               </a>
             </article>
             <article className="summary-card">
               <div className="summary-title">
-                Karantina
+                {tr('Karantina', 'Quarantine')}
                 <Icon name="box" />
               </div>
-              <strong>{perTarget ? 'Per target' : 'Perlu agent'}</strong>
-              <p>Tinjau file tertahan dan pengecualian yang disetujui.</p>
+              <strong>
+                {perTarget
+                  ? tr('Per target', 'Per target')
+                  : tr('Perlu agent', 'Needs agent')}
+              </strong>
+              <p>
+                {tr(
+                  'Tinjau file tertahan dan pengecualian yang disetujui.',
+                  'Review quarantined files and approved exceptions.',
+                )}
+              </p>
               <a className="card-indicator" href="/karantina">
-                Buka karantina
+                {tr('Buka karantina', 'Open quarantine')}
               </a>
             </article>
           </section>
           <section className="welcome-panel">
             <div className="welcome-copy">
-              <span className="pill">LANGKAH PERTAMA</span>
+              <span className="pill">
+                {tr('LANGKAH PERTAMA', 'FIRST STEPS')}
+              </span>
               <h2>
-                Kenali kesiapan
+                {tr('Kenali kesiapan', 'Understand your')}
                 <br />
-                instalasi Anda.
+                {tr('instalasi Anda.', 'installation readiness.')}
               </h2>
               <p>
-                Sebelum memantau server, pastikan layanan, identitas agent, dan
-                kebijakan pemeriksaan telah siap.
+                {tr(
+                  'Sebelum memantau server, pastikan layanan, identitas agent, dan kebijakan pemeriksaan telah siap.',
+                  'Before monitoring servers, make sure services, agent identity, and scan policies are ready.',
+                )}
               </p>
               <a className="button button-primary" href="/setup">
-                Lihat kesiapan instalasi
+                {tr('Lihat kesiapan instalasi', 'View installation readiness')}
               </a>
             </div>
             <div
               className="flow"
-              aria-label="Alur perlindungan yang direncanakan"
+              aria-label={tr(
+                'Alur perlindungan yang direncanakan',
+                'Planned protection flow',
+              )}
             >
               <div className="flow-node">
                 <span>
                   <Icon name="server" />
                 </span>
                 <div>
-                  <strong>Hubungkan server</strong>
-                  <p>Daftarkan agent Linux.</p>
+                  <strong>{tr('Hubungkan server', 'Connect server')}</strong>
+                  <p>
+                    {tr('Daftarkan agent Linux.', 'Register a Linux agent.')}
+                  </p>
                 </div>
               </div>
               <div className="flow-line" />
@@ -200,8 +271,15 @@ export default function App() {
                   <Icon name="scan" />
                 </span>
                 <div>
-                  <strong>Periksa perubahan</strong>
-                  <p>Scan file baru dan yang berubah.</p>
+                  <strong>
+                    {tr('Periksa perubahan', 'Check for changes')}
+                  </strong>
+                  <p>
+                    {tr(
+                      'Scan file baru dan yang berubah.',
+                      'Scan new and changed files.',
+                    )}
+                  </p>
                 </div>
               </div>
               <div className="flow-line" />
@@ -210,8 +288,13 @@ export default function App() {
                   <Icon name="shield" />
                 </span>
                 <div>
-                  <strong>Tinjau & tangani</strong>
-                  <p>Kelola temuan dan karantina.</p>
+                  <strong>{tr('Tinjau & tangani', 'Review & respond')}</strong>
+                  <p>
+                    {tr(
+                      'Kelola temuan dan karantina.',
+                      'Manage findings and quarantine.',
+                    )}
+                  </p>
                 </div>
               </div>
             </div>
@@ -223,8 +306,13 @@ export default function App() {
         <section className="setup-panel">
           <div className="section-heading">
             <div>
-              <h2>Urutan persiapan</h2>
-              <p>Aktifkan perlindungan setelah seluruh prasyarat tersedia.</p>
+              <h2>{tr('Urutan persiapan', 'Setup sequence')}</h2>
+              <p>
+                {tr(
+                  'Aktifkan perlindungan setelah seluruh prasyarat tersedia.',
+                  'Enable protection once all prerequisites are available.',
+                )}
+              </p>
             </div>
           </div>
           <ol className="setup-list">
@@ -233,23 +321,43 @@ export default function App() {
                 <Icon name="check" />
               </span>
               <div>
-                <h3>Dashboard dan layanan pusat</h3>
-                <p>Periksa koneksi layanan pada panel status di bawah.</p>
+                <h3>
+                  {tr(
+                    'Dashboard dan layanan pusat',
+                    'Dashboard and central service',
+                  )}
+                </h3>
+                <p>
+                  {tr(
+                    'Periksa koneksi layanan pada panel status di bawah.',
+                    'Check the service connection in the status panel below.',
+                  )}
+                </p>
               </div>
-              <span className="badge badge-green">Tersedia</span>
+              <span className="badge badge-green">
+                {tr('Tersedia', 'Available')}
+              </span>
             </li>
             <li>
               <span className="step-icon">
                 <Icon name="key" />
               </span>
               <div>
-                <h3>Akun admin dan penyimpanan</h3>
+                <h3>
+                  {tr(
+                    'Akun admin dan penyimpanan',
+                    'Admin account and storage',
+                  )}
+                </h3>
                 <p>
-                  Siapkan database dan daftarkan akun administrator dengan MFA.
+                  {tr(
+                    'Siapkan database dan daftarkan akun administrator dengan MFA.',
+                    'Set up the database and register an administrator account with MFA.',
+                  )}
                 </p>
               </div>
               <a href="/siapkan" className="account-link">
-                Siapkan akun
+                {tr('Siapkan akun', 'Set up account')}
               </a>
             </li>
             <li>
@@ -257,14 +365,21 @@ export default function App() {
                 <Icon name="server" />
               </span>
               <div>
-                <h3>Agent dan direktori target</h3>
+                <h3>
+                  {tr(
+                    'Agent dan direktori target',
+                    'Agent and target directories',
+                  )}
+                </h3>
                 <p>
-                  Hubungkan server, pilih direktori, lalu tetapkan batas
-                  penggunaan resource.
+                  {tr(
+                    'Hubungkan server, pilih direktori, lalu tetapkan batas penggunaan resource.',
+                    'Connect the server, select directories, then set resource usage limits.',
+                  )}
                 </p>
               </div>
               <a href="/server" className="account-link">
-                Kelola agent
+                {tr('Kelola agent', 'Manage agents')}
               </a>
             </li>
             <li>
@@ -272,14 +387,21 @@ export default function App() {
                 <Icon name="shield" />
               </span>
               <div>
-                <h3>Scan awal dan kebijakan perlindungan</h3>
+                <h3>
+                  {tr(
+                    'Scan awal dan kebijakan perlindungan',
+                    'Initial scan and protection policy',
+                  )}
+                </h3>
                 <p>
-                  Mulai dengan observasi sebelum mengaktifkan karantina
-                  otomatis.
+                  {tr(
+                    'Mulai dengan observasi sebelum mengaktifkan karantina otomatis.',
+                    'Start with observation before enabling automatic quarantine.',
+                  )}
                 </p>
               </div>
               <a href="/temuan" className="account-link">
-                Tinjau temuan
+                {tr('Tinjau temuan', 'Review findings')}
               </a>
             </li>
           </ol>
@@ -289,16 +411,23 @@ export default function App() {
       <section className="service-panel" aria-labelledby="service-title">
         <div className="section-heading">
           <div>
-            <h2 id="service-title">Status komponen</h2>
-            <p>Keadaan layanan saat pemeriksaan terakhir.</p>
+            <h2 id="service-title">
+              {tr('Status komponen', 'Component status')}
+            </h2>
+            <p>
+              {tr(
+                'Keadaan layanan saat pemeriksaan terakhir.',
+                'Service state at the last check.',
+              )}
+            </p>
           </div>
           <span className="timestamp" aria-live="polite">
             <Icon name="clock" />
             {load.kind === 'loading'
-              ? 'Memeriksa…'
+              ? tr('Memeriksa…', 'Checking…')
               : checkedAt
                 ? checkedAt
-                : 'Belum terverifikasi'}
+                : tr('Belum terverifikasi', 'Not yet verified')}
           </span>
         </div>
         {status ? (
@@ -309,7 +438,8 @@ export default function App() {
                 <span
                   className={`badge ${component.status === 'available' ? 'badge-green' : ''}`}
                 >
-                  {statusLabels[component.status] ?? 'Tidak diketahui'}
+                  {statusLabels[component.status] ??
+                    tr('Tidak diketahui', 'Unknown')}
                 </span>
               </div>
             ))}
@@ -317,8 +447,11 @@ export default function App() {
         ) : (
           <div className="empty-status" role="status">
             {load.kind === 'loading'
-              ? 'Mengambil status layanan…'
-              : 'Status belum dapat ditampilkan. Tidak ada hasil keamanan yang disimpulkan.'}
+              ? tr('Mengambil status layanan…', 'Fetching service status…')
+              : tr(
+                  'Status belum dapat ditampilkan. Tidak ada hasil keamanan yang disimpulkan.',
+                  'Status cannot be displayed yet. No security conclusions are being drawn.',
+                )}
           </div>
         )}
       </section>
@@ -326,10 +459,15 @@ export default function App() {
         <span>
           HeemalScan{' '}
           <span className="footer-version">
-            {status?.build.version ?? 'pengembangan'}
+            {status?.build.version ?? tr('pengembangan', 'development')}
           </span>
         </span>
-        <span>Data tetap berada di lingkungan Anda.</span>
+        <span>
+          {tr(
+            'Data tetap berada di lingkungan Anda.',
+            'Your data stays in your environment.',
+          )}
+        </span>
       </footer>
     </AdminLayout>
   )

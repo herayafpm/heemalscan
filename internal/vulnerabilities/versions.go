@@ -141,6 +141,8 @@ func comparator(ecosystem string) compareVersion {
 		return python
 	case "npm":
 		return versioncmp.Semver
+	case "Go":
+		return versioncmp.Semver
 	case inventory.Ubuntu2604:
 		return versioncmp.Debian
 	default:

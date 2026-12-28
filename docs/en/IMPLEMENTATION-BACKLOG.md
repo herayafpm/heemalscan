@@ -75,7 +75,7 @@ Status: available via the [job queue and agent synchronization](JOB-QUEUE.md).
 
 Priority P0. Dependencies: HS004, HS006.
 
-Status available via [Linux targets and sandbox](TARGET-SANDBOX.md). Runtime testing is performed on the WSL Linux kernel. Ubuntu Server 26.04 remains the release gate.
+Status: available via [Linux targets and sandbox](TARGET-SANDBOX.md). Runtime testing is performed on the WSL Linux kernel. Ubuntu Server 26.04 remains the release gate.
 
 - Implement root allowlist, path validation, UID/ACL restrictions, a separate worker, and restricted helper IPC.
 - Apply CPU/RAM limits to the worker group and its child processes, timeouts, and disk limits.
@@ -87,7 +87,7 @@ Status available via [Linux targets and sandbox](TARGET-SANDBOX.md). Runtime tes
 
 Priority P0. Dependencies: HS007.
 
-Status available via [single-file inspection in the sandbox](TARGET-SANDBOX.md#single-file-inspection) and used by directory scanning.
+Status: available via [single-file inspection in the sandbox](TARGET-SANDBOX.md#single-file-inspection) and used by directory scanning.
 
 - Implement type identification, hashing, staging, streaming, size limits, and safe extraction.
 - Acceptance criteria: 100 MiB files and extraction limits are tested just below/above the limits; depth/entry/size are counted cumulatively; encrypted archives, traversal, special files, and timeouts produce the correct status; targets are not executed.
@@ -96,7 +96,7 @@ Status available via [single-file inspection in the sandbox](TARGET-SANDBOX.md#s
 
 Priority P0. Dependencies: HS008.
 
-Status available via [detection rules in the agent CLI](TARGET-SANDBOX.md#detection-rules). Findings follow the same sandbox coverage and limits as the file pipeline.
+Status: available via [detection rules in the agent CLI](TARGET-SANDBOX.md#detection-rules). Findings follow the same sandbox coverage and limits as the file pipeline.
 
 - Create versioned rule schemas, a rule compiler/validator, signature/pattern detectors, obfuscation indicators, and secret masking.
 - Prepare initial PHP, JS/TS, Python, and cross-language rules with evidence, severity, confidence, action category, and positive/negative fixtures.
@@ -106,7 +106,7 @@ Status available via [detection rules in the agent CLI](TARGET-SANDBOX.md#detect
 
 Priority P0. Dependencies: HS006, HS008, HS009.
 
-Status available via [Linux autoscan and manual scan](TARGET-SANDBOX.md#autoscan-and-manual-scan). Findings are stored locally in observation mode.
+Status: available via [Linux autoscan and manual scan](TARGET-SANDBOX.md#autoscan-and-manual-scan). Findings are stored locally in observation mode.
 
 - Implement initial scan, recursive watch, new directory creation, close-write/rename, debounce, hash cache, periodic reconciliation, and manual rescan.
 - Acceptance criteria: staged uploads, atomic rename, files changing during scan, delete, restart, event overflow, and bursts produce correct scan/reconciliation; new rules invalidate the related cache; initial scan uses observation mode.
@@ -115,7 +115,7 @@ Status available via [Linux autoscan and manual scan](TARGET-SANDBOX.md#autoscan
 
 Priority P0. Dependencies: HS003, HS006, HS008, HS009.
 
-Status available via [private uploads through the dashboard](TARGET-SANDBOX.md#private-uploads-through-the-dashboard). The central worker inspects uploads in observation mode.
+Status: available via [private uploads through the dashboard](TARGET-SANDBOX.md#private-uploads-through-the-dashboard). The central worker inspects uploads in observation mode.
 
 - Add streaming upload to private staging and to the scoped user's upload scan target.
 - Acceptance criteria: public staging access is rejected; size limits are enforced during streaming; other users cannot download results/blobs without scope; a cancelled upload leaves no untracked blob; previews are escaped.
@@ -126,7 +126,7 @@ Status available via [private uploads through the dashboard](TARGET-SANDBOX.md#p
 
 Priority P0. Dependencies: HS007, HS009, HS010.
 
-Status available via [Linux agent target quarantine](TARGET-SANDBOX.md#linux-agent-target-quarantine). The initial mode remains observation.
+Status: available via [Linux agent target quarantine](TARGET-SANDBOX.md#linux-agent-target-quarantine). The initial mode remains observation.
 
 - Implement per-policy action decisions, a quarantine helper, identity/hash guards, metadata, and a restore journal.
 - Acceptance criteria: same-filesystem move, cross-filesystem, race, hard link, permission denied, full disk/quota, and a crash at each step are tested; success is reported only after the source is disabled; partial conditions are not claimed fully contained.
@@ -135,7 +135,7 @@ Status available via [Linux agent target quarantine](TARGET-SANDBOX.md#linux-age
 
 Priority P0. Dependencies: HS003, HS012.
 
-Status available on the **Quarantine** page for Linux agent targets. Actions are recorded in PostgreSQL and carried out by the local helper through the mTLS-authenticated agent. [Restore guide](TARGET-SANDBOX.md#restore-and-whitelist)
+Status: available on the **Quarantine** page for Linux agent targets. Actions are recorded in PostgreSQL and carried out by the local helper through the mTLS-authenticated agent. [Restore guide](TARGET-SANDBOX.md#restore-and-whitelist)
 
 - Implement restore once, restore_with_whitelist, permanent delete, whitelist revocation, expiry, and audit.
 - Acceptance criteria: name conflicts are not overwritten; destination symlinks are rejected; content is restored matching the hash; privileged metadata is not restored automatically; changed hashes do not pass the old whitelist; restore once can be detected again.
@@ -144,7 +144,7 @@ Status available on the **Quarantine** page for Linux agent targets. Actions are
 
 Priority P0. Dependencies: HS003, HS006, HS010, HS011, HS012, HS013.
 
-Status available for Linux agent targets. The Findings page displays per-file coverage and confidence level. The Server & agents page displays heartbeat and queue metrics. [Operational dashboard guide](TARGET-SANDBOX.md#findings-and-agent-health)
+Status: available for Linux agent targets. The Findings page displays per-file coverage and confidence level. The Server & agent page displays heartbeat and queue metrics. [Operational dashboard guide](TARGET-SANDBOX.md#findings-and-agent-health)
 
 - Create onboarding, summary, agent, target, job, finding, quarantine, exclusion, and settings pages.
 - Acceptance criteria: partial/skipped/error coverage is shown; admins enable protection after observation; CPU/RAM/backlog/disk/stale agents are visible; roles are enforced by the API; severity and confidence are displayed separately; time zones are consistent.
@@ -155,7 +155,7 @@ Status available for Linux agent targets. The Findings page displays per-file co
 
 Priority P0. Dependencies: HS007, HS010.
 
-Status available on the Target page for PHP, npm, and Python inventory. The agent stores declarative evidence, installed packages, and host CLI versions separately. [Inventory guide](TARGET-SANDBOX.md#dependency-and-runtime-inventory)
+Status: available on the Target page for PHP, npm, Python, and Go inventory. The agent stores declarative evidence, installed packages, and host CLI versions separately. [Inventory guide](TARGET-SANDBOX.md#dependency-and-runtime-inventory)
 
 - Parse composer.lock, package-lock.json, exactly-versioned requirements, and installed metadata per the specification.
 - Add trusted runtime adapters, freshness, incomplete inventory, and evidence provenance.
@@ -165,7 +165,7 @@ Status available on the Target page for PHP, npm, and Python inventory. The agen
 
 Priority P0. Dependencies: HS002, HS004.
 
-Status available for OSV Packagist and PyPI. The central server supports automatic per-source updates, Ed25519 offline packages, and rollback from the **Advisories** page. [Update guide](DATABASE-API.md#advisory-data-updates)
+Status: available for OSV Packagist, PyPI, npm, and Go. The central server supports automatic per-source updates, Ed25519 offline packages, and rollback from the **Advisories** page. [Update guide](DATABASE-API.md#advisory-data-updates)
 
 - Evaluate source licenses/provenance; implement the first adapters, staging, normalization, aliases, checkpoints, retry/rate limiting, versioned promotion, and offline package verification.
 - Acceptance criteria: changed/withdrawn advisories, partial feed failure, invalid signatures, corrupt/large payloads, and dataset rollback are tested; the last valid dataset remains available; data age and per-source failures are visible.
@@ -174,7 +174,7 @@ Status available for OSV Packagist and PyPI. The central server supports automat
 
 Priority P0. Dependencies: HS015, HS016.
 
-Status available for OSV Packagist and PyPI. The central server re-matches inventory after a dataset change, merges aliases per package and target, and displays the runtime upstream support schedule. Vendored packages without backport evidence are marked as needing verification. [Matching guide](TARGET-SANDBOX.md#vulnerability-matching)
+Status: available for OSV Packagist, PyPI, npm, and Go. The central server re-matches inventory after a dataset change, merges aliases per package and target, and displays the runtime upstream support schedule. Vendored packages without backport evidence are marked as needing verification. [Matching guide](TARGET-SANDBOX.md#vulnerability-matching)
 
 - Implement package/ecosystem/version matching, ecosystem-specific version range semantics, asset dedup, separate EOL, and re-matching after feed changes.
 - Acceptance criteria: introduced/fixed boundaries, prereleases when relevant, package/advisory aliases, stale inventory, and vendor backport evidence are tested; unsupported is not treated as not vulnerable; without file changes, a new advisory still produces findings.
@@ -183,7 +183,7 @@ Status available for OSV Packagist and PyPI. The central server re-matches inven
 
 Priority P0. Dependencies: HS014, HS017.
 
-Status available. The vulnerabilities page links advisory guidance, a plan per finding, risk acceptance with an expiry date, inventory verification evidence, and dashboard notifications. [Remediation guide](TARGET-SANDBOX.md#remediation-guidance-and-plans)
+Status: available. The vulnerabilities page links advisory guidance, a plan per finding, risk acceptance with an expiry date, inventory verification evidence, and dashboard notifications. [Remediation guide](TARGET-SANDBOX.md#remediation-guidance-and-plans)
 
 - Create structured guidance based on advisory/context, remediation plans, owners, deadlines, mitigations, accepted risk expiry, verification, and deduplicated notifications.
 - Acceptance criteria: no versions/commands are guessed when context is insufficient; there is no automatic upgrade; mitigation/accepted risk does not change status to safe; an offline agent is not evidence of resolution; risk/deadline changes trigger relevant notifications.
@@ -194,7 +194,7 @@ Status available. The vulnerabilities page links advisory guidance, a plan per f
 
 Priority P0. Dependencies: HS001, HS002.
 
-Status available. The central server provides fingerprint export and offline license checks, while the issuer build provides issue, renew, revoke, transfer, export, and history on a private registry. [Offline license operations](DATABASE-API.md#offline-license-issuance-and-verification)
+Status: available. The central server provides fingerprint export and offline license checks, while the issuer build provides issue, renew, revoke, transfer, export, and history on a private registry. [Offline license operations](DATABASE-API.md#offline-license-issuance-and-verification)
 
 - Implement canonical payloads, Ed25519, installation binding, trial/subscription/perpetual, quota, features, updates_until, and the issue/renew/revoke/transfer CLI.
 - Acceptance criteria: changed payloads, wrong signatures, unknown key_id, different binding, invalid dates, and a trial beyond the limit are rejected; only the public key is in the customer build; test keys are not used in production.
@@ -203,7 +203,7 @@ Status available. The central server provides fingerprint export and offline lic
 
 Priority P0. Dependencies: HS005, HS014, HS019.
 
-Status available for offline and online activation, the license dashboard, revocation and validity period checks, and atomic registration quota. Agents verify signed assignments. Paid-package entitlement checks are available as a function for the HS021 installation flow. [Activation and quota](DATABASE-API.md#license-activation-and-agent-quota)
+Status: available for offline and online activation, the license dashboard, revocation and validity period checks, and atomic registration quota. Agents verify signed assignments. Paid-package entitlement checks are available as a function for the HS021 installation flow. [Activation and quota](DATABASE-API.md#license-activation-and-agent-quota)
 
 - Create a minimal separate activation service, one-time codes, offline activation, a license dashboard, status checks, reminders, and agent entitlement.
 - Acceptance criteria: offline activation works without a mandatory callback; re-activating a code does not duplicate licenses; expiry/revocation blocks additional agents/paid updates but not local scans or restore; an outage does not revoke valid licenses; lowering quota does not delete agents.
@@ -213,7 +213,7 @@ Status available for offline and online activation, the license dashboard, revoc
 
 Priority P0. Dependencies: HS009, HS016, HS019, HS020.
 
-Status available for import, verification, and re-selection of signed packages. Rules are used by the worker and distributed to agents. Data uses dataset promotion, while software is prepared as a verified artifact for the installation and upgrade stage. [Update operations](DATABASE-API.md#signed-update-packages)
+Status: available for import, verification, and re-selection of signed packages. Rules are used by the worker and distributed to agents. Data uses dataset promotion, while software is prepared as a verified artifact for the installation and upgrade stage. [Update operations](DATABASE-API.md#signed-update-packages)
 
 - Create signed software/rule/data manifests, keys separate from the license key, minimum engine version, entitlement checks, rollback, and retention of the last valid version.
 - Acceptance criteria: corrupt/ineligible/incompatible packages do not replace the active version; an older package still entitled can be installed; key rotation is tested; no free-form rule executable is run from a package.

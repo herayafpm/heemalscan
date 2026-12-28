@@ -202,7 +202,7 @@ Agent mencatat niat tindakan di SQLite sebelum mengirim permintaan. Helper menca
 
 Untuk tindakan yang terputus, helper melanjutkan verifikasi saat startup dan agent meminta status tindakan. `contained` diberikan setelah salinan terverifikasi, jalur sumber diperiksa sudah kosong, dan jurnal mencatat bahwa inode sumber tidak memiliki hard link tersisa. `partial` juga digunakan jika proses terhenti sebelum bukti penghapusan sempat disimpan. `failed` menandai tindakan yang gagal. Penulisan aktif, hard link, kuota, dan cadangan disk dapat menolak tindakan. Kuota efektif menggunakan batas yang lebih kecil dari pusat dan helper, dengan default 5 GiB. Helper mempertahankan blob dan jurnal karantina.
 
-Buka riwayat karantina lokal ketika proses `run` dihentikan. SQLite agent memperbarui skema saat dibuka. Versi skema saat ini v7.
+Buka riwayat karantina lokal ketika proses `run` dihentikan. SQLite agent memperbarui skema saat dibuka. Versi skema saat ini v9.
 
 ```sh
 heemalscan-agent quarantine-status --state-dir "$STATE_DIR" --target "$TARGET_ID"
@@ -241,8 +241,9 @@ Terapkan migrasi `0010_component_inventory.sql` sebelum memperbarui pusat dan ag
 | PHP | `composer.lock` dan deklarasi versi PHP yang tepat pada `composer.json` | `vendor/composer/installed.json` |
 | JavaScript dan TypeScript | `package-lock.json` atau `npm-shrinkwrap.json` v1–v3 dan `engines.node` versi tepat | `package.json` paket di `node_modules` |
 | Python | `requirements.txt`, `requirements-*.txt` dengan pin `==`, dan `.python-version` versi tepat | `METADATA` di `.dist-info` dalam `.venv` atau environment yang dipilih |
+| Go | `go.mod` dengan versi modul tepat; replace lokal ditandai cakupan sebagian, replace remote memakai modul dan versi pengganti | Belum ada inventaris paket terpasang dari modul Go |
 
-Rujukan format mencakup [Composer](https://getcomposer.org/doc/01-basic-usage.md), [npm lockfile](https://docs.npmjs.com/files/package-lock.json/), [format requirements pip](https://pip.pypa.io/en/stable/reference/requirements-file-format/), dan [metadata Python](https://packaging.python.org/en/latest/specifications/core-metadata/).
+Rujukan format mencakup [Composer](https://getcomposer.org/doc/01-basic-usage.md), [npm lockfile](https://docs.npmjs.com/files/package-lock.json/), [format requirements pip](https://pip.pypa.io/en/stable/reference/requirements-file-format/), [metadata Python](https://packaging.python.org/en/latest/specifications/core-metadata/), dan [referensi modul Go](https://go.dev/ref/mod).
 
 Agent mencatat dependency langsung dan transitif ketika metadata memungkinkan. Constraint, requirements bersyarat, include, tautan paket lokal, dan format yang belum didukung menghasilkan cakupan sebagian. Parser tidak mengikuti URL atau symlink, menjalankan instalasi, atau menjalankan hook proyek. Satu snapshot dibatasi 5.000 komponen dan 4 MiB. Pusat menampilkan snapshot sebagai usang setelah 48 jam, ketika versi persetujuan target berubah, atau setelah akses target atau agent dinonaktifkan. Pusat mempertahankan delapan snapshot terbaru dan melindungi snapshot yang masih dirujuk oleh pencocokan kerentanan.
 
@@ -262,7 +263,7 @@ Terapkan migrasi `0012_vulnerability_matching.sql` dengan `npm run db:migrate` s
 
 Mesin memakai identitas paket yang dinormalisasi beserta ekosistem dan membandingkan versi menurut format Composer, PEP 440, atau SemVer pada rentang OSV yang sesuai. Batas `introduced` dan `last_affected` bersifat inklusif. Batas `fixed` dan `limit` bersifat eksklusif. Alias advisori digabung per paket dan target. Bukti lockfile dan paket terpasang tetap dapat ditelusuri. Jika tersedia, vektor CVSS v3 dari advisori menghasilkan skor dasar. [Format OSV](https://ossf.github.io/osv-schema/) · [Versi Composer](https://getcomposer.org/doc/04-schema.md#version) · [PEP 440](https://packaging.python.org/en/latest/specifications/version-specifiers/) · [CVSS v3.1](https://www.first.org/cvss/v3.1/specification-document)
 
-Versi yang cocok pada inventaris usang, format yang belum didukung, repositori khusus, dan build distro atau build lokal tanpa bukti vendor ditandai **Perlu verifikasi**. Dashboard mencantumkan feed yang belum tersedia dan batas pencocokan jika tercapai. Cakupan advisori berasal dari OSV Packagist, PyPI, dan npm. Basis data backport vendor belum terintegrasi.
+Versi yang cocok pada inventaris usang, format yang belum didukung, repositori khusus, dan build distro atau build lokal tanpa bukti vendor ditandai **Perlu verifikasi**. Dashboard mencantumkan feed yang belum tersedia dan batas pencocokan jika tercapai. Cakupan advisori berasal dari OSV Packagist, PyPI, npm, dan Go. Basis data backport vendor belum terintegrasi.
 
 Bagian **Dukungan upstream runtime** memakai jadwal resmi untuk seri PHP, Node.js, dan Python yang tercantum pada 29 November 2026. Seri di luar katalog dan bulan akhir dukungan yang belum memiliki tanggal pasti dapat berstatus belum diketahui. Masa dukungan paket distribusi mengikuti kebijakan vendor masing-masing. Pembaruan dependency tetap dilakukan oleh pengguna. [Jadwal PHP](https://www.php.net/supported-versions.php) · [Arsip PHP](https://www.php.net/eol.php) · [Jadwal Node.js](https://github.com/nodejs/Release#release-schedule) · [Jadwal Python](https://devguide.python.org/versions/)
 

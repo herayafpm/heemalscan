@@ -10,6 +10,9 @@ import { formatDate } from './formatDate'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
+import { useText } from './i18n'
+
+type Tr = (id: string, en: string) => string
 
 type Schema = components['schemas']
 type Page = Schema['UploadPage']
@@ -17,27 +20,66 @@ type Upload = Schema['UploadRecord']
 type Preview = Schema['UploadPreview']
 const ubuntuEcosystem = 'Ubuntu:26.04:LTS'
 
-const catalogStatus = {
-  available: 'tersedia',
-  stale: 'perlu diperbarui',
-  unavailable: 'belum tersedia',
+const catalogStatus: Record<string, [string, string]> = {
+  available: ['tersedia', 'available'],
+  stale: ['perlu diperbarui', 'out of date'],
+  unavailable: ['belum tersedia', 'not yet available'],
 }
 
-const inventoryIssues: Record<string, string> = {
-  no_supported_metadata: 'Metadata paket yang didukung tidak ditemukan.',
-  image_layers_incomplete: 'Ada layer yang belum berhasil diverifikasi.',
-  platform_unsupported: 'Inventaris arsip tersedia untuk image Linux.',
-  metadata_limit: 'Batas pembacaan metadata tercapai.',
-  component_limit: 'Batas jumlah atau ukuran daftar paket tercapai.',
-  invalid_metadata: 'Ada metadata paket yang tidak valid.',
-  unsafe_metadata:
+const inventoryIssues: Record<string, [string, string]> = {
+  no_supported_metadata: [
+    'Metadata paket yang didukung tidak ditemukan.',
+    'No supported package metadata found.',
+  ],
+  image_layers_incomplete: [
+    'Ada layer yang belum berhasil diverifikasi.',
+    'Some layers could not be verified.',
+  ],
+  platform_unsupported: [
+    'Inventaris arsip tersedia untuk image Linux.',
+    'Archive inventory is available for Linux images.',
+  ],
+  metadata_limit: [
+    'Batas pembacaan metadata tercapai.',
+    'Metadata read limit reached.',
+  ],
+  component_limit: [
+    'Batas jumlah atau ukuran daftar paket tercapai.',
+    'Package list count or size limit reached.',
+  ],
+  invalid_metadata: [
+    'Ada metadata paket yang tidak valid.',
+    'Some package metadata is invalid.',
+  ],
+  unsafe_metadata: [
     'Metadata melalui tautan atau jalur yang tidak aman dilewati.',
-  unpinned_version: 'Ada versi paket yang belum bisa ditentukan.',
-  local_dependency: 'Ada paket lokal atau privat yang dilewati.',
-  distribution_unsupported: 'Katalog paket OS tersedia untuk Ubuntu 26.04 LTS.',
-  os_package_metadata_missing: 'Database paket dpkg tidak tersedia.',
-  os_kernel_rules_unsupported:
+    'Metadata via unsafe links or paths was skipped.',
+  ],
+  unpinned_version: [
+    'Ada versi paket yang belum bisa ditentukan.',
+    'Some package versions could not be determined.',
+  ],
+  local_dependency: [
+    'Ada paket lokal atau privat yang dilewati.',
+    'Some local or private packages were skipped.',
+  ],
+  distribution_unsupported: [
+    'Katalog paket OS tersedia untuk Ubuntu 26.04 LTS.',
+    'OS package catalog is available for Ubuntu 26.04 LTS.',
+  ],
+  os_package_metadata_missing: [
+    'Database paket dpkg tidak tersedia.',
+    'dpkg package database is unavailable.',
+  ],
+  os_kernel_rules_unsupported: [
     'Sebagian aturan paket kernel memerlukan pemeriksaan tambahan.',
+    'Some kernel package rules require additional checking.',
+  ],
+}
+
+function issueLabel(issue: string, tr: Tr) {
+  const value = inventoryIssues[issue]
+  return value ? tr(value[0], value[1]) : issue
 }
 
 function ImagePackages({
@@ -47,23 +89,29 @@ function ImagePackages({
   inventory: Schema['UploadImageInventory']
   check?: Schema['UploadImageAdvisoryCheck']
 }) {
+  const { tr, lang } = useText()
   return (
     <>
-      <h5>Paket terpasang</h5>
+      <h5>{tr('Paket terpasang', 'Installed packages')}</h5>
       <p>
-        {inventory.packages.length} paket teridentifikasi
-        {inventory.coverage === 'partial' && ' · cakupan sebagian'}
+        {lang === 'en'
+          ? `${inventory.packages.length} packages identified`
+          : `${inventory.packages.length} paket teridentifikasi`}
+        {inventory.coverage === 'partial' &&
+          ` · ${tr('cakupan sebagian', 'partial coverage')}`}
       </p>
       {inventory.issues.length > 0 && (
         <ul>
           {inventory.issues.map((issue) => (
-            <li key={issue}>{inventoryIssues[issue] ?? issue}</li>
+            <li key={issue}>{issueLabel(issue, tr)}</li>
           ))}
         </ul>
       )}
       {inventory.packages.length > 0 && (
         <details>
-          <summary>Daftar paket dan versi</summary>
+          <summary>
+            {tr('Daftar paket dan versi', 'Package list and versions')}
+          </summary>
           <ul className="upload-package-list">
             {inventory.packages.map((pkg) => (
               <li
@@ -81,18 +129,31 @@ function ImagePackages({
       )}
       {check && (
         <>
-          <h5>Advisori paket</h5>
+          <h5>{tr('Advisori paket', 'Package advisories')}</h5>
           {inventory.packages.some(
             (pkg) => pkg.ecosystem === ubuntuEcosystem,
           ) && (
             <p>
-              Katalog Ubuntu mencakup perbaikan keamanan yang sudah diterbitkan.
+              {tr(
+                'Katalog Ubuntu mencakup perbaikan keamanan yang sudah diterbitkan.',
+                'The Ubuntu catalog includes published security fixes.',
+              )}
             </p>
           )}
-          {check.status === 'partial' && <p>Cakupan advisori sebagian.</p>}
+          {check.status === 'partial' && (
+            <p>
+              {tr(
+                'Cakupan advisori sebagian.',
+                'Advisory coverage is partial.',
+              )}
+            </p>
+          )}
           {check.status === 'complete' && check.match_count === 0 && (
             <p>
-              Tidak ada advisori yang cocok di katalog aktif saat diperiksa.
+              {tr(
+                'Tidak ada advisori yang cocok di katalog aktif saat diperiksa.',
+                'No advisories matched in the active catalogs at check time.',
+              )}
             </p>
           )}
           {check.matches.length > 0 && (
@@ -115,26 +176,33 @@ function ImagePackages({
                     )}{' '}
                     · {match.severity} ·{' '}
                     {match.applicability === 'affected'
-                      ? 'Terdampak'
-                      : 'Perlu verifikasi'}
+                      ? tr('Terdampak', 'Affected')
+                      : tr('Perlu verifikasi', 'Needs verification')}
                   </p>
                   {match.related_cves && match.related_cves.length > 0 && (
                     <p>
-                      CVE terkait pada USN {match.related_cves.join(', ')}
+                      {tr('CVE terkait pada USN', 'Related CVEs in USN')}{' '}
+                      {match.related_cves.join(', ')}
                       {(match.related_cve_count ?? 0) >
-                        match.related_cves.length && ' dan lainnya'}
+                        match.related_cves.length &&
+                        tr(' dan lainnya', ' and more')}
                       .
                     </p>
                   )}
                   <p>
-                    Versi terdeteksi {match.versions.join(', ')}
+                    {tr('Versi terdeteksi', 'Detected versions')}{' '}
+                    {match.versions.join(', ')}
                     {match.version_count > match.versions.length &&
-                      ' dan versi lainnya'}
+                      tr(' dan versi lainnya', ' and other versions')}
                     .
                     {match.fixed_version && (
                       <>
                         {' '}
-                        Versi perbaikan yang tercantum {match.fixed_version}.
+                        {tr(
+                          'Versi perbaikan yang tercantum',
+                          'Listed fixed version',
+                        )}{' '}
+                        {match.fixed_version}.
                       </>
                     )}
                   </p>
@@ -144,8 +212,9 @@ function ImagePackages({
           )}
           {check.match_count > check.matches.length && (
             <p>
-              Menampilkan {check.matches.length} dari {check.match_count}{' '}
-              advisori.
+              {tr('Menampilkan', 'Showing')} {check.matches.length}{' '}
+              {tr('dari', 'of')} {check.match_count}{' '}
+              {tr('advisori', 'advisories')}.
             </p>
           )}
           {check.matches.some(
@@ -153,8 +222,10 @@ function ImagePackages({
               match.fixed_version && match.ecosystem !== ubuntuEcosystem,
           ) && (
             <p>
-              Perbarui dependensi di proyek, build ulang image, lalu periksa
-              arsip baru.
+              {tr(
+                'Perbarui dependensi di proyek, build ulang image, lalu periksa arsip baru.',
+                'Update dependencies in the project, rebuild the image, then check the new archive.',
+              )}
             </p>
           )}
           {check.matches.some(
@@ -162,8 +233,10 @@ function ImagePackages({
               match.fixed_version && match.ecosystem === ubuntuEcosystem,
           ) && (
             <p>
-              Perbarui paket lewat repositori keamanan Ubuntu saat build ulang
-              image, lalu periksa arsip baru.
+              {tr(
+                'Perbarui paket lewat repositori keamanan Ubuntu saat build ulang image, lalu periksa arsip baru.',
+                'Update packages via the Ubuntu security repositories when rebuilding the image, then check the new archive.',
+              )}
             </p>
           )}
         </>
@@ -172,13 +245,18 @@ function ImagePackages({
   )
 }
 
-const labels: Record<Upload['status'], string> = {
-  queued: 'Menunggu',
-  running: 'Sedang diperiksa',
-  completed: 'Selesai',
-  partial: 'Cakupan sebagian',
-  failed: 'Gagal',
-  canceled: 'Dibatalkan',
+const labels: Record<Upload['status'], [string, string]> = {
+  queued: ['Menunggu', 'Queued'],
+  running: ['Sedang diperiksa', 'Checking'],
+  completed: ['Selesai', 'Completed'],
+  partial: ['Cakupan sebagian', 'Partial coverage'],
+  failed: ['Gagal', 'Failed'],
+  canceled: ['Dibatalkan', 'Canceled'],
+}
+
+function statusLabel(status: Upload['status'], tr: Tr) {
+  const value = labels[status]
+  return value ? tr(value[0], value[1]) : status
 }
 
 function list(cursor?: string, signal?: AbortSignal) {
@@ -186,13 +264,17 @@ function list(cursor?: string, signal?: AbortSignal) {
   return apiRequest<Page>(`uploads?${query}`, { signal })
 }
 
-function message(cause: unknown) {
+function message(cause: unknown, tr: Tr) {
   return cause instanceof AuthRequestError
     ? cause.message
-    : 'Layanan upload tidak dapat dihubungi.'
+    : tr(
+        'Layanan upload tidak dapat dihubungi.',
+        'Upload service is unreachable.',
+      )
 }
 
 export default function UploadsPage() {
+  const { tr, lang } = useText()
   const [session, setSession] = useState<Session>()
   const [page, setPage] = useState<Page>()
   const [active, setActive] = useState('')
@@ -231,7 +313,7 @@ export default function UploadsPage() {
           setAccess(cause.status === 401 ? 'login' : 'inactive')
         } else {
           setAccess('inactive')
-          setError(message(cause))
+          setError(message(cause, tr))
         }
       })
     return () => controller.abort()
@@ -286,7 +368,7 @@ export default function UploadsPage() {
           : result,
       )
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -300,7 +382,12 @@ export default function UploadsPage() {
     const file = data.get('file')
     if (!(file instanceof File) || !file.name) return
     if (file.size > page.max_file_bytes) {
-      setError('Ukuran file melebihi batas upload.')
+      setError(
+        tr(
+          'Ukuran file melebihi batas upload.',
+          'File size exceeds the upload limit.',
+        ),
+      )
       return
     }
     const controller = new AbortController()
@@ -318,11 +405,19 @@ export default function UploadsPage() {
       setPage((old) => old && { ...old, items: [item, ...old.items] })
       setActive(item.id)
       setPreview(undefined)
-      setNotice('File diterima dan masuk antrean pemeriksaan.')
+      setNotice(
+        tr(
+          'File diterima dan masuk antrean pemeriksaan.',
+          'File accepted and queued for checking.',
+        ),
+      )
       form.reset()
     } catch (cause) {
-      if (controller.signal.aborted) setNotice('Permintaan upload dibatalkan.')
-      else setError(message(cause))
+      if (controller.signal.aborted)
+        setNotice(
+          tr('Permintaan upload dibatalkan.', 'Upload request canceled.'),
+        )
+      else setError(message(cause, tr))
     } finally {
       uploadRequest.current = null
       setUploading(false)
@@ -336,7 +431,7 @@ export default function UploadsPage() {
       const value = await apiRequest<Preview>(`uploads/${id}/preview`)
       setPreview({ id, value })
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setPreviewBusy(false)
     }
@@ -348,26 +443,46 @@ export default function UploadsPage() {
     media.startsWith('text/') ||
     media === 'application/json' ||
     media === 'application/xml'
+  const locale = lang === 'en' ? 'en-US' : 'id-ID'
+  const quotaUsage = page
+    ? ((page.used_bytes * 100) / Math.max(page.quota_bytes, 1)).toLocaleString(
+        locale,
+        { maximumFractionDigits: 1 },
+      )
+    : ''
+  const quotaMiB = page
+    ? (page.quota_bytes / 1048576).toLocaleString(locale)
+    : ''
   return (
     <AdminLayout page="uploads">
-      <h1>Periksa file</h1>
-      {access === 'loading' && <p role="status">Memuat riwayat upload…</p>}
+      <h1>{tr('Periksa file', 'Check files')}</h1>
+      {access === 'loading' && (
+        <p role="status">
+          {tr('Memuat riwayat upload…', 'Loading upload history…')}
+        </p>
+      )}
       {access === 'login' && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk
+            {tr('Masuk', 'Sign in')}
           </a>{' '}
-          untuk mengunggah file.
+          {tr('untuk mengunggah file.', 'to upload files.')}
         </p>
       )}
       {access === 'forbidden' && (
         <p role="status">
-          Upload memerlukan akses administrator atau operator.
+          {tr(
+            'Upload memerlukan akses administrator atau operator.',
+            'Uploads require administrator or operator access.',
+          )}
         </p>
       )}
       {access === 'inactive' && (
         <p role="status">
-          Upload memerlukan HTTPS dan staging privat pada server pusat.
+          {tr(
+            'Upload memerlukan HTTPS dan staging privat pada server pusat.',
+            'Uploads require HTTPS and private staging on the central server.',
+          )}
         </p>
       )}
       {error && (
@@ -383,19 +498,19 @@ export default function UploadsPage() {
       {access === 'ready' && page && (
         <>
           <section className="settings-card">
-            <h2>Unggah satu file</h2>
+            <h2>{tr('Unggah satu file', 'Upload a single file')}</h2>
             <form
               className="settings-editor"
               onSubmit={(event) => void upload(event)}
             >
               <label>
-                File untuk diperiksa
+                {tr('File untuk diperiksa', 'File to check')}
                 <input name="file" type="file" required disabled={uploading} />
               </label>
               <p>
-                Maksimum{' '}
-                {(page.max_file_bytes / 1048576).toLocaleString('id-ID')} MiB
-                per file.
+                {tr('Maksimum', 'Maximum')}{' '}
+                {(page.max_file_bytes / 1048576).toLocaleString(locale)} MiB{' '}
+                {tr('per file', 'per file')}.
               </p>
               {page.quota_warning !== 'ok' && (
                 <p
@@ -406,18 +521,17 @@ export default function UploadsPage() {
                   }
                   role="status"
                 >
-                  Penggunaan antrean upload{' '}
-                  {(
-                    (page.used_bytes * 100) /
-                    Math.max(page.quota_bytes, 1)
-                  ).toLocaleString('id-ID', {
-                    maximumFractionDigits: 1,
-                  })}
-                  % dari kuota{' '}
-                  {(page.quota_bytes / 1048576).toLocaleString('id-ID')} MiB.{' '}
-                  {page.quota_warning === 'critical'
-                    ? 'Kuota hampir penuh; selesaikan atau hapus upload lama.'
-                    : 'Kuota mendekati batas.'}
+                  {lang === 'en'
+                    ? `Upload queue usage ${quotaUsage}% of the ${quotaMiB} MiB quota. ${
+                        page.quota_warning === 'critical'
+                          ? 'Quota almost full; finish or delete old uploads.'
+                          : 'Quota is nearing the limit.'
+                      }`
+                    : `Penggunaan antrean upload ${quotaUsage}% dari kuota ${quotaMiB} MiB. ${
+                        page.quota_warning === 'critical'
+                          ? 'Kuota hampir penuh; selesaikan atau hapus upload lama.'
+                          : 'Kuota mendekati batas.'
+                      }`}
                 </p>
               )}
               <div className="settings-actions">
@@ -426,7 +540,9 @@ export default function UploadsPage() {
                   className="button button-primary"
                   disabled={uploading}
                 >
-                  {uploading ? 'Mengunggah…' : 'Unggah dan periksa'}
+                  {uploading
+                    ? tr('Mengunggah…', 'Uploading…')
+                    : tr('Unggah dan periksa', 'Upload and check')}
                 </button>
                 {uploading && (
                   <button
@@ -434,29 +550,31 @@ export default function UploadsPage() {
                     className="button button-secondary"
                     onClick={() => uploadRequest.current?.abort()}
                   >
-                    Batalkan upload
+                    {tr('Batalkan upload', 'Cancel upload')}
                   </button>
                 )}
               </div>
             </form>
           </section>
           <section className="settings-card">
-            <h2>Riwayat upload</h2>
+            <h2>{tr('Riwayat upload', 'Upload history')}</h2>
             <button
               type="button"
               className="button button-secondary"
               disabled={busy || uploading}
               onClick={() => void update()}
             >
-              Muat ulang
+              {tr('Muat ulang', 'Reload')}
             </button>
-            {page.items.length === 0 && <p>Belum ada upload.</p>}
+            {page.items.length === 0 && (
+              <p>{tr('Belum ada upload.', 'No uploads yet.')}</p>
+            )}
             {page.items.map((item) => (
               <article className="settings-audit" key={item.id}>
                 <h3>{item.filename}</h3>
                 <p>
-                  {labels[item.status]} ·{' '}
-                  {item.size_bytes.toLocaleString('id-ID')} byte
+                  {statusLabel(item.status, tr)} ·{' '}
+                  {item.size_bytes.toLocaleString(locale)} {tr('byte', 'bytes')}
                 </p>
                 <button
                   type="button"
@@ -467,7 +585,7 @@ export default function UploadsPage() {
                     setPreview(undefined)
                   }}
                 >
-                  Lihat detail
+                  {tr('Lihat detail', 'View details')}
                 </button>
               </article>
             ))}
@@ -478,71 +596,102 @@ export default function UploadsPage() {
                 disabled={busy || uploading}
                 onClick={() => void update(page.next_cursor)}
               >
-                Muat riwayat lainnya
+                {tr('Muat riwayat lainnya', 'Load more history')}
               </button>
             )}
           </section>
           {selected && (
             <section className="settings-card">
               <h2>{selected.filename}</h2>
-              <p role="status">{labels[selected.status]}</p>
-              <p>File tersedia sampai {formatDate(selected.expires_at)}.</p>
+              <p role="status">{statusLabel(selected.status, tr)}</p>
+              <p>
+                {tr('File tersedia sampai', 'File available until')}{' '}
+                {formatDate(selected.expires_at)}.
+              </p>
               <p>
                 SHA-256 <span className="upload-hash">{selected.sha256}</span>
               </p>
               {selected.result?.reason && (
-                <p>Cakupan {selected.result.reason}</p>
+                <p>
+                  {tr('Cakupan', 'Coverage')} {selected.result.reason}
+                </p>
               )}
               {selected.result?.image_archive && (
                 <>
                   <h3>
                     {selected.result.image_archive.format === 'oci_layout'
-                      ? 'Arsip image OCI'
-                      : 'Arsip image Docker'}
+                      ? tr('Arsip image OCI', 'OCI image archive')
+                      : tr('Arsip image Docker', 'Docker image archive')}
                   </h3>
-                  <p>Temuan dapat berasal dari layer yang sudah tertimpa.</p>
+                  <p>
+                    {tr(
+                      'Temuan dapat berasal dari layer yang sudah tertimpa.',
+                      'Findings may come from overwritten layers.',
+                    )}
+                  </p>
                   {selected.result.image_advisories?.checked_at && (
                     <p>
-                      Katalog advisori diperiksa pada{' '}
+                      {tr(
+                        'Katalog advisori diperiksa pada',
+                        'Advisory catalog checked at',
+                      )}{' '}
                       {formatDate(selected.result.image_advisories.checked_at)}.
                     </p>
                   )}
                   {selected.result.image_advisories?.status ===
                     'unavailable' && (
                     <p>
-                      Pencocokan dengan katalog advisori lokal tidak tersedia.
+                      {tr(
+                        'Pencocokan dengan katalog advisori lokal tidak tersedia.',
+                        'Matching against the local advisory catalog is not available.',
+                      )}
                     </p>
                   )}
-                  {selected.result.image_advisories?.catalog?.map((source) => (
-                    <p key={source.ecosystem}>
-                      Katalog{' '}
-                      {source.ecosystem === ubuntuEcosystem
+                  {selected.result.image_advisories?.catalog?.map((source) => {
+                    const sourceName =
+                      source.ecosystem === ubuntuEcosystem
                         ? 'Ubuntu 26.04 LTS'
-                        : source.ecosystem}{' '}
-                      {catalogStatus[source.status]}.
-                    </p>
-                  ))}
+                        : source.ecosystem
+                    const status = catalogStatus[source.status]
+                    const statusText = status
+                      ? tr(status[0], status[1])
+                      : source.status
+                    return (
+                      <p key={source.ecosystem}>
+                        {lang === 'en'
+                          ? `${sourceName} catalog is ${statusText}.`
+                          : `Katalog ${sourceName} ${statusText}.`}
+                      </p>
+                    )
+                  })}
                   {selected.result.image_archive.images.map((image, index) => (
                     <article
                       className="settings-audit"
                       key={`${image.manifest_digest ?? image.config_digest}-${index}`}
                     >
-                      <h4>{image.reference ?? 'Image tanpa tag'}</h4>
+                      <h4>
+                        {image.reference ??
+                          tr('Image tanpa tag', 'Image without tag')}
+                      </h4>
                       <p>
                         {image.os}/{image.architecture}
                         {image.variant && `/${image.variant}`} ·{' '}
-                        {image.layer_count} layer
+                        {lang === 'en'
+                          ? `${image.layer_count} ${
+                              image.layer_count === 1 ? 'layer' : 'layers'
+                            }`
+                          : `${image.layer_count} layer`}
                       </p>
                       {image.manifest_digest && (
                         <p>
-                          Digest manifest{' '}
+                          {tr('Digest manifest', 'Manifest digest')}{' '}
                           <span className="upload-hash">
                             {image.manifest_digest}
                           </span>
                         </p>
                       )}
                       <p>
-                        Digest konfigurasi{' '}
+                        {tr('Digest konfigurasi', 'Configuration digest')}{' '}
                         <span className="upload-hash">
                           {image.config_digest}
                         </span>
@@ -562,11 +711,18 @@ export default function UploadsPage() {
               {selected.result?.analysis && (
                 <>
                   <p>
-                    Aturan {selected.result.analysis.rule_set_version} ·{' '}
-                    {selected.result.analysis.findings.length} temuan
+                    {tr('Aturan', 'Rules')}{' '}
+                    {selected.result.analysis.rule_set_version} ·{' '}
+                    {selected.result.analysis.findings.length}{' '}
+                    {tr('temuan', 'findings')}
                   </p>
                   {selected.result.analysis.findings.length === 0 && (
-                    <p>Tidak ada temuan dalam cakupan yang diperiksa.</p>
+                    <p>
+                      {tr(
+                        'Tidak ada temuan dalam cakupan yang diperiksa.',
+                        'No findings in the checked scope.',
+                      )}
+                    </p>
                   )}
                   {selected.result.analysis.findings.map((finding, index) => (
                     <article
@@ -581,7 +737,7 @@ export default function UploadsPage() {
                       <p>
                         {finding.evidence.code}
                         {finding.evidence.line
-                          ? ` · Baris ${finding.evidence.line}`
+                          ? ` · ${tr('Baris', 'Line')} ${finding.evidence.line}`
                           : ''}
                       </p>
                     </article>
@@ -596,7 +752,7 @@ export default function UploadsPage() {
                     disabled={previewBusy}
                     onClick={() => void showPreview(selected.id)}
                   >
-                    Pratinjau sebagai teks
+                    {tr('Pratinjau sebagai teks', 'Preview as text')}
                   </button>
                 )}
                 <a
@@ -604,14 +760,19 @@ export default function UploadsPage() {
                   href={`/api/v1/uploads/${selected.id}/blob`}
                   download
                 >
-                  Unduh file asli
+                  {tr('Unduh file asli', 'Download original file')}
                 </a>
               </div>
               {preview?.id === selected.id && (
                 <>
                   <pre className="upload-preview">{preview.value.text}</pre>
                   {preview.value.truncated && (
-                    <p>Pratinjau dibatasi hingga 4 KiB.</p>
+                    <p>
+                      {tr(
+                        'Pratinjau dibatasi hingga 4 KiB.',
+                        'Preview is limited to 4 KiB.',
+                      )}
+                    </p>
                   )}
                 </>
               )}

@@ -8,10 +8,10 @@ Mode fondasi menyediakan dashboard lokal, API status, health endpoint, dan build
 
 - Go 1.27 dengan toolchain proyek 1.27.4, diunduh otomatis oleh Go bila belum tersedia.
 - Node.js 22.22.1, npm 11.12.1; versi Node dicatat di `.node-version`.
-- React 19.3.1, TypeScript 6.0.3, dan Vite 8.4.0, dikunci melalui package-lock.json.
+- React 19.3.1, TypeScript 7.1.2, dan Vite 8.4.6, dikunci melalui package-lock.json.
 - Mode akun memakai pgx untuk PostgreSQL dan golang.org/x/crypto untuk Argon2id. Mode fondasi berjalan tanpa PostgreSQL.
 
-TypeScript 6.0 dipilih karena rentang dukungan typescript-eslint yang digunakan belum mencakup TypeScript 7. Jangan menaikkan versi tanpa memeriksa kompatibilitas lint dan build.
+Periksa kompatibilitas lint dan build sebelum menaikkan versi yang dikunci.
 
 ## Instalasi dependency dan pemeriksaan
 
@@ -41,7 +41,7 @@ Pada terminal kedua:
 npm run dev
 ```
 
-Buka http://127.0.0.1:5173. Vite memproksikan `/api` dan `/health` ke backend 127.0.0.1:8080. Frontend diperbarui otomatis; backend perlu dijalankan ulang setelah perubahan Go. Tidak ada credential untuk tahap ini.
+Buka http://127.0.0.1:5173. Vite memproksikan `/api` dan `/health` ke backend 127.0.0.1:8080. Frontend diperbarui otomatis; backend perlu dijalankan ulang setelah perubahan Go. Tidak ada kredensial yang diperlukan untuk mode pengembangan ini.
 
 Untuk memeriksa hasil build yang benar-benar dilayani Go:
 
@@ -104,4 +104,4 @@ CI push/PR (`.github/workflows/ci.yml`) berjalan di runner Ubuntu 24.04 dengan P
 
 Dashboard mendengarkan pada IP loopback. Listener agent yang terpisah memakai HTTPS dan dapat diaktifkan pada alamat yang dapat dijangkau VPS. Mode akun memerlukan HTTPS dan sertifikat yang cocok dengan alamat dashboard. File private key, identitas agent, binary build, dan node_modules diabaikan Git. Gunakan kunci khusus untuk fixture.
 
-Default dari `config/defaults.example.json` disertakan pada saat build. Gunakan [halaman pengaturan atau API](CONFIGURATION.md) untuk mengubah override di PostgreSQL. Antrean agent, helper karantina, unit systemd, dan installer mengikuti tahap masing-masing.
+Default dari `config/defaults.example.json` disertakan pada saat build. Gunakan [halaman pengaturan atau API](CONFIGURATION.md) untuk mengubah override di PostgreSQL. Antrean agent, helper karantina, unit systemd, dan installer didokumentasikan pada panduan masing-masing.

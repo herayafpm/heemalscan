@@ -11,6 +11,10 @@ import './account.css'
 import './settings.css'
 import './notifications.css'
 import AdminLayout from './AdminLayout'
+import { useText } from './i18n'
+
+type Tr = (id: string, en: string) => string
+type Lang = 'id' | 'en'
 
 type Schema = components['schemas']
 type Channel = Schema['NotificationChannel']
@@ -18,25 +22,25 @@ type Delivery = Schema['NotificationDelivery']
 type Input = Schema['NotificationChannelInput']
 type Result = Schema['NotificationChannelResult']
 
-const eventLabels: Record<string, string> = {
-  finding: 'Temuan agent',
-  quarantine: 'Karantina',
-  agent: 'Agent terlambat',
-  vulnerability: 'Kerentanan',
-  remediation: 'Rencana perbaikan',
-  license: 'Lisensi',
+const eventLabels: Record<string, [string, string]> = {
+  finding: ['Temuan agent', 'Agent finding'],
+  quarantine: ['Karantina', 'Quarantine'],
+  agent: ['Agent terlambat', 'Agent overdue'],
+  vulnerability: ['Kerentanan', 'Vulnerability'],
+  remediation: ['Rencana perbaikan', 'Remediation plan'],
+  license: ['Lisensi', 'License'],
 }
 
-const statusLabels: Record<string, string> = {
-  pending: 'Menunggu',
-  sent: 'Terkirim',
-  failed: 'Gagal',
+const statusLabels: Record<string, [string, string]> = {
+  pending: ['Menunggu', 'Pending'],
+  sent: ['Terkirim', 'Sent'],
+  failed: ['Gagal', 'Failed'],
 }
 
-const severityLabels: Record<string, string> = {
-  medium: 'sedang',
-  high: 'tinggi',
-  critical: 'kritis',
+const severityLabels: Record<string, [string, string]> = {
+  medium: ['sedang', 'medium'],
+  high: ['tinggi', 'high'],
+  critical: ['kritis', 'critical'],
 }
 
 const blank: Input = {
@@ -49,38 +53,89 @@ const blank: Input = {
   settings: {},
 }
 
-const failureLabels: Record<string, string> = {
-  blocked_address: 'alamat tujuan diblokir',
-  tls: 'sertifikat server tidak dipercaya',
-  timeout: 'server tujuan tidak merespons',
-  network: 'tidak dapat terhubung ke server tujuan',
-  invalid_url: 'URL webhook tidak valid',
-  payload: 'pesan tidak dapat disusun',
-  unsupported: 'jenis saluran tidak didukung',
-  smtp_auth: 'server SMTP menolak nama pengguna atau kata sandi',
-  starttls_unavailable: 'server SMTP tidak menawarkan STARTTLS',
-  channel_unreadable:
+const failureLabels: Record<string, [string, string]> = {
+  blocked_address: ['alamat tujuan diblokir', 'destination address is blocked'],
+  tls: [
+    'sertifikat server tidak dipercaya',
+    'server certificate is not trusted',
+  ],
+  timeout: [
+    'server tujuan tidak merespons',
+    'destination server did not respond',
+  ],
+  network: [
+    'tidak dapat terhubung ke server tujuan',
+    'cannot connect to destination server',
+  ],
+  invalid_url: ['URL webhook tidak valid', 'invalid webhook URL'],
+  payload: ['pesan tidak dapat disusun', 'message could not be composed'],
+  unsupported: [
+    'jenis saluran tidak didukung',
+    'channel type is not supported',
+  ],
+  smtp_auth: [
+    'server SMTP menolak nama pengguna atau kata sandi',
+    'SMTP server rejected the username or password',
+  ],
+  starttls_unavailable: [
+    'server SMTP tidak menawarkan STARTTLS',
+    'SMTP server does not offer STARTTLS',
+  ],
+  channel_unreadable: [
     'rahasia saluran tidak terbaca; isi ulang kata sandi atau buat kunci baru',
+    'channel secret is unreadable; re-enter the password or create a new key',
+  ],
 }
 
-function failure(code: string) {
-  const label =
-    failureLabels[code] ??
-    (code.startsWith('http_')
-      ? `penerima membalas HTTP ${code.slice(5)}`
+function failure(code: string, tr: Tr, lang: Lang) {
+  const entry = failureLabels[code]
+  const label = entry
+    ? tr(entry[0], entry[1])
+    : code.startsWith('http_')
+      ? lang === 'en'
+        ? `recipient responded with HTTP ${code.slice(5)}`
+        : `penerima membalas HTTP ${code.slice(5)}`
       : code.startsWith('smtp_')
-        ? `server SMTP membalas kode ${code.slice(5)}`
-        : '')
+        ? lang === 'en'
+          ? `SMTP server responded with code ${code.slice(5)}`
+          : `server SMTP membalas kode ${code.slice(5)}`
+        : ''
   return label ? `${label} (${code})` : code
 }
 
-function message(error: unknown) {
+function message(error: unknown, tr: Tr) {
   if (error instanceof AuthRequestError) {
     if (error.status === 404)
-      return 'Saluran notifikasi tidak tersedia. Muat ulang halaman.'
+      return tr(
+        'Saluran notifikasi tidak tersedia. Muat ulang halaman.',
+        'Notification channel is unavailable. Reload the page.',
+      )
     return error.message
   }
-  return 'Notifikasi sementara tidak dapat diakses.'
+  return tr(
+    'Notifikasi sementara tidak dapat diakses.',
+    'Notifications are temporarily unavailable.',
+  )
+}
+
+function eventName(name: string, tr: Tr) {
+  const entry = eventLabels[name]
+  return entry ? tr(entry[0], entry[1]) : name
+}
+
+function deliveryEventName(event: string, tr: Tr) {
+  const entry = eventLabels[event.split('.')[0]]
+  return entry ? tr(entry[0], entry[1]) : tr('Uji kirim', 'Test send')
+}
+
+function severityName(value: string, tr: Tr) {
+  const entry = severityLabels[value]
+  return entry ? tr(entry[0], entry[1]) : value
+}
+
+function statusName(value: string, tr: Tr) {
+  const entry = statusLabels[value]
+  return entry ? tr(entry[0], entry[1]) : value
 }
 
 function destination(channel: Channel) {
@@ -90,6 +145,7 @@ function destination(channel: Channel) {
 }
 
 export default function NotificationsPage() {
+  const { tr, lang } = useText()
   const secure = window.location.protocol === 'https:'
   const [data, setData] = useState<{
     session: Session
@@ -121,7 +177,7 @@ export default function NotificationsPage() {
         if (signal.aborted) return
         if (cause instanceof AuthRequestError && cause.status === 401)
           setLogin(true)
-        else setError(message(cause))
+        else setError(message(cause, tr))
       })
     return () => controller.abort()
   }, [secure])
@@ -142,7 +198,7 @@ export default function NotificationsPage() {
       setNotice(await work())
       await refresh(data.session)
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
       await refresh(data.session).catch(() => undefined)
     } finally {
       setBusy(false)
@@ -165,7 +221,9 @@ export default function NotificationsPage() {
       setSecret(result.secret ?? '')
       setForm(undefined)
       setEditing(undefined)
-      return editing ? 'Saluran diperbarui.' : 'Saluran dibuat.'
+      return editing
+        ? tr('Saluran diperbarui.', 'Channel updated.')
+        : tr('Saluran dibuat.', 'Channel created.')
     })
   }
 
@@ -192,22 +250,32 @@ export default function NotificationsPage() {
   const names = new Map(data?.items.map((item) => [item.id, item.name]))
   return (
     <AdminLayout page="notifications">
-      <h1>Notifikasi</h1>
+      <h1>{tr('Notifikasi', 'Notifications')}</h1>
       <p className="notify-hint">
-        Kirim peringatan ke webhook HTTPS atau email saat ada temuan, karantina,
-        agent berhenti mengirim heartbeat, kerentanan, atau tenggat lisensi dan
-        perbaikan.
+        {tr(
+          'Kirim peringatan ke webhook HTTPS atau email saat ada temuan, karantina, agent berhenti mengirim heartbeat, kerentanan, atau tenggat lisensi dan perbaikan.',
+          'Send alerts to HTTPS webhooks or email for findings, quarantines, agents that stop sending heartbeats, vulnerabilities, or license and remediation deadlines.',
+        )}
       </p>
-      {!secure && <p>Pengelolaan notifikasi memerlukan HTTPS.</p>}
+      {!secure && (
+        <p>
+          {tr(
+            'Pengelolaan notifikasi memerlukan HTTPS.',
+            'Notification management requires HTTPS.',
+          )}
+        </p>
+      )}
       {secure && !data && !login && !error && (
-        <p role="status">Memuat saluran notifikasi…</p>
+        <p role="status">
+          {tr('Memuat saluran notifikasi…', 'Loading notification channels…')}
+        </p>
       )}
       {login && (
         <p>
           <a className="account-link" href="/masuk">
-            Masuk sebagai administrator
+            {tr('Masuk sebagai administrator', 'Sign in as administrator')}
           </a>{' '}
-          untuk mengelola notifikasi.
+          {tr('untuk mengelola notifikasi.', 'to manage notifications.')}
         </p>
       )}
       {error && (
@@ -222,10 +290,14 @@ export default function NotificationsPage() {
       )}
       {secret && (
         <section className="notify-secret" role="status">
-          <strong>Kunci tanda tangan webhook</strong>
+          <strong>
+            {tr('Kunci tanda tangan webhook', 'Webhook signing key')}
+          </strong>
           <p className="notify-hint">
-            Simpan sekarang di penerima webhook. Kunci ini tidak ditampilkan
-            lagi; buat kunci baru bila hilang.
+            {tr(
+              'Simpan sekarang di penerima webhook. Kunci ini tidak ditampilkan lagi; buat kunci baru bila hilang.',
+              'Save it now in your webhook receiver. This key is not shown again; create a new one if it is lost.',
+            )}
           </p>
           <code>{secret}</code>
           <div className="settings-actions">
@@ -234,14 +306,14 @@ export default function NotificationsPage() {
               className="button button-secondary"
               onClick={() => setSecret('')}
             >
-              Sudah disimpan
+              {tr('Sudah disimpan', 'Saved')}
             </button>
           </div>
         </section>
       )}
       {data && !form && (
         <section className="settings-card">
-          <h2>Saluran</h2>
+          <h2>{tr('Saluran', 'Channels')}</h2>
           <button
             type="button"
             className="button button-primary"
@@ -251,21 +323,36 @@ export default function NotificationsPage() {
               setForm({ ...blank, settings: {} })
             }}
           >
-            Tambah saluran
+            {tr('Tambah saluran', 'Add channel')}
           </button>
-          {data.items.length === 0 && <p>Belum ada saluran notifikasi.</p>}
+          {data.items.length === 0 && (
+            <p>
+              {tr(
+                'Belum ada saluran notifikasi.',
+                'No notification channels yet.',
+              )}
+            </p>
+          )}
           {data.items.map((channel) => (
             <article key={channel.id} className="settings-audit">
               <h3>
                 {channel.name} ·{' '}
-                {channel.kind === 'webhook' ? 'Webhook' : 'Email'} ·{' '}
-                {channel.enabled ? 'Aktif' : 'Nonaktif'}
+                {channel.kind === 'webhook'
+                  ? tr('Webhook', 'Webhook')
+                  : tr('Email', 'Email')}{' '}
+                ·{' '}
+                {channel.enabled
+                  ? tr('Aktif', 'Active')
+                  : tr('Nonaktif', 'Inactive')}
               </h3>
               <p>{destination(channel)}</p>
               <p>
-                {channel.events.map((item) => eventLabels[item]).join(', ')}
-                {' · '}Tingkat minimum {severityLabels[channel.min_severity]}
-                {channel.include_paths && ' · Menyertakan jalur berkas'}
+                {channel.events.map((item) => eventName(item, tr)).join(', ')}
+                {' · '}
+                {tr('Tingkat minimum', 'Minimum level')}{' '}
+                {severityName(channel.min_severity, tr)}
+                {channel.include_paths &&
+                  ` · ${tr('Menyertakan jalur berkas', 'Includes file paths')}`}
               </p>
               <div className="settings-actions">
                 <button
@@ -281,15 +368,19 @@ export default function NotificationsPage() {
                         csrf: data.session.csrf_token,
                       })
                       if (result.result === 'sent')
-                        return `Pesan uji terkirim ke ${channel.name}.`
+                        return lang === 'en'
+                          ? `Test message sent to ${channel.name}.`
+                          : `Pesan uji terkirim ke ${channel.name}.`
                       throw new AuthRequestError(
                         502,
-                        `Pesan uji gagal: ${failure(result.code ?? '')}.`,
+                        lang === 'en'
+                          ? `Test message failed: ${failure(result.code ?? '', tr, lang)}.`
+                          : `Pesan uji gagal: ${failure(result.code ?? '', tr, lang)}.`,
                       )
                     })
                   }
                 >
-                  Kirim uji
+                  {tr('Kirim uji', 'Send test')}
                 </button>
                 <button
                   type="button"
@@ -308,7 +399,7 @@ export default function NotificationsPage() {
                     })
                   }}
                 >
-                  Ubah
+                  {tr('Ubah', 'Edit')}
                 </button>
                 {channel.kind === 'webhook' && (
                   <button
@@ -318,7 +409,9 @@ export default function NotificationsPage() {
                     onClick={() => {
                       if (
                         !window.confirm(
-                          `Buat kunci baru untuk ${channel.name}? Kunci lama langsung tidak berlaku dan penerima webhook perlu diperbarui.`,
+                          lang === 'en'
+                            ? `Create a new key for ${channel.name}? The old key stops working immediately and webhook receivers must be updated.`
+                            : `Buat kunci baru untuk ${channel.name}? Kunci lama langsung tidak berlaku dan penerima webhook perlu diperbarui.`,
                         )
                       )
                         return
@@ -332,11 +425,14 @@ export default function NotificationsPage() {
                           },
                         )
                         setSecret(result.secret ?? '')
-                        return 'Kunci webhook baru dibuat. Kunci lama tidak berlaku lagi.'
+                        return tr(
+                          'Kunci webhook baru dibuat. Kunci lama tidak berlaku lagi.',
+                          'New webhook key created. The old key no longer works.',
+                        )
                       })
                     }}
                   >
-                    Buat kunci baru
+                    {tr('Buat kunci baru', 'Create new key')}
                   </button>
                 )}
                 <button
@@ -346,7 +442,9 @@ export default function NotificationsPage() {
                   onClick={() => {
                     if (
                       !window.confirm(
-                        `Hapus saluran ${channel.name} beserta riwayat pengirimannya?`,
+                        lang === 'en'
+                          ? `Delete channel ${channel.name} and its delivery history?`
+                          : `Hapus saluran ${channel.name} beserta riwayat pengirimannya?`,
                       )
                     )
                       return
@@ -359,11 +457,11 @@ export default function NotificationsPage() {
                           body: { expected_version: channel.version },
                         },
                       )
-                      return 'Saluran dihapus.'
+                      return tr('Saluran dihapus.', 'Channel deleted.')
                     })
                   }}
                 >
-                  Hapus
+                  {tr('Hapus', 'Delete')}
                 </button>
               </div>
             </article>
@@ -372,11 +470,15 @@ export default function NotificationsPage() {
       )}
       {data && form && (
         <section className="settings-card">
-          <h2>{editing ? 'Ubah saluran' : 'Saluran baru'}</h2>
+          <h2>
+            {editing
+              ? tr('Ubah saluran', 'Edit channel')
+              : tr('Saluran baru', 'New channel')}
+          </h2>
           <form className="settings-editor" onSubmit={save}>
             {!editing && (
               <label>
-                Jenis
+                {tr('Jenis', 'Type')}
                 <select
                   value={form.kind}
                   onChange={(event) =>
@@ -390,13 +492,17 @@ export default function NotificationsPage() {
                     })
                   }
                 >
-                  <option value="webhook">Webhook HTTPS</option>
-                  <option value="email">Email (SMTP)</option>
+                  <option value="webhook">
+                    {tr('Webhook HTTPS', 'HTTPS webhook')}
+                  </option>
+                  <option value="email">
+                    {tr('Email (SMTP)', 'Email (SMTP)')}
+                  </option>
                 </select>
               </label>
             )}
             <label>
-              Nama
+              {tr('Nama', 'Name')}
               <input
                 required
                 maxLength={80}
@@ -406,7 +512,7 @@ export default function NotificationsPage() {
             </label>
             {form.kind === 'webhook' ? (
               <label>
-                URL webhook
+                {tr('URL webhook', 'Webhook URL')}
                 <input
                   required
                   type="url"
@@ -420,7 +526,7 @@ export default function NotificationsPage() {
             ) : (
               <>
                 <label>
-                  Server SMTP
+                  {tr('Server SMTP', 'SMTP server')}
                   <input
                     required
                     value={form.settings.host ?? ''}
@@ -430,7 +536,7 @@ export default function NotificationsPage() {
                   />
                 </label>
                 <label>
-                  Port
+                  {tr('Port', 'Port')}
                   <input
                     required
                     type="number"
@@ -443,7 +549,7 @@ export default function NotificationsPage() {
                   />
                 </label>
                 <label>
-                  Keamanan koneksi
+                  {tr('Keamanan koneksi', 'Connection security')}
                   <select
                     value={form.settings.security ?? 'starttls'}
                     onChange={(event) =>
@@ -453,15 +559,21 @@ export default function NotificationsPage() {
                     }
                   >
                     <option value="starttls">
-                      STARTTLS (biasanya port 587)
+                      {tr(
+                        'STARTTLS (biasanya port 587)',
+                        'STARTTLS (usually port 587)',
+                      )}
                     </option>
                     <option value="tls">
-                      TLS langsung (biasanya port 465)
+                      {tr(
+                        'TLS langsung (biasanya port 465)',
+                        'Direct TLS (usually port 465)',
+                      )}
                     </option>
                   </select>
                 </label>
                 <label>
-                  Nama pengguna SMTP
+                  {tr('Nama pengguna SMTP', 'SMTP username')}
                   <input
                     value={form.settings.username ?? ''}
                     onChange={(event) =>
@@ -470,12 +582,17 @@ export default function NotificationsPage() {
                   />
                 </label>
                 <label>
-                  Kata sandi SMTP
+                  {tr('Kata sandi SMTP', 'SMTP password')}
                   <input
                     type="password"
                     autoComplete="new-password"
                     placeholder={
-                      editing ? 'Kosongkan untuk mempertahankan' : ''
+                      editing
+                        ? tr(
+                            'Kosongkan untuk mempertahankan',
+                            'Leave blank to keep current',
+                          )
+                        : ''
                     }
                     value={form.password ?? ''}
                     onChange={(event) =>
@@ -484,7 +601,7 @@ export default function NotificationsPage() {
                   />
                 </label>
                 <label>
-                  Alamat pengirim
+                  {tr('Alamat pengirim', 'Sender address')}
                   <input
                     required
                     type="email"
@@ -495,7 +612,10 @@ export default function NotificationsPage() {
                   />
                 </label>
                 <label>
-                  Penerima (pisahkan dengan koma, maksimal 10)
+                  {tr(
+                    'Penerima (pisahkan dengan koma, maksimal 10)',
+                    'Recipients (comma-separated, up to 10)',
+                  )}
                   <input
                     required
                     value={(form.settings.to ?? []).join(', ')}
@@ -512,7 +632,7 @@ export default function NotificationsPage() {
               </>
             )}
             <fieldset className="notify-checks">
-              <legend>Peristiwa</legend>
+              <legend>{tr('Peristiwa', 'Events')}</legend>
               {Object.entries(eventLabels).map(([name, label]) => (
                 <label className="notify-check" key={name}>
                   <input
@@ -522,12 +642,15 @@ export default function NotificationsPage() {
                       toggleEvent(name, event.target.checked)
                     }
                   />
-                  {label}
+                  {tr(label[0], label[1])}
                 </label>
               ))}
             </fieldset>
             <label>
-              Tingkat minimum temuan dan kerentanan
+              {tr(
+                'Tingkat minimum temuan dan kerentanan',
+                'Minimum finding and vulnerability severity',
+              )}
               <select
                 value={form.min_severity}
                 onChange={(event) =>
@@ -536,13 +659,22 @@ export default function NotificationsPage() {
                   })
                 }
               >
-                <option value="medium">Sedang ke atas</option>
-                <option value="high">Tinggi ke atas</option>
-                <option value="critical">Hanya kritis</option>
+                <option value="medium">
+                  {tr('Sedang ke atas', 'Medium and above')}
+                </option>
+                <option value="high">
+                  {tr('Tinggi ke atas', 'High and above')}
+                </option>
+                <option value="critical">
+                  {tr('Hanya kritis', 'Critical only')}
+                </option>
               </select>
             </label>
             <label>
-              Alamat dashboard untuk tautan (opsional)
+              {tr(
+                'Alamat dashboard untuk tautan (opsional)',
+                'Dashboard address for links (optional)',
+              )}
               <input
                 type="url"
                 placeholder="https://"
@@ -560,7 +692,10 @@ export default function NotificationsPage() {
                   update({ include_paths: event.target.checked })
                 }
               />
-              Sertakan jalur berkas dalam pesan
+              {tr(
+                'Sertakan jalur berkas dalam pesan',
+                'Include file paths in messages',
+              )}
             </label>
             <label className="notify-check">
               <input
@@ -568,11 +703,13 @@ export default function NotificationsPage() {
                 checked={form.enabled}
                 onChange={(event) => update({ enabled: event.target.checked })}
               />
-              Aktifkan saluran
+              {tr('Aktifkan saluran', 'Enable channel')}
             </label>
             <p className="notify-hint">
-              Pesan tidak memuat isi berkas atau nilai rahasia. Jalur berkas
-              hanya dikirim bila opsi di atas dipilih.
+              {tr(
+                'Pesan tidak memuat isi berkas atau nilai rahasia. Jalur berkas hanya dikirim bila opsi di atas dipilih.',
+                'Messages do not contain file contents or secret values. File paths are only sent when the option above is selected.',
+              )}
             </p>
             <div className="settings-actions">
               <button
@@ -580,7 +717,7 @@ export default function NotificationsPage() {
                 className="button button-primary"
                 disabled={busy || form.events.length === 0}
               >
-                Simpan
+                {tr('Simpan', 'Save')}
               </button>
               <button
                 type="button"
@@ -591,7 +728,7 @@ export default function NotificationsPage() {
                   setEditing(undefined)
                 }}
               >
-                Batal
+                {tr('Batal', 'Cancel')}
               </button>
             </div>
           </form>
@@ -599,18 +736,18 @@ export default function NotificationsPage() {
       )}
       {data && (
         <section className="settings-card">
-          <h2>Pengiriman terbaru</h2>
+          <h2>{tr('Pengiriman terbaru', 'Recent deliveries')}</h2>
           {data.deliveries.length === 0 ? (
-            <p>Belum ada pengiriman.</p>
+            <p>{tr('Belum ada pengiriman.', 'No deliveries yet.')}</p>
           ) : (
             <div className="inventory-table-wrap">
               <table className="inventory-table">
                 <thead>
                   <tr>
-                    <th>Waktu</th>
-                    <th>Saluran</th>
-                    <th>Peristiwa</th>
-                    <th>Status</th>
+                    <th>{tr('Waktu', 'Time')}</th>
+                    <th>{tr('Saluran', 'Channel')}</th>
+                    <th>{tr('Peristiwa', 'Event')}</th>
+                    <th>{tr('Status', 'Status')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -619,19 +756,22 @@ export default function NotificationsPage() {
                       <td>{formatDate(item.created_at)}</td>
                       <td>{names.get(item.channel_id) ?? '—'}</td>
                       <td>
-                        {eventLabels[item.event.split('.')[0]] ?? 'Uji kirim'}
+                        {deliveryEventName(item.event, tr)}
                         <small>
-                          {item.event} · tingkat{' '}
-                          {severityLabels[item.severity] ?? item.severity}
+                          {item.event} · {tr('tingkat', 'severity')}{' '}
+                          {severityName(item.severity, tr)}
                         </small>
                       </td>
                       <td>
-                        {statusLabels[item.status]}
+                        {statusName(item.status, tr)}
                         <small>
-                          {item.attempts} percobaan
-                          {item.last_error && ` · ${failure(item.last_error)}`}
+                          {lang === 'en'
+                            ? `${item.attempts} ${item.attempts === 1 ? 'attempt' : 'attempts'}`
+                            : `${item.attempts} percobaan`}
+                          {item.last_error &&
+                            ` · ${failure(item.last_error, tr, lang)}`}
                           {item.status === 'pending' &&
-                            ` · berikutnya ${formatDate(item.next_attempt_at)}`}
+                            ` · ${tr('berikutnya', 'next')} ${formatDate(item.next_attempt_at)}`}
                         </small>
                       </td>
                     </tr>

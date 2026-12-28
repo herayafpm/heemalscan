@@ -175,7 +175,7 @@ func (t *projectTree) walkProject(relative string, depth int, environment string
 
 func isInventoryInput(name string) bool {
 	return slices.Contains([]string{
-		"composer.json", "composer.lock", "vendor", "package.json", "package-lock.json", "npm-shrinkwrap.json",
+		"composer.json", "composer.lock", "vendor", "go.mod", "package.json", "package-lock.json", "npm-shrinkwrap.json",
 		"node_modules", ".venv", ".python-version", "yarn.lock", "pnpm-lock.yaml",
 		"pyproject.toml", "requirements.in", "Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock",
 	}, name)
@@ -209,6 +209,13 @@ func (t *projectTree) project(dir string, markers map[string]bool, requirements 
 			targetpath.CheckRegular(t.root, php) == nil {
 			t.discovered = true
 			t.issue("unsupported_format")
+		}
+	}
+	if markers["go.mod"] {
+		t.discovered = true
+		name := path.Join(dir, "go.mod")
+		if data := t.metadata(name, false); data != nil {
+			t.goMod(data, name)
 		}
 	}
 	jsManifest := path.Join(dir, "package.json")

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { apiRequest, AuthRequestError } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -10,44 +11,95 @@ type Page = components['schemas']['InventoryPage']
 type Target = components['schemas']['Target']
 type Component = components['schemas']['InventoryComponent']
 
-const coverage: Record<Page['coverage'], string> = {
-  complete: 'Lengkap untuk sumber yang didukung',
-  partial: 'Cakupan sebagian',
-  failed: 'Pengumpulan gagal',
+const coverage: Record<Page['coverage'], [string, string]> = {
+  complete: [
+    'Lengkap untuk sumber yang didukung',
+    'Complete for supported sources',
+  ],
+  partial: ['Cakupan sebagian', 'Partial coverage'],
+  failed: ['Pengumpulan gagal', 'Collection failed'],
 }
-const source: Record<Component['evidence_source'], string> = {
-  declared: 'Deklarasi proyek',
-  installed: 'Metadata terpasang',
-  host_runtime: 'Runtime CLI host',
-  running: 'Runtime berjalan',
+const source: Record<Component['evidence_source'], [string, string]> = {
+  declared: ['Deklarasi proyek', 'Project declaration'],
+  installed: ['Metadata terpasang', 'Installed metadata'],
+  host_runtime: ['Runtime CLI host', 'Host CLI runtime'],
+  running: ['Runtime berjalan', 'Running runtime'],
 }
-const kind: Record<Component['dependency_kind'], string> = {
-  direct: 'Langsung',
-  transitive: 'Transitif',
-  unknown: 'Belum diketahui',
-  runtime: 'Runtime',
+const kind: Record<Component['dependency_kind'], [string, string]> = {
+  direct: ['Langsung', 'Direct'],
+  transitive: ['Transitif', 'Transitive'],
+  unknown: ['Belum diketahui', 'Unknown'],
+  runtime: ['Runtime', 'Runtime'],
 }
-const issues: Record<string, string> = {
-  no_supported_metadata: 'Metadata dependency yang didukung belum ditemukan.',
-  unsupported_format: 'Sebagian format metadata belum didukung.',
-  invalid_metadata: 'Sebagian metadata rusak atau tidak valid.',
-  unpinned_version: 'Sebagian dependency tidak memiliki versi tepat.',
-  local_dependency:
+const issues: Record<string, [string, string]> = {
+  no_supported_metadata: [
+    'Metadata dependency yang didukung belum ditemukan.',
+    'No supported dependency metadata was found.',
+  ],
+  unsupported_format: [
+    'Sebagian format metadata belum didukung.',
+    'Some metadata formats are not supported yet.',
+  ],
+  invalid_metadata: [
+    'Sebagian metadata rusak atau tidak valid.',
+    'Some metadata is corrupt or invalid.',
+  ],
+  unpinned_version: [
+    'Sebagian dependency tidak memiliki versi tepat.',
+    'Some dependencies do not have an exact version.',
+  ],
+  local_dependency: [
     'Paket lokal, tautan, atau referensi sumber langsung tidak dapat dipastikan.',
-  conditional_requirement:
+    'Local packages, links, or direct source references cannot be determined.',
+  ],
+  conditional_requirement: [
     'Requirements bersyarat memerlukan evaluasi environment.',
-  excluded_metadata: 'Sebagian metadata berada pada jalur yang dikecualikan.',
-  unsafe_metadata: 'Tautan, mount lain, atau file nonreguler tidak dibaca.',
-  metadata_unavailable: 'Sebagian metadata tidak bisa dibaca.',
-  metadata_changed: 'Sebagian metadata berubah saat diperiksa.',
-  metadata_limit: 'Batas ukuran atau jalur metadata tercapai.',
-  component_limit: 'Batas jumlah atau ukuran komponen tercapai.',
-  discovery_limit: 'Batas penelusuran direktori tercapai.',
-  inventory_unavailable:
+    'Conditional requirements need environment evaluation.',
+  ],
+  excluded_metadata: [
+    'Sebagian metadata berada pada jalur yang dikecualikan.',
+    'Some metadata is in excluded paths.',
+  ],
+  unsafe_metadata: [
+    'Tautan, mount lain, atau file nonreguler tidak dibaca.',
+    'Links, other mounts, or non-regular files were not read.',
+  ],
+  metadata_unavailable: [
+    'Sebagian metadata tidak bisa dibaca.',
+    'Some metadata could not be read.',
+  ],
+  metadata_changed: [
+    'Sebagian metadata berubah saat diperiksa.',
+    'Some metadata changed during the check.',
+  ],
+  metadata_limit: [
+    'Batas ukuran atau jalur metadata tercapai.',
+    'Metadata size or path limit reached.',
+  ],
+  component_limit: [
+    'Batas jumlah atau ukuran komponen tercapai.',
+    'Component count or size limit reached.',
+  ],
+  discovery_limit: [
+    'Batas penelusuran direktori tercapai.',
+    'Directory traversal limit reached.',
+  ],
+  inventory_unavailable: [
     'Worker inventaris tidak dapat menyelesaikan pemeriksaan.',
-  runtime_unavailable: 'Runtime sistem yang dipilih tidak dapat diverifikasi.',
-  runtime_constraint: 'Versi runtime deklaratif tidak ditetapkan secara tepat.',
-  requirements_include: 'Include requirements dan constraint belum diterapkan.',
+    'The inventory worker could not complete the check.',
+  ],
+  runtime_unavailable: [
+    'Runtime sistem yang dipilih tidak dapat diverifikasi.',
+    'The selected system runtime cannot be verified.',
+  ],
+  runtime_constraint: [
+    'Versi runtime deklaratif tidak ditetapkan secara tepat.',
+    'The declarative runtime version is not pinned exactly.',
+  ],
+  requirements_include: [
+    'Include requirements dan constraint belum diterapkan.',
+    'Requirements includes and constraints were not applied.',
+  ],
 }
 
 const uuidPattern =
@@ -68,13 +120,14 @@ type View =
   | { status: 'error'; message: string }
   | { status: 'ready'; target: Target; page?: Page }
 
-function message(error: unknown) {
+function message(error: unknown, tr: (id: string, en: string) => string) {
   return error instanceof AuthRequestError
     ? error.message
-    : 'Inventaris tidak dapat dimuat.'
+    : tr('Inventaris tidak dapat dimuat.', 'Inventory could not be loaded.')
 }
 
 export default function InventoryPage() {
+  const { tr } = useText()
   const target = new URLSearchParams(window.location.search).get('target') ?? ''
   const accessible =
     window.location.protocol === 'https:' && uuidPattern.test(target)
@@ -99,7 +152,7 @@ export default function InventoryPage() {
         setView(
           cause instanceof AuthRequestError && cause.status === 401
             ? { status: 'login' }
-            : { status: 'error', message: message(cause) },
+            : { status: 'error', message: message(cause, tr) },
         )
       })
     return () => controller.abort()
@@ -124,7 +177,7 @@ export default function InventoryPage() {
           page: { ...next, items: [...current.page.items, ...next.items] },
         })
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -132,23 +185,26 @@ export default function InventoryPage() {
 
   return (
     <AdminLayout page="inventory">
-      <h1>Inventaris komponen</h1>
+      <h1>{tr('Inventaris komponen', 'Component inventory')}</h1>
       {!accessible && (
         <p>
           {window.location.protocol !== 'https:'
-            ? 'Inventaris memerlukan HTTPS.'
-            : 'Pilih target dari daftar Target.'}
+            ? tr('Inventaris memerlukan HTTPS.', 'Inventory requires HTTPS.')
+            : tr(
+                'Pilih target dari daftar Target.',
+                'Select a target from the Targets list.',
+              )}
         </p>
       )}
       {accessible && view.status === 'loading' && (
-        <p role="status">Memuat inventaris…</p>
+        <p role="status">{tr('Memuat inventaris…', 'Loading inventory…')}</p>
       )}
       {accessible && view.status === 'login' && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk
+            {tr('Masuk', 'Sign in')}
           </a>{' '}
-          untuk melihat inventaris.
+          {tr('untuk melihat inventaris.', 'to view the inventory.')}
         </p>
       )}
       {accessible && view.status === 'error' && (
@@ -168,7 +224,7 @@ export default function InventoryPage() {
             className="account-link"
             href={`/kerentanan?target=${encodeURIComponent(target)}`}
           >
-            Buka kerentanan
+            {tr('Buka kerentanan', 'Open vulnerabilities')}
           </a>
           <button
             type="button"
@@ -176,35 +232,46 @@ export default function InventoryPage() {
             disabled={busy}
             onClick={refresh}
           >
-            Muat ulang
+            {tr('Muat ulang', 'Reload')}
           </button>
           {!view.page && (
             <p>
-              Belum ada snapshot dari agent. Inventaris dibuat saat target
-              dipindai.
+              {tr(
+                'Belum ada snapshot dari agent. Inventaris dibuat saat target dipindai.',
+                'No snapshot from the agent yet. Inventory is created when the target is scanned.',
+              )}
             </p>
           )}
           {view.page && (
             <>
               <p>
-                {coverage[view.page.coverage]} ·{' '}
-                {view.page.component_count.toLocaleString('id-ID')} komponen
+                {tr(...coverage[view.page.coverage])} ·{' '}
+                {view.page.component_count.toLocaleString('id-ID')}{' '}
+                {tr('komponen', 'components')}
               </p>
               <p>
-                Diamati {formatDate(view.page.observed_at)} · Diterima{' '}
+                {tr('Diamati', 'Observed')} {formatDate(view.page.observed_at)}{' '}
+                · {tr('Diterima', 'Received')}{' '}
                 {formatDate(view.page.received_at)}
               </p>
               {view.page.stale && (
                 <p className="settings-notice" role="status">
-                  Snapshot sudah lama atau berasal dari konfigurasi target
-                  sebelumnya.
+                  {tr(
+                    'Snapshot sudah lama atau berasal dari konfigurasi target sebelumnya.',
+                    'The snapshot is stale or comes from a previous target configuration.',
+                  )}
                 </p>
               )}
               {view.page.issues.length > 0 && (
                 <ul>
-                  {view.page.issues.map((code) => (
-                    <li key={code}>{issues[code] ?? code}</li>
-                  ))}
+                  {view.page.issues.map((code) => {
+                    const issue = issues[code]
+                    return (
+                      <li key={code}>
+                        {issue ? tr(issue[0], issue[1]) : code}
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
               {view.page.items.length > 0 && (
@@ -212,10 +279,10 @@ export default function InventoryPage() {
                   <table className="inventory-table">
                     <thead>
                       <tr>
-                        <th scope="col">Komponen</th>
-                        <th scope="col">Versi</th>
-                        <th scope="col">Bukti</th>
-                        <th scope="col">Peran</th>
+                        <th scope="col">{tr('Komponen', 'Component')}</th>
+                        <th scope="col">{tr('Versi', 'Version')}</th>
+                        <th scope="col">{tr('Bukti', 'Evidence')}</th>
+                        <th scope="col">{tr('Peran', 'Role')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -229,12 +296,12 @@ export default function InventoryPage() {
                             <code>{item.version}</code>
                           </td>
                           <td>
-                            {source[item.evidence_source]}
+                            {tr(...source[item.evidence_source])}
                             <small>
                               <code>{item.evidence_location}</code>
                             </small>
                           </td>
-                          <td>{kind[item.dependency_kind]}</td>
+                          <td>{tr(...kind[item.dependency_kind])}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -248,7 +315,7 @@ export default function InventoryPage() {
                   disabled={busy}
                   onClick={() => void more()}
                 >
-                  Muat komponen berikutnya
+                  {tr('Muat komponen berikutnya', 'Load more components')}
                 </button>
               )}
             </>

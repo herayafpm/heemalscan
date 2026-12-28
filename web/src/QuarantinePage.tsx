@@ -7,6 +7,7 @@ import {
 } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
@@ -17,33 +18,63 @@ type Action = Schema['QuarantineAction']['action']
 type Page = Schema['QuarantinePage']
 type Whitelist = Schema['WhitelistPage']
 
-const itemStatus: Record<Item['status'], string> = {
-  quarantined: 'Dikarantina',
-  restored: 'Dipulihkan',
-  deleted: 'Salinan karantina dihapus',
-  partial: 'Perlu pemeriksaan manual',
+const itemStatus: Record<Item['status'], readonly [string, string]> = {
+  quarantined: ['Dikarantina', 'Quarantined'],
+  restored: ['Dipulihkan', 'Restored'],
+  deleted: ['Salinan karantina dihapus', 'Quarantine copy deleted'],
+  partial: ['Perlu pemeriksaan manual', 'Needs manual review'],
 }
-const actionNames: Record<Action, string> = {
-  restore: 'Pulihkan sekali',
-  restore_with_whitelist: 'Pulihkan dan masukkan ke whitelist',
-  delete: 'Hapus permanen',
+const actionNames: Record<Action, readonly [string, string]> = {
+  restore: ['Pulihkan sekali', 'Restore once'],
+  restore_with_whitelist: [
+    'Pulihkan dan masukkan ke whitelist',
+    'Restore and add to whitelist',
+  ],
+  delete: ['Hapus permanen', 'Delete permanently'],
 }
-const actionStatus: Record<Schema['QuarantineActionAck']['status'], string> = {
-  pending: 'Menunggu agent',
-  running: 'Dikerjakan agent',
-  succeeded: 'Berhasil',
-  partial: 'Perlu pemeriksaan manual',
-  failed: 'Gagal',
+const actionStatus: Record<
+  Schema['QuarantineActionAck']['status'],
+  readonly [string, string]
+> = {
+  pending: ['Menunggu agent', 'Waiting for agent'],
+  running: ['Dikerjakan agent', 'Being processed by agent'],
+  succeeded: ['Berhasil', 'Succeeded'],
+  partial: ['Perlu pemeriksaan manual', 'Needs manual review'],
+  failed: ['Gagal', 'Failed'],
 }
-const actionErrors: Record<string, string> = {
-  destination_conflict: 'Jalur asal sudah terisi.',
-  scope_changed: 'Jalur asal berubah sejak karantina.',
-  scope_denied: 'Cakupan lokal agent berubah.',
-  restored_path_unconfirmed: 'Agent belum dapat memastikan keadaan jalur asal.',
-  vault_verification_failed: 'Integritas salinan karantina gagal diverifikasi.',
-  disk_limit: 'Ruang disk di jalur asal belum mencukupi.',
-  whitelist_expired: 'Masa berlaku pengecualian sudah habis.',
-  authorization_changed: 'Izin pengaju tindakan sudah berubah.',
+const actionErrors: Record<string, readonly [string, string]> = {
+  destination_conflict: [
+    'Jalur asal sudah terisi.',
+    'Original path is already occupied.',
+  ],
+  scope_changed: [
+    'Jalur asal berubah sejak karantina.',
+    'Original path has changed since quarantine.',
+  ],
+  scope_denied: [
+    'Cakupan lokal agent berubah.',
+    "The agent's local scope has changed.",
+  ],
+  restored_path_unconfirmed: [
+    'Agent belum dapat memastikan keadaan jalur asal.',
+    'The agent cannot yet confirm the state of the original path.',
+  ],
+  vault_verification_failed: [
+    'Integritas salinan karantina gagal diverifikasi.',
+    'The integrity of the quarantine copy could not be verified.',
+  ],
+  disk_limit: [
+    'Ruang disk di jalur asal belum mencukupi.',
+    'There is not enough disk space on the original path.',
+  ],
+  whitelist_expired: [
+    'Masa berlaku pengecualian sudah habis.',
+    'The exception has expired.',
+  ],
+  authorization_changed: [
+    'Izin pengaju tindakan sudah berubah.',
+    "The requester's authorization has changed.",
+  ],
 }
 
 function list<T>(resource: string, cursor?: string, signal?: AbortSignal) {
@@ -60,13 +91,17 @@ function append<T>(
   return { ...result, items: [...prior.items, ...result.items] }
 }
 
-function message(error: unknown) {
+function message(error: unknown, tr: (id: string, en: string) => string) {
   return error instanceof AuthRequestError
     ? error.message
-    : 'Layanan karantina tidak dapat dihubungi.'
+    : tr(
+        'Layanan karantina tidak dapat dihubungi.',
+        'Quarantine service is unavailable.',
+      )
 }
 
 export default function QuarantinePage() {
+  const { lang, tr } = useText()
   const [session, setSession] = useState<Session>()
   const [page, setPage] = useState<Page>()
   const [whitelist, setWhitelist] = useState<Whitelist>()
@@ -98,7 +133,7 @@ export default function QuarantinePage() {
         if (signal.aborted) return
         if (cause instanceof AuthRequestError && cause.status === 401)
           setNeedsLogin(true)
-        else setError(message(cause))
+        else setError(message(cause, tr))
       })
     return () => controller.abort()
   }, [])
@@ -118,7 +153,7 @@ export default function QuarantinePage() {
     try {
       await task()
     } catch (cause) {
-      setError(message(cause))
+      setError(message(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -132,11 +167,21 @@ export default function QuarantinePage() {
     const reason = String(data.get('reason') ?? '').trim()
     const expiry = String(data.get('expiry') ?? '')
     if (!reason || new TextEncoder().encode(reason).length > 512) {
-      setError('Masukkan alasan dengan panjang maksimal 512 byte.')
+      setError(
+        tr(
+          'Masukkan alasan dengan panjang maksimal 512 byte.',
+          'Enter a reason of at most 512 bytes.',
+        ),
+      )
       return
     }
     if (expiry && !Number.isFinite(new Date(expiry).getTime())) {
-      setError('Masukkan tanggal kedaluwarsa yang valid.')
+      setError(
+        tr(
+          'Masukkan tanggal kedaluwarsa yang valid.',
+          'Enter a valid expiry date.',
+        ),
+      )
       return
     }
     const body: Schema['QuarantineAction'] = {
@@ -164,7 +209,10 @@ export default function QuarantinePage() {
       lastSubmission.current = undefined
       setEditor(undefined)
       setNotice(
-        'Tindakan masuk antrean agent. Muat ulang untuk melihat hasilnya.',
+        tr(
+          'Tindakan masuk antrean agent. Muat ulang untuk melihat hasilnya.',
+          'Action queued for the agent. Reload to see the result.',
+        ),
       )
       await refresh()
     })
@@ -179,30 +227,30 @@ export default function QuarantinePage() {
         csrf: session.csrf_token,
       })
       setRevoking('')
-      setNotice('Pengecualian dicabut.')
+      setNotice(tr('Pengecualian dicabut.', 'Exception revoked.'))
       await refresh()
     })
   }
 
   return (
     <AdminLayout page="quarantine">
-      <h1>Karantina</h1>
+      <h1>{tr('Karantina', 'Quarantine')}</h1>
       {window.location.protocol !== 'https:' && (
-        <p>Karantina memerlukan HTTPS.</p>
+        <p>{tr('Karantina memerlukan HTTPS.', 'Quarantine requires HTTPS.')}</p>
       )}
       {needsLogin && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk
+            {tr('Masuk', 'Sign in')}
           </a>{' '}
-          untuk melihat karantina.
+          {tr('untuk melihat karantina.', 'to view quarantine.')}
         </p>
       )}
       {!session &&
         !needsLogin &&
         !error &&
         window.location.protocol === 'https:' && (
-          <p role="status">Memuat karantina…</p>
+          <p role="status">{tr('Memuat karantina…', 'Loading quarantine…')}</p>
         )}
       {error && (
         <p className="settings-error" role="alert">
@@ -222,15 +270,23 @@ export default function QuarantinePage() {
             disabled={busy}
             onClick={() => void run(refresh)}
           >
-            Muat ulang
+            {tr('Muat ulang', 'Reload')}
           </button>
           <section className="settings-card">
-            <h2>File karantina</h2>
+            <h2>{tr('File karantina', 'Quarantine files')}</h2>
             {page.items.length === 0 && (
-              <p>Belum ada file karantina pada target yang dapat diakses.</p>
+              <p>
+                {tr(
+                  'Belum ada file karantina pada target yang dapat diakses.',
+                  'No quarantined files yet on accessible targets.',
+                )}
+              </p>
             )}
             {page.items.map((item) => {
               const latest = item.latest_action
+              const latestError = latest?.result_reason
+                ? actionErrors[latest.result_reason]
+                : undefined
               const pending =
                 latest?.status === 'pending' || latest?.status === 'running'
               const canAct = session.role !== 'viewer' && !pending
@@ -244,18 +300,30 @@ export default function QuarantinePage() {
                 <article className="settings-audit" key={item.id}>
                   <h3 className="upload-hash">{item.relative_path}</h3>
                   <p>
-                    {item.target_name} · {itemStatus[item.status]} ·{' '}
-                    {item.size_bytes.toLocaleString('id-ID')} byte
+                    {item.target_name} ·{' '}
+                    {tr(itemStatus[item.status][0], itemStatus[item.status][1])}{' '}
+                    · {item.size_bytes.toLocaleString('id-ID')} byte
                   </p>
                   <p>
                     SHA-256 <code>{item.sha256}</code>
                   </p>
                   {latest && (
                     <p>
-                      {actionNames[latest.action]} ·{' '}
-                      {actionStatus[latest.status]}
+                      {tr(
+                        actionNames[latest.action][0],
+                        actionNames[latest.action][1],
+                      )}{' '}
+                      ·{' '}
+                      {tr(
+                        actionStatus[latest.status][0],
+                        actionStatus[latest.status][1],
+                      )}
                       {latest.result_reason &&
-                        ` · ${actionErrors[latest.result_reason] ?? latest.result_reason}`}
+                        ` · ${
+                          latestError
+                            ? tr(latestError[0], latestError[1])
+                            : latest.result_reason
+                        }`}
                     </p>
                   )}
                   {canAct && editor?.item === item.id ? (
@@ -263,28 +331,38 @@ export default function QuarantinePage() {
                       className="settings-editor"
                       onSubmit={(event) => submit(event, item)}
                     >
-                      <strong>{actionNames[editor.action]}</strong>
+                      <strong>
+                        {tr(
+                          actionNames[editor.action][0],
+                          actionNames[editor.action][1],
+                        )}
+                      </strong>
                       {editor.action === 'delete' && (
                         <p>
-                          Salinan di penyimpanan karantina akan dihapus
-                          permanen. File yang telah dipulihkan tetap berada di
-                          jalur asal.
+                          {tr(
+                            'Salinan di penyimpanan karantina akan dihapus permanen. File yang telah dipulihkan tetap berada di jalur asal.',
+                            'The copy in quarantine storage will be permanently deleted. Restored files remain at their original path.',
+                          )}
                         </p>
                       )}
                       {editor.action === 'restore' && (
                         <p>
-                          Agent dapat mengarantina ulang file apabila deteksi
-                          yang sama muncul lagi.
+                          {tr(
+                            'Agent dapat mengarantina ulang file apabila deteksi yang sama muncul lagi.',
+                            'The agent may quarantine the file again if the same detection appears again.',
+                          )}
                         </p>
                       )}
                       {editor.action === 'restore_with_whitelist' && (
                         <p>
-                          Pengecualian hanya berlaku untuk SHA-256 ini pada
-                          target yang sama.
+                          {tr(
+                            'Pengecualian hanya berlaku untuk SHA-256 ini pada target yang sama.',
+                            'The exception applies only to this SHA-256 on the same target.',
+                          )}
                         </p>
                       )}
                       <label>
-                        Alasan{' '}
+                        {tr('Alasan', 'Reason')}{' '}
                         <input
                           name="reason"
                           maxLength={512}
@@ -294,7 +372,7 @@ export default function QuarantinePage() {
                       </label>
                       {editor.action === 'restore_with_whitelist' && (
                         <label>
-                          Kedaluwarsa (opsional){' '}
+                          {tr('Kedaluwarsa (opsional)', 'Expiry (optional)')}{' '}
                           <input
                             name="expiry"
                             type="datetime-local"
@@ -309,8 +387,11 @@ export default function QuarantinePage() {
                           disabled={busy}
                         >
                           {editor.action === 'delete'
-                            ? 'Konfirmasi hapus permanen'
-                            : 'Ajukan tindakan'}
+                            ? tr(
+                                'Konfirmasi hapus permanen',
+                                'Confirm permanent deletion',
+                              )
+                            : tr('Ajukan tindakan', 'Submit action')}
                         </button>
                         <button
                           type="button"
@@ -318,7 +399,7 @@ export default function QuarantinePage() {
                           disabled={busy}
                           onClick={() => setEditor(undefined)}
                         >
-                          Batal
+                          {tr('Batal', 'Cancel')}
                         </button>
                       </div>
                     </form>
@@ -334,7 +415,7 @@ export default function QuarantinePage() {
                             disabled={busy}
                             onClick={() => setEditor({ item: item.id, action })}
                           >
-                            {actionNames[action]}
+                            {tr(actionNames[action][0], actionNames[action][1])}
                           </button>
                         ))}
                       </div>
@@ -359,14 +440,19 @@ export default function QuarantinePage() {
                   )
                 }
               >
-                Muat file berikutnya
+                {tr('Muat file berikutnya', 'Load more files')}
               </button>
             )}
           </section>
           <section className="settings-card">
-            <h2>Whitelist</h2>
+            <h2>{tr('Whitelist', 'Whitelist')}</h2>
             {whitelist.items.length === 0 && (
-              <p>Belum ada pengecualian pada target yang dapat diakses.</p>
+              <p>
+                {tr(
+                  'Belum ada pengecualian pada target yang dapat diakses.',
+                  'No exceptions yet on accessible targets.',
+                )}
+              </p>
             )}
             {whitelist.items.map((entry) => (
               <article className="settings-audit" key={entry.id}>
@@ -378,14 +464,18 @@ export default function QuarantinePage() {
                     ?.target_name ?? entry.target_id}{' '}
                   ·{' '}
                   {entry.active
-                    ? 'Aktif'
+                    ? tr('Aktif', 'Active')
                     : entry.revoked_at
-                      ? 'Dicabut'
-                      : 'Kedaluwarsa'}
+                      ? tr('Dicabut', 'Revoked')
+                      : tr('Kedaluwarsa', 'Expired')}
                 </p>
                 <p>{entry.reason}</p>
                 {entry.expires_at && (
-                  <p>Kedaluwarsa {formatDate(entry.expires_at)}</p>
+                  <p>
+                    {lang === 'en'
+                      ? `Expires ${formatDate(entry.expires_at)}`
+                      : `Kedaluwarsa ${formatDate(entry.expires_at)}`}
+                  </p>
                 )}
                 {entry.active && session.role !== 'viewer' && (
                   <div className="settings-actions">
@@ -397,7 +487,7 @@ export default function QuarantinePage() {
                           disabled={busy}
                           onClick={() => revoke(entry.id)}
                         >
-                          Konfirmasi pencabutan
+                          {tr('Konfirmasi pencabutan', 'Confirm revocation')}
                         </button>
                         <button
                           type="button"
@@ -405,7 +495,7 @@ export default function QuarantinePage() {
                           disabled={busy}
                           onClick={() => setRevoking('')}
                         >
-                          Batal
+                          {tr('Batal', 'Cancel')}
                         </button>
                       </>
                     ) : (
@@ -415,7 +505,7 @@ export default function QuarantinePage() {
                         disabled={busy}
                         onClick={() => setRevoking(entry.id)}
                       >
-                        Cabut pengecualian
+                        {tr('Cabut pengecualian', 'Revoke exception')}
                       </button>
                     )}
                   </div>
@@ -441,7 +531,7 @@ export default function QuarantinePage() {
                   )
                 }
               >
-                Muat pengecualian berikutnya
+                {tr('Muat pengecualian berikutnya', 'Load more exceptions')}
               </button>
             )}
           </section>

@@ -6,11 +6,11 @@ The central and agent packages are intended for Ubuntu Server 26.04 LTS amd64 wi
 
 ## Prepare packages
 
-Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include the `.deb` packages, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application version `0.1.1` becomes Debian version `0.1.1`.
+Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include the `.deb` packages, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application version `0.2.0` becomes Debian version `0.2.0`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.1.1_amd64.deb
+sudo apt install ./heemalscan-server_0.2.0_amd64.deb
 ```
 
 Verify the Sigstore signature and provenance attestation (requires `cosign` and the GitHub CLI):
@@ -20,7 +20,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
-gh attestation verify heemalscan-server_0.1.1_amd64.deb --repo herayafpm/heemalscan
+gh attestation verify heemalscan-server_0.2.0_amd64.deb --repo herayafpm/heemalscan
 ```
 
 Installation provides the binary, service account, private directories, and systemd units. The admin starts the service after setup. The central package uses the database chosen by the admin.
@@ -62,10 +62,10 @@ Open `https://127.0.0.1:8080/siapkan`, enter the one-time token, create a passwo
 
 ## Install the agent
 
-Use the same procedure as for a standalone central host. In multi-VPS mode, run the following steps on each VPS.
+Prepare the packages as for a standalone central host. In multi-VPS mode, run the following steps on each VPS.
 
 ```sh
-sudo apt install ./heemalscan-agent_0.1.1_amd64.deb
+sudo apt install ./heemalscan-agent_0.2.0_amd64.deb
 sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
 sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
 ```
@@ -94,17 +94,17 @@ To enable quarantine on the agent, install the operator-validated manifest at `/
 
 - Reinstalling the same version preserves configuration, keys, database, and agent state. `apt install --reinstall ./PAKET.deb` stops the package services before replacing the binaries. Start the required units again and check health afterwards. SQL migrations are run with an explicit command.
 - `sudo apt remove heemalscan-agent` or `sudo apt remove heemalscan-server` stops and disables the package units. Configuration and state remain in `/etc/heemalscan-{server,agent}` and `/var/lib/heemalscan-{server,agent}` according to the removed package.
-- `sudo apt purge heemalscan-agent` or `sudo apt purge heemalscan-server` removes that package's local configuration and state directories. This includes identities, keys, and quarantine blobs in the related package. The package asks for mounts on or inside those directories to be unmounted first. Back up required data and finish holding files on project filesystems before purging. Databases, PostgreSQL roles, service accounts referenced by ACLs, and project files are handled separately by the admin.
+- `sudo apt purge heemalscan-agent` or `sudo apt purge heemalscan-server` removes that package's local configuration and state directories. This includes identities, keys, and quarantine blobs in the related package. The package checks for mounts on or inside those directories and requires them to be unmounted first. Back up required data and finish holding files on project filesystems before purging. Databases, PostgreSQL roles, service accounts referenced by ACLs, and project files are handled separately by the admin.
 
 If scheduled backup is already active, restart the timer after reinstalling. The backup guide covers testing restore to a clean host and recovering quarantine state. Use the upgrade procedure to change application versions. [Backup and restore](BACKUP-RESTORE.md) · [Signed upgrade](UPGRADE.md)
 
 ## Run package tests
 
-Prepare a fresh Ubuntu 26.04 amd64 VM with PostgreSQL, Python 3, and curl. Copy both `.deb` files, the `heemalscan-license-issuer` Linux binary, and the contents of `tests/packaging/` to the VM. The test creates a fixture database, issues a temporary trial license, runs systemd, and tries remove and purge. Use a VM that is genuinely prepared to be discarded.
+Prepare a fresh Ubuntu 26.04 amd64 VM with PostgreSQL, Python 3, and curl. Copy both `.deb` files, the `heemalscan-license-issuer` Linux binary, and the contents of `tests/packaging/` to the VM. The test creates a fixture database, issues a temporary trial license, exercises systemd, and tests the remove and purge operations. Use a VM that is genuinely prepared to be discarded.
 
 ```sh
 sudo bash lifecycle.sh --disposable-vm \
-  heemalscan-server_0.1.1_amd64.deb \
-  heemalscan-agent_0.1.1_amd64.deb \
+  heemalscan-server_0.2.0_amd64.deb \
+  heemalscan-agent_0.2.0_amd64.deb \
   heemalscan-license-issuer
 ```

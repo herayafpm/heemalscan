@@ -155,7 +155,7 @@ Status tersedia untuk target agent Linux. Halaman Temuan menampilkan cakupan per
 
 Prioritas P0. Dependensi: HS007, HS010.
 
-Status tersedia pada halaman Target untuk inventaris PHP, npm, dan Python. Agent menyimpan bukti deklaratif, paket terpasang, dan versi CLI host secara terpisah. [Panduan inventaris](TARGET-SANDBOX.md#inventaris-dependency-dan-runtime)
+Status tersedia pada halaman Target untuk inventaris PHP, npm, Python, dan Go. Agent menyimpan bukti deklaratif, paket terpasang, dan versi CLI host secara terpisah. [Panduan inventaris](TARGET-SANDBOX.md#inventaris-dependency-dan-runtime)
 
 - Parse composer.lock, package-lock.json, requirements ber-versi tepat, dan metadata terpasang sesuai spesifikasi.
 - Tambahkan adapter runtime tepercaya, freshness, inventaris incomplete, serta asal bukti.
@@ -165,7 +165,7 @@ Status tersedia pada halaman Target untuk inventaris PHP, npm, dan Python. Agent
 
 Prioritas P0. Dependensi: HS002, HS004.
 
-Status tersedia untuk OSV Packagist dan PyPI. Pusat mendukung update otomatis per sumber, paket offline Ed25519, dan rollback dari halaman **Advisori**. [Panduan pembaruan](DATABASE-API.md#pembaruan-data-advisori)
+Status tersedia untuk OSV Packagist, PyPI, npm, dan Go. Pusat mendukung update otomatis per sumber, paket offline Ed25519, dan rollback dari halaman **Advisori**. [Panduan pembaruan](DATABASE-API.md#pembaruan-data-advisori)
 
 - Evaluasi lisensi/provenance sumber; implementasikan adapter pertama, staging, normalisasi, alias, checkpoint, retry/rate limit, versioned promotion, dan offline package verification.
 - Kriteria penerimaan: advisory berubah/ditarik, feed sebagian gagal, signature invalid, payload rusak/besar, dan rollback dataset diuji; dataset terakhir valid tetap tersedia; umur data dan kegagalan per sumber terlihat.
@@ -174,7 +174,7 @@ Status tersedia untuk OSV Packagist dan PyPI. Pusat mendukung update otomatis pe
 
 Prioritas P0. Dependensi: HS015, HS016.
 
-Status tersedia untuk OSV Packagist dan PyPI. Pusat mencocokkan ulang inventaris setelah pergantian dataset, menggabungkan alias per paket dan target, serta menampilkan jadwal dukungan upstream runtime. Paket vendor tanpa bukti backport ditandai perlu verifikasi. [Panduan pencocokan](TARGET-SANDBOX.md#pencocokan-kerentanan)
+Status tersedia untuk OSV Packagist, PyPI, npm, dan Go. Pusat mencocokkan ulang inventaris setelah pergantian dataset, menggabungkan alias per paket dan target, serta menampilkan jadwal dukungan upstream runtime. Paket vendor tanpa bukti backport ditandai perlu verifikasi. [Panduan pencocokan](TARGET-SANDBOX.md#pencocokan-kerentanan)
 
 - Implementasikan pencocokan package/ecosystem/version, semantik rentang versi sesuai ekosistem, dedup aset, EOL terpisah, dan matching ulang setelah feed berubah.
 - Kriteria penerimaan: batas introduced/fixed, prerelease jika relevan, alias paket/advisory, inventaris stale, dan bukti vendor backport diuji; unsupported tidak dianggap tidak rentan; tanpa perubahan file advisory baru tetap menghasilkan temuan.

@@ -538,3 +538,10 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 
 - Real HTTPS webhook delivery to `webhook.site` passed: the central server sent a `POST` with `X-HeemalScan-Event: notification.test`, timestamp, delivery ID, and `X-HeemalScan-Signature: sha256=...`; the external endpoint received the 301-byte payload and the delivery status was `sent`.
 - Real email delivery through `smtp.ethereal.email:587` with STARTTLS passed (`sent`); the message `[HeemalScan] Uji notifikasi HeemalScan` appeared in the inbox for the test recipient. External test-service credentials were temporary and are not stored in the repository.
+
+## Go module inventory and OSV Go validation 28 December 2026
+
+- The `go.mod` parser reads direct and `// indirect` dependencies, supports remote replacements, and marks local replacements and invalid versions as partial coverage; Linux unit tests in `internal/inventory` passed.
+- Migration `0021_go_advisories.sql` passed PostgreSQL migration testing (concurrency, retries, constraints, backup/restore, and checksum drift detection).
+- The `osv-go` source was tested online with `TestOfficialOSVRefreshWithPostgres` and activated 10,292 Go advisory records in the test database.
+- OpenAPI enums were updated for ecosystem `Go` and source `osv-go`, and client types were regenerated.

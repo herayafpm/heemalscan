@@ -7,32 +7,37 @@ import {
 } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
+import { useText } from './i18n'
 import './account.css'
 import './settings.css'
 import AdminLayout from './AdminLayout'
 
 type License = components['schemas']['License']
 
-const labels: Record<License['status'], string> = {
-  unlicensed: 'Belum berlisensi',
-  active: 'Aktif',
-  expired: 'Kedaluwarsa',
-  revoked: 'Dicabut',
-  invalid: 'Bukti lisensi tidak valid',
+const labels: Record<License['status'], [string, string]> = {
+  unlicensed: ['Belum berlisensi', 'Unlicensed'],
+  active: ['Aktif', 'Active'],
+  expired: ['Kedaluwarsa', 'Expired'],
+  revoked: ['Dicabut', 'Revoked'],
+  invalid: ['Bukti lisensi tidak valid', 'Invalid license proof'],
 }
 const plans = {
-  trial: 'Trial',
-  subscription: 'Berlangganan',
-  perpetual: 'Perpetual',
+  trial: ['Trial', 'Trial'] as [string, string],
+  subscription: ['Berlangganan', 'Subscription'] as [string, string],
+  perpetual: ['Perpetual', 'Perpetual'] as [string, string],
 }
 
-function description(error: unknown) {
+function description(error: unknown, tr: (id: string, en: string) => string) {
   return error instanceof AuthRequestError
     ? error.message
-    : 'Lisensi sementara tidak dapat diakses.'
+    : tr(
+        'Lisensi sementara tidak dapat diakses.',
+        'Licenses are temporarily unavailable.',
+      )
 }
 
 export default function LicensePage() {
+  const { lang, tr } = useText()
   const secure = window.location.protocol === 'https:'
   const [data, setData] = useState<{ status: License; session: Session }>()
   const [login, setLogin] = useState(false)
@@ -57,9 +62,12 @@ export default function LicensePage() {
           setLogin(true)
         else if (cause instanceof AuthRequestError && cause.status === 404)
           setError(
-            'Siapkan PKI instalasi untuk mengelola lisensi pada dashboard.',
+            tr(
+              'Siapkan PKI instalasi untuk mengelola lisensi pada dashboard.',
+              'Set up the installation PKI to manage licenses in the dashboard.',
+            ),
           )
-        else setError(description(cause))
+        else setError(description(cause, tr))
       })
     return () => controller.abort()
   }, [secure])
@@ -80,7 +88,7 @@ export default function LicensePage() {
           ? new Blob([file], { type: 'application/octet-stream' })
           : undefined
     if (!body) {
-      setError('Pilih berkas terlebih dahulu.')
+      setError(tr('Pilih berkas terlebih dahulu.', 'Choose a file first.'))
       return
     }
     setBusy(true)
@@ -96,11 +104,11 @@ export default function LicensePage() {
       setData({ ...data, status })
       setNotice(
         action === 'revocations'
-          ? 'Bukti revokasi diperiksa.'
-          : 'Bukti lisensi diperiksa.',
+          ? tr('Bukti revokasi diperiksa.', 'Revocation proof checked.')
+          : tr('Bukti lisensi diperiksa.', 'License proof checked.'),
       )
     } catch (cause) {
-      setError(description(cause))
+      setError(description(cause, tr))
     } finally {
       setBusy(false)
     }
@@ -110,17 +118,24 @@ export default function LicensePage() {
   const claim = status?.claims
   return (
     <AdminLayout page="license">
-      <h1>Lisensi</h1>
-      {!secure && <p>Pengelolaan lisensi memerlukan HTTPS.</p>}
+      <h1>{tr('Lisensi', 'License')}</h1>
+      {!secure && (
+        <p>
+          {tr(
+            'Pengelolaan lisensi memerlukan HTTPS.',
+            'License management requires HTTPS.',
+          )}
+        </p>
+      )}
       {secure && !data && !error && !login && (
-        <p role="status">Memuat lisensi…</p>
+        <p role="status">{tr('Memuat lisensi…', 'Loading license…')}</p>
       )}
       {login && (
         <p>
           <a href="/masuk" className="account-link">
-            Masuk sebagai administrator
+            {tr('Masuk sebagai administrator', 'Sign in as administrator')}
           </a>{' '}
-          untuk mengelola lisensi.
+          {tr('untuk mengelola lisensi.', 'to manage licenses.')}
         </p>
       )}
       {error && (
@@ -136,52 +151,73 @@ export default function LicensePage() {
       {status && (
         <>
           <section className="settings-card">
-            <h2>{labels[status.status]}</h2>
+            <h2>{tr(...labels[status.status])}</h2>
             {claim && (
               <p>
-                {plans[claim.plan]} · Revisi {claim.revision}
+                {tr(...plans[claim.plan])} · {tr('Revisi', 'Revision')}{' '}
+                {claim.revision}
               </p>
             )}
             <p>
               {status.agent_count}
-              {claim && ` dari ${claim.max_agents}`} agent aktif
+              {claim &&
+                (lang === 'en'
+                  ? ` of ${claim.max_agents}`
+                  : ` dari ${claim.max_agents}`)}{' '}
+              {tr('agent aktif', 'active agents')}
             </p>
             {status.over_limit && (
               <p className="settings-notice">
-                Jumlah agent aktif melampaui kuota lisensi. Pendaftaran baru
-                dibatasi.
+                {tr(
+                  'Jumlah agent aktif melampaui kuota lisensi. Pendaftaran baru dibatasi.',
+                  'Active agents exceed the license quota. New registrations are limited.',
+                )}
               </p>
             )}
             {claim?.expires_at && (
-              <p>Berlaku hingga {formatDate(claim.expires_at)}</p>
+              <p>
+                {tr('Berlaku hingga', 'Valid until')}{' '}
+                {formatDate(claim.expires_at)}
+              </p>
             )}
             {claim && (
               <p>
-                Hak rilis pembaruan hingga {formatDate(claim.updates_until)}
+                {tr(
+                  'Hak rilis pembaruan hingga',
+                  'Update release entitlement until',
+                )}{' '}
+                {formatDate(claim.updates_until)}
               </p>
             )}
             {claim && claim.features.length > 0 && (
-              <p>Fitur {claim.features.join(', ')}</p>
+              <p>
+                {tr('Fitur', 'Features')} {claim.features.join(', ')}
+              </p>
             )}
             {status.clock_anomaly && (
               <p role="alert" className="settings-notice">
-                Jam pusat mundur. Pemeriksaan memakai waktu tertinggi yang
-                tercatat.
+                {tr(
+                  'Jam pusat mundur. Pemeriksaan memakai waktu tertinggi yang tercatat.',
+                  'The hub clock moved backwards. Checks use the highest recorded time.',
+                )}
               </p>
             )}
             {status.remote_failed && (
               <p className="settings-notice">
-                Layanan penerbit belum dapat dihubungi.
+                {tr(
+                  'Layanan penerbit belum dapat dihubungi.',
+                  'The issuer service cannot be reached yet.',
+                )}
               </p>
             )}
             {status.remote_success_at && (
               <p>
-                Pemeriksaan penerbit terakhir{' '}
+                {tr('Pemeriksaan penerbit terakhir', 'Last issuer check')}{' '}
                 {formatDate(status.remote_success_at)}
               </p>
             )}
             <p className="settings-values">
-              Fingerprint instalasi{' '}
+              {tr('Fingerprint instalasi', 'Installation fingerprint')}{' '}
               <code>{status.installation_public_key_hash}</code>
             </p>
             <button
@@ -190,23 +226,37 @@ export default function LicensePage() {
               onClick={() => {
                 void navigator.clipboard
                   .writeText(status.installation_public_key_hash)
-                  .then(() => setNotice('Fingerprint disalin.'))
+                  .then(() =>
+                    setNotice(
+                      tr('Fingerprint disalin.', 'Fingerprint copied.'),
+                    ),
+                  )
                   .catch(() =>
-                    setError('Salin fingerprint dari teks yang ditampilkan.'),
+                    setError(
+                      tr(
+                        'Salin fingerprint dari teks yang ditampilkan.',
+                        'Copy the fingerprint from the displayed text.',
+                      ),
+                    ),
                   )
               }}
             >
-              Salin fingerprint
+              {tr('Salin fingerprint', 'Copy fingerprint')}
             </button>
           </section>
           {!status.trust_configured && (
             <p className="settings-notice">
-              Konfigurasikan kunci publik penerbit sebelum mengaktifkan lisensi.
+              {tr(
+                'Konfigurasikan kunci publik penerbit sebelum mengaktifkan lisensi.',
+                'Configure the issuer public key before activating a license.',
+              )}
             </p>
           )}
           {status.trust_configured && (
             <section className="settings-card">
-              <h2>Aktivasi dan revokasi</h2>
+              <h2>
+                {tr('Aktivasi dan revokasi', 'Activation and revocation')}
+              </h2>
               <div className="settings-editor">
                 {status.online_configured && (
                   <form
@@ -214,7 +264,7 @@ export default function LicensePage() {
                     onSubmit={(event) => void submit(event, 'activate')}
                   >
                     <label>
-                      Kode aktivasi
+                      {tr('Kode aktivasi', 'Activation code')}
                       <input
                         type="password"
                         name="code"
@@ -229,7 +279,7 @@ export default function LicensePage() {
                       className="button button-primary"
                       disabled={busy}
                     >
-                      Aktifkan
+                      {tr('Aktifkan', 'Activate')}
                     </button>
                   </form>
                 )}
@@ -238,7 +288,7 @@ export default function LicensePage() {
                   onSubmit={(event) => void submit(event, 'import')}
                 >
                   <label>
-                    Berkas lisensi
+                    {tr('Berkas lisensi', 'License file')}
                     <input type="file" name="artifact" required />
                   </label>
                   <button
@@ -246,7 +296,7 @@ export default function LicensePage() {
                     className="button button-primary"
                     disabled={busy}
                   >
-                    Impor lisensi
+                    {tr('Impor lisensi', 'Import license')}
                   </button>
                 </form>
                 <form
@@ -254,7 +304,7 @@ export default function LicensePage() {
                   onSubmit={(event) => void submit(event, 'revocations')}
                 >
                   <label>
-                    Berkas revokasi
+                    {tr('Berkas revokasi', 'Revocation file')}
                     <input type="file" name="artifact" required />
                   </label>
                   <button
@@ -262,7 +312,7 @@ export default function LicensePage() {
                     className="button button-secondary"
                     disabled={busy}
                   >
-                    Periksa revokasi
+                    {tr('Periksa revokasi', 'Check revocation')}
                   </button>
                 </form>
               </div>
@@ -270,12 +320,12 @@ export default function LicensePage() {
           )}
           {status.reminders.length > 0 && (
             <section className="settings-card">
-              <h2>Pengingat masa berlaku</h2>
+              <h2>{tr('Pengingat masa berlaku', 'Expiry reminders')}</h2>
               <ul>
                 {status.reminders.map((reminder) => (
                   <li key={reminder.id}>
-                    Ambang {reminder.days} hari ·{' '}
-                    {formatDate(reminder.created_at)}
+                    {tr('Ambang', 'Threshold')} {reminder.days}{' '}
+                    {tr('hari', 'days')} · {formatDate(reminder.created_at)}
                   </li>
                 ))}
               </ul>

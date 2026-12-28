@@ -61,6 +61,8 @@ func ValidComponent(c agentlink.Component) bool {
 		return validNPMName(c.Name) && semver.MatchString(c.Version)
 	case "PyPI":
 		return pythonName.MatchString(c.Name) && c.Name == normalizedPythonName(c.Name) && pythonVersion.MatchString(c.Version)
+	case "Go":
+		return validGoModulePath(c.Name) && semver.MatchString(c.Version)
 	default:
 		return false
 	}
@@ -81,7 +83,7 @@ func ValidIssue(value string) bool { return slices.Contains(inventoryIssues, val
 
 func InputPath(relative string) bool {
 	name := path.Base(relative)
-	return slices.Contains([]string{"composer.json", "composer.lock", "installed.json", "package.json",
+	return slices.Contains([]string{"composer.json", "composer.lock", "installed.json", "go.mod", "package.json",
 		"package-lock.json", "npm-shrinkwrap.json", ".python-version", "pyproject.toml", "requirements.in",
 		"Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock", "yarn.lock", "pnpm-lock.yaml"}, name) ||
 		requirementsName(name) || (name == "METADATA" && strings.HasSuffix(path.Base(path.Dir(relative)), ".dist-info"))

@@ -538,3 +538,10 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 
 - Pengiriman webhook nyata melalui HTTPS ke `webhook.site` lulus: server pusat mengirim `POST` dengan `X-HeemalScan-Event: notification.test`, timestamp, delivery ID, dan tanda tangan `X-HeemalScan-Signature: sha256=...`; endpoint eksternal menerima payload 301 byte dan status pengiriman `sent`.
 - Pengiriman email nyata melalui `smtp.ethereal.email:587` dengan STARTTLS lulus (`sent`); pesan `[HeemalScan] Uji notifikasi HeemalScan` diterima di INBOX untuk penerima uji. Kredensial layanan uji eksternal bersifat sementara dan tidak disimpan di repository.
+
+## Validasi inventaris modul Go dan OSV Go 28 Desember 2026
+
+- Parser `go.mod` membaca dependency langsung dan `// indirect`, mendukung replace remote, serta menandai replace lokal dan versi tidak valid sebagai cakupan sebagian; uji unit Linux `internal/inventory` lulus.
+- Migrasi `0021_go_advisories.sql` lulus pengujian migrasi PostgreSQL (konkurensi, retry, constraint, backup/restore, dan deteksi drift checksum).
+- Sumber `osv-go` diuji daring dengan `TestOfficialOSVRefreshWithPostgres` dan mengaktifkan 10.292 rekaman advisori Go pada database uji.
+- Pemetaan OpenAPI diperbarui untuk ekosistem `Go` dan sumber `osv-go`; tipe klien dihasilkan ulang.

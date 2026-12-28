@@ -119,7 +119,7 @@ Burst/overflow coalesces events into directory markers that need reconciliation;
 
 ## Security boundaries
 
-The UI uses HttpOnly, Secure cookies, SameSite policy, CSRF protection for mutations, session expiry, and session revocation. Passwords are hashed with an adaptive password algorithm evaluated at the foundation stage; TOTP MFA and recovery codes are part of the MVP. The API enforces RBAC and target scope on the server, not just hiding buttons.
+The UI uses HttpOnly, Secure cookies, SameSite policy, CSRF protection for mutations, session expiry, and session revocation. Passwords are hashed with Argon2id; TOTP MFA and recovery codes are part of the MVP. The API enforces RBAC and target scope on the server, not just hiding buttons.
 
 Agents use mTLS with the installation CA and a unique identity. A separate agent listener serves enrollment and agent-related endpoints. Enrollment verifies the central server certificate before sending the token. Rotation preserves the agent identity and replaces the local key. The backend checks fingerprint, expiry, and revocation on every mTLS request. Re-enrollment uses an admin token and a new identity. See the [enrollment guide](AGENT-ENROLLMENT.md) for configuration and recovery.
 
@@ -131,7 +131,7 @@ Rule updates are validated data, not Go plugins or shell scripts that are downlo
 
 Advisory ingest uses a source allowlist and size/time limits; URLs in advisories are references, not instructions to be fetched or executed freely. Installer/update does not execute commands from advisory content.
 
-Default evidence contains relative paths, hashes, rule/advisory IDs, and a minimal redacted snippet. Content preview is escaped. Downloading quarantine files requires separate permission, attachment, audit, and is not open to viewers. Full secrets must not enter logs, notifications, or telemetry. Telemetry to the vendor is disabled by default.
+Default evidence contains relative paths, hashes, rule/advisory IDs, and a minimal redacted snippet. Content preview is escaped. Downloading quarantine files requires a separate permission and an audit entry, is served as an attachment, and is not open to viewers. Full secrets must not enter logs, notifications, or telemetry. Telemetry to the vendor is disabled by default.
 
 ## Licensing and trust boundaries
 

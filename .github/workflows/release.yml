@@ -110,7 +110,7 @@ jobs:
           printf '%s\n' "$APT_PRIVATE_KEY" | gpg --batch --homedir "$RUNNER_TEMP/apt-gnupg" --import
           node scripts/apt-repo.mjs --out "$RUNNER_TEMP/apt-site" --gpg-home "$RUNNER_TEMP/apt-gnupg" dist/deb dist/deb-arm64
           cp packaging/apt/heemalscan-archive-keyring.asc "$RUNNER_TEMP/apt-site/heemalscan-archive-keyring.asc"
-          install -m 0644 packaging/pages/index.html "$RUNNER_TEMP/apt-site/index.html"
+          cp -a packaging/pages/. "$RUNNER_TEMP/apt-site/"
           GNUPGHOME="$RUNNER_TEMP/apt-gnupg" gpg --batch --verify "$RUNNER_TEMP/apt-site/dists/stable/InRelease"
           install -d -m 0755 "$RUNNER_TEMP/apt-site/catalog"
           install -m 0644 "$RUNNER_TEMP/catalog/malware-hashes.hsupdate" "$RUNNER_TEMP/apt-site/catalog/heemalscan-malware-hashes.hsupdate"

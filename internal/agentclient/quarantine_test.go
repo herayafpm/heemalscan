@@ -3,8 +3,8 @@ package agentclient
 import (
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
 )
 
 func TestQuarantineRequiresExactTopLevelMalwareEvidence(t *testing.T) {

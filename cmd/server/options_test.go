@@ -17,12 +17,12 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/buildinfo"
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/uploads"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/uploads"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 func TestPrepareRejectsIncompleteConfiguration(t *testing.T) {

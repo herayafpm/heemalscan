@@ -8,10 +8,10 @@ import (
 	"slices"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 var observationReason = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)

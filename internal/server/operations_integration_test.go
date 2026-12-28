@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentclient"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agentclient"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/filepipe"
 )
 
 func exerciseOperations(t *testing.T, ctx context.Context, pool *pgxpool.Pool, admin, viewer, own, plain, other apiFixture, state agentclient.State, target string) {

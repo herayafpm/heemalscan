@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/detect"
 )
 
 func TestOCIArchiveFollowsVerifiedMultiPlatformIndex(t *testing.T) {

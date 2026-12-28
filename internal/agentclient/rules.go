@@ -11,8 +11,8 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/buildinfo"
-	"heemalscan.local/heemalscan/internal/updatepkg"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/updatepkg"
 )
 
 func (s *Spool) syncRules(ctx context.Context, state State, client *http.Client) error {

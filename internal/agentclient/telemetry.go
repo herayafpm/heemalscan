@@ -3,7 +3,7 @@ package agentclient
 import (
 	"context"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 // HealthSampler retains the previous CPU counters between consecutive heartbeats.

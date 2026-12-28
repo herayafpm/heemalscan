@@ -16,9 +16,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/notify"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/notify"
 )
 
 type receivedHook struct {

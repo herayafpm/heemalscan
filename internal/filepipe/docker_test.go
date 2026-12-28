@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/detect"
 )
 
 type imageFixtureEntry struct {

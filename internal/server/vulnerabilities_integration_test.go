@@ -12,10 +12,10 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/vulnerabilities"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/vulnerabilities"
 )
 
 func TestVulnerabilityMatchingOverHTTPSWithPostgres(t *testing.T) {

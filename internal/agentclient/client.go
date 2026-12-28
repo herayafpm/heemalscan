@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 type HTTPError struct {

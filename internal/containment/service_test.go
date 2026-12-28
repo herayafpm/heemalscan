@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/auth"
 )
 
 const (

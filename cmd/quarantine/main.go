@@ -9,8 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"heemalscan.local/heemalscan/internal/command"
-	"heemalscan.local/heemalscan/internal/quarantineipc"
+	"github.com/herayafpm/heemalscan/internal/command"
+	"github.com/herayafpm/heemalscan/internal/quarantineipc"
 )
 
 func main() {

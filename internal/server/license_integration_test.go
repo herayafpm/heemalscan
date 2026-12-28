@@ -16,12 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentclient"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/licensing/issuer"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agentclient"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/licensing/issuer"
 )
 
 type licenseFixture struct {

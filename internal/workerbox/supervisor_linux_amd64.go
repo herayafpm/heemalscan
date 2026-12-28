@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 const probeOK = "HEEMALSCAN_WORKER_OK\n"

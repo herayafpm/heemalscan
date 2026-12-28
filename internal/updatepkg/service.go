@@ -13,14 +13,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/versioncmp"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/versioncmp"
 )
 
 var (

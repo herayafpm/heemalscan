@@ -13,14 +13,14 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/vulnerabilities"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/targetpath"
-	"heemalscan.local/heemalscan/internal/vulnerabilities"
-	"heemalscan.local/heemalscan/internal/workerbox"
 )
 
 var (

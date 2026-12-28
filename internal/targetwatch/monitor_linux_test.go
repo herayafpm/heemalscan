@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 func TestLinuxEventsAndScope(t *testing.T) {

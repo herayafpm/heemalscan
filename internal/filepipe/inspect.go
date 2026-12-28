@@ -11,7 +11,7 @@ import (
 	"io"
 	"net/http"
 
-	"heemalscan.local/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/detect"
 )
 
 const MiB = 1 << 20

@@ -10,8 +10,8 @@ import (
 	"slices"
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 )
 
 func TestUbuntuInventoryRespectsOSReleaseAndWhiteouts(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"path"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 type issue string

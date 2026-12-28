@@ -13,8 +13,8 @@ import (
 	"syscall"
 
 	"filippo.io/age"
+	"github.com/herayafpm/heemalscan/internal/backup"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/backup"
 )
 
 func run(command string, args []string) error {

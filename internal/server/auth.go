@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/auth"
 )
 
 const sessionCookie = "__Host-heemalscan_session"

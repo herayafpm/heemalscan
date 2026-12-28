@@ -4,7 +4,7 @@ package contract
 import (
 	"time"
 
-	"heemalscan.local/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 )
 
 type ComponentState string

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 )
 
 const ubuntuOVALFixture = `<oval_definitions xmlns="http://oval.mitre.org/XMLSchema/oval-definitions-5" xmlns:i="http://oval.mitre.org/XMLSchema/oval-definitions-5#independent">

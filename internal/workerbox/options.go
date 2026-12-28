@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 var (

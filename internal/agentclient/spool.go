@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 	_ "modernc.org/sqlite"
 )
 

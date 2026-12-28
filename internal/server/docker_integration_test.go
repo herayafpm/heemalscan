@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
 )
 
 func imageArchiveFixture(t *testing.T, format string) []byte {

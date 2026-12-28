@@ -10,9 +10,9 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/auth"
 )
 
 const writeLock = int64(1766159302)

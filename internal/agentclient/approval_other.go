@@ -5,8 +5,8 @@ package agentclient
 import (
 	"context"
 
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 func ApproveTarget(context.Context, *Spool, State, string, string, workerbox.Options) error {

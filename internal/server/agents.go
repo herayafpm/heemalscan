@@ -8,14 +8,14 @@ import (
 	"strconv"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/containment"
-	"heemalscan.local/heemalscan/internal/jobs"
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/targets"
-	"heemalscan.local/heemalscan/internal/updatepkg"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/containment"
+	"github.com/herayafpm/heemalscan/internal/jobs"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/targets"
+	"github.com/herayafpm/heemalscan/internal/updatepkg"
 )
 
 type agentRoutes struct {

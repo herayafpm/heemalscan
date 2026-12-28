@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 // CollectTargetInventory runs the same scoped collector used by the watcher and queues the result.

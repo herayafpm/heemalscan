@@ -4,8 +4,8 @@ import (
 	"errors"
 	"os"
 
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 func openStorage(path string) (*storage, error) {

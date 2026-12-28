@@ -7,9 +7,9 @@ import (
 	"io"
 	"os"
 
-	"heemalscan.local/heemalscan/internal/command"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/command"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 func main() {

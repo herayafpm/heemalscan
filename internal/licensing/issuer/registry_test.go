@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 func TestSellerLifecycleAndKeyRotation(t *testing.T) {

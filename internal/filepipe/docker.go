@@ -12,7 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 )
 
 const (

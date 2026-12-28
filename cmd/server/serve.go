@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/maintenance"
-	"heemalscan.local/heemalscan/internal/server"
-	"heemalscan.local/heemalscan/web"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/maintenance"
+	"github.com/herayafpm/heemalscan/internal/server"
+	"github.com/herayafpm/heemalscan/web"
 )
 
 type workers struct {

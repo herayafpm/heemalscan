@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentclient"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/config"
+	"github.com/herayafpm/heemalscan/internal/jobs"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agentclient"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/config"
-	"heemalscan.local/heemalscan/internal/jobs"
 )
 
 func exerciseJobs(t *testing.T, ctx context.Context, db *pgxpool.Pool, drop *atomic.Bool, work string, state agentclient.State,

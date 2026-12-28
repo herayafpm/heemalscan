@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agentlink"
 )
 
 func exerciseComponentInventory(t *testing.T, ctx context.Context, db *pgxpool.Pool, admin, viewer, own, plain, other apiFixture, target string) {

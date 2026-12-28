@@ -20,10 +20,10 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/config"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/config"
 )
 
 const fixturePassword = "fixture-only passphrase 26"

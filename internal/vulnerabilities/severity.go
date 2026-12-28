@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/advisories"
 )
 
 func severityOrder(value string) int {

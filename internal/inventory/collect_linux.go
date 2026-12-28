@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/targetwatch"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/targetpath"
-	"heemalscan.local/heemalscan/internal/targetwatch"
 )
 
 const (

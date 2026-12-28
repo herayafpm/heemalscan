@@ -13,10 +13,10 @@ import (
 	"sync"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/buildinfo"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/updatepkg"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/updatepkg"
 )
 
 // Katalog signature disimpan sebagai amplop bertanda tangan di direktori identitas, bukan di SQLite,

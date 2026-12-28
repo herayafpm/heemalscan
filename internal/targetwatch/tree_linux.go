@@ -8,7 +8,7 @@ import (
 	"os"
 	"path"
 
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 const maxTreeEntries = 200000

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 const testAgentID = "00000000-0000-4000-8000-000000000001"

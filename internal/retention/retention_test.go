@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/herayafpm/heemalscan/internal/config"
 	"github.com/jackc/pgx/v5/pgconn"
-	"heemalscan.local/heemalscan/internal/config"
 )
 
 type fakeSettings struct {

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 const maxEvidencePath = 512

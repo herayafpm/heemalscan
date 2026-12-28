@@ -127,7 +127,7 @@ function buildGo(linux, issuer = false) {
         'build',
         '-trimpath',
         '-ldflags',
-        `-s -w -X heemalscan.local/heemalscan/internal/buildinfo.Version=${version} -X heemalscan.local/heemalscan/internal/buildinfo.Commit=${commit}`,
+        `-s -w -X github.com/herayafpm/heemalscan/internal/buildinfo.Version=${version} -X github.com/herayafpm/heemalscan/internal/buildinfo.Commit=${commit}`,
         '-o',
         output,
         `./cmd/${component}`,

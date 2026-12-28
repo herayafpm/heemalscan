@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/updatepkg"
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/updatepkg"
 )
 
 func registerUpdatePackages(mux *http.ServeMux, authentication *auth.Service, updates *updatepkg.Service) {

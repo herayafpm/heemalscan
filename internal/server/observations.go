@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agents"
 )
 
 func (a agentRoutes) findings(w http.ResponseWriter, r *http.Request) {

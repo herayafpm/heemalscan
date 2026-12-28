@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/inventory"
 )
 
 const maxImageMatches = 16

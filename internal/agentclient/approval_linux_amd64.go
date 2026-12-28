@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/targetpath"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 type approval struct {

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/filepipe"
 )
 
 const uploadRecord = `u.id::text,u.target_id::text,u.filename,u.size_bytes,encode(u.sha256,'hex'),j.status,

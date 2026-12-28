@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 func registerLicenses(mux *http.ServeMux, authentication *auth.Service, service *licensing.Customer) {

@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/targetpath"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 //go:embed testdata/detection-corpus.json

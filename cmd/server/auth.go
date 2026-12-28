@@ -10,8 +10,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/auth"
 )
 
 // newAuthService juga mengembalikan salinan kunci instalasi untuk layanan yang menurunkan kunci

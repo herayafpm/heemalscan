@@ -18,7 +18,7 @@ if [[ -z ${HEEMALSCAN_FIXTURE_BINARIES:-} ]]; then
         for component in server agent backup upgrade; do
             if [[ "$version" == 2 && "$component" != server ]]; then continue; fi
             CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath \
-                -ldflags "-s -w -X heemalscan.local/heemalscan/internal/buildinfo.Version=0.1.$version-dev" \
+                -ldflags "-s -w -X github.com/herayafpm/heemalscan/internal/buildinfo.Version=0.1.$version-dev" \
                 -o "$fixture_binaries/$component-$version" "./cmd/$component"
         done
     done

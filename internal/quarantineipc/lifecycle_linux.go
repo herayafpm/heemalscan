@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 type lifecycle struct {

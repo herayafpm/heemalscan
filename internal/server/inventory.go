@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/auth"
 )
 
 func (a agentRoutes) readInventory(w http.ResponseWriter, r *http.Request) {

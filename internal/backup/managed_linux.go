@@ -17,12 +17,12 @@ import (
 	"time"
 
 	"filippo.io/age"
+	"github.com/herayafpm/heemalscan/internal/agentclient"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/quarantineipc"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/agentclient"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/buildinfo"
-	"heemalscan.local/heemalscan/internal/quarantineipc"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 type Managed struct {

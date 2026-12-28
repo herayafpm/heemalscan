@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 )
 
 func TestStatusContractJSON(t *testing.T) {

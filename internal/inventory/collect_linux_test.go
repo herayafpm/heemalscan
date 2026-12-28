@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 func TestProjectInventorySeparatesExactEvidence(t *testing.T) {

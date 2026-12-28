@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"heemalscan.local/heemalscan/internal/sigcatalog"
+	"github.com/herayafpm/heemalscan/internal/sigcatalog"
 )
 
 // runCatalog mengelola registri sumber hash dan menyusun katalog HSSIG1 untuk dikemas.

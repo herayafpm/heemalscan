@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/advisories"
 )
 
 func TestAdvisoryApplicability(t *testing.T) {

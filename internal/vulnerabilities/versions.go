@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/inventory"
-	"heemalscan.local/heemalscan/internal/versioncmp"
+	"github.com/herayafpm/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/versioncmp"
 )
 
 type compareVersion func(string, string) (int, bool)

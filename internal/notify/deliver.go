@@ -25,10 +25,10 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/buildinfo"
 )
 
 // sendError membawa kode singkat tanpa rahasia untuk disimpan di riwayat pengiriman.

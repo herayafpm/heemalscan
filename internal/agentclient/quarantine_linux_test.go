@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/quarantineipc"
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/quarantineipc"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 func TestQuarantineJournalsBeforeDispatchAndRecoversLostReply(t *testing.T) {

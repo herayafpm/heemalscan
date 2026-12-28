@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 func (f fixture) lifecycle(operation string) Request {

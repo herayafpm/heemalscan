@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/uploads"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/uploads"
 )
 
 type uploadRoutes struct {

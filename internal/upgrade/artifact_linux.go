@@ -17,11 +17,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/schemaplan"
+	"github.com/herayafpm/heemalscan/internal/updatepkg"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/schemaplan"
-	"heemalscan.local/heemalscan/internal/updatepkg"
 )
 
 type Release struct {

@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 const maxWatches = 8192

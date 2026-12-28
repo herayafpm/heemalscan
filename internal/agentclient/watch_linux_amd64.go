@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/inventory"
-	"heemalscan.local/heemalscan/internal/targetwatch"
+	"github.com/herayafpm/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/targetwatch"
 )
 
 const policyPoll = 30 * time.Second

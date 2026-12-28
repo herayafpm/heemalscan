@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
 )
 
 func TestObservationSchemaPreservesV2Queue(t *testing.T) {

@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/upgrade"
+	"github.com/herayafpm/heemalscan/internal/upgrade"
 )
 
 func run(args []string) error {

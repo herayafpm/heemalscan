@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/maintenance"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/buildinfo"
-	"heemalscan.local/heemalscan/internal/maintenance"
 )
 
 type Host struct {

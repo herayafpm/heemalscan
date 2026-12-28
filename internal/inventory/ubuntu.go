@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/versioncmp"
+	"github.com/herayafpm/heemalscan/internal/versioncmp"
 )
 
 const Ubuntu2604 = "Ubuntu:26.04:LTS"

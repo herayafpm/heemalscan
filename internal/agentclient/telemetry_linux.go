@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/agentlink"
 )
 
 func (s *HealthSampler) sampleHost(path string) agentlink.AgentMetrics {

@@ -10,8 +10,8 @@ import (
 	"os/signal"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 )
 
 func main() {

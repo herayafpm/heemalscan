@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 func TestMultipleLocalLeases(t *testing.T) {

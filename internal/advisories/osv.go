@@ -16,7 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"heemalscan.local/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 )
 
 const maxArchiveBytes = 64 << 20

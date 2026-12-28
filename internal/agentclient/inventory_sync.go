@@ -7,7 +7,7 @@ import (
 	"errors"
 	"net/http"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 func (s *Spool) saveInventory(ctx context.Context, target string, report agentlink.InventoryReport) error {

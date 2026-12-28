@@ -7,8 +7,8 @@ import (
 	"io"
 	"strings"
 
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 // BackupVault holds the helper's exclusive lock while exporting closed journals and their verified blobs.

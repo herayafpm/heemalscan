@@ -3,8 +3,8 @@ package vulnerabilities
 import (
 	"testing"
 
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 func TestGuideAndVerificationRequireExplicitFix(t *testing.T) {

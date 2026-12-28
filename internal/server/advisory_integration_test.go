@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/advisories"
 )
 
 func exerciseAdvisoryAPI(t *testing.T, ctx context.Context, admin, viewer apiFixture, csrf, viewerCSRF string, private ed25519.PrivateKey) {

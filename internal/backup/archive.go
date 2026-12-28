@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"filippo.io/age"
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 const maxEntries = 32768

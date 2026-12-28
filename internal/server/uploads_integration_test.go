@@ -24,15 +24,15 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/jobs"
+	"github.com/herayafpm/heemalscan/internal/uploads"
+	"github.com/herayafpm/heemalscan/internal/vulnerabilities"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/inventory"
-	"heemalscan.local/heemalscan/internal/jobs"
-	"heemalscan.local/heemalscan/internal/uploads"
-	"heemalscan.local/heemalscan/internal/vulnerabilities"
-	"heemalscan.local/heemalscan/internal/workerbox"
 )
 
 func TestDashboardUploadsOverHTTPSWithPostgres(t *testing.T) {

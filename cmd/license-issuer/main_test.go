@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/licensing/issuer"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/licensing/issuer"
 )
 
 func TestIssuerRecoversCommittedOutput(t *testing.T) {

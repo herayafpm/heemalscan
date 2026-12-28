@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/inventory"
-	"heemalscan.local/heemalscan/internal/versioncmp"
+	"github.com/herayafpm/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/versioncmp"
 )
 
 const ubuntuSource = "ubuntu-2604-oci"

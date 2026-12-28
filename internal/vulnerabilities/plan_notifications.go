@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/auth"
 )
 
 // Notify the active owner with target access, or active administrators when unassigned.

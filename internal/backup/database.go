@@ -12,8 +12,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/herayafpm/heemalscan/internal/agents"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agents"
 )
 
 var databaseName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$`)

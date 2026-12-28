@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/vulnerabilities"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/vulnerabilities"
 )
 
 func registerVulnerabilities(mux *http.ServeMux, service *auth.Service, matches *vulnerabilities.Service) {

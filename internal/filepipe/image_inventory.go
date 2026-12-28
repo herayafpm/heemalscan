@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 )
 
 const maxImageMetadataFile = 512 * 1024

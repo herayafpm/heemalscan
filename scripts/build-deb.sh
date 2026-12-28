@@ -80,7 +80,7 @@ Version: $debian_version
 Architecture: amd64
 Section: admin
 Priority: optional
-Maintainer: HeemalScan <support@heemalscan.local>
+Maintainer: HeemalScan <49826694+herayafpm@users.noreply.github.com>
 Depends: $depends
 Installed-Size: $size
 Description: $description

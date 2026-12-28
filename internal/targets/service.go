@@ -11,13 +11,13 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/config"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/config"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 var ErrInvalid = errors.New("invalid target")

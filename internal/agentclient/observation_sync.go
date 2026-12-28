@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
 )
 
 func observationMetadata(path string, at time.Time, result filepipe.Result) agentlink.FileObservation {

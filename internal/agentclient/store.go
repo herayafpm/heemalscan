@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 const stateFile = "identity.json"

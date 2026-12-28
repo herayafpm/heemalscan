@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/advisories"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/advisories"
 )
 
 const candidateLimit = 2500

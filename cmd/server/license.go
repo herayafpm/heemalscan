@@ -10,9 +10,9 @@ import (
 	"os"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/licensing"
 )
 
 type offlineLicense struct {

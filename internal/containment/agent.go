@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 func (s *Service) Report(ctx context.Context, agent, correlation string, in agentlink.QuarantineInventory) error {

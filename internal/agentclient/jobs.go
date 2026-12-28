@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 func stateClient(state State) (*http.Client, error) {

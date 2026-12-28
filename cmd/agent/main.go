@@ -19,15 +19,15 @@ import (
 	"syscall"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentclient"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/buildinfo"
-	"heemalscan.local/heemalscan/internal/command"
-	"heemalscan.local/heemalscan/internal/licensing"
-	"heemalscan.local/heemalscan/internal/maintenance"
-	"heemalscan.local/heemalscan/internal/targetpath"
-	"heemalscan.local/heemalscan/internal/updatepkg"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/agentclient"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/command"
+	"github.com/herayafpm/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/maintenance"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/updatepkg"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 func main() {

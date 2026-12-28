@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"heemalscan.local/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 )
 
 func main() {

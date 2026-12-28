@@ -6,7 +6,7 @@ import (
 	"errors"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 )
 
 func (s *Spool) Schedule(ctx context.Context, target, profile string, minutes int, now time.Time) error {

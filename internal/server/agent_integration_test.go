@@ -27,17 +27,17 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentclient"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/agents"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/config"
+	"github.com/herayafpm/heemalscan/internal/containment"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/jobs"
+	"github.com/herayafpm/heemalscan/internal/targets"
+	"github.com/herayafpm/heemalscan/internal/updatepkg"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agentclient"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/agents"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/config"
-	"heemalscan.local/heemalscan/internal/containment"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/jobs"
-	"heemalscan.local/heemalscan/internal/targets"
-	"heemalscan.local/heemalscan/internal/updatepkg"
 )
 
 func TestAgentIdentityOverHTTPSWithPostgres(t *testing.T) {

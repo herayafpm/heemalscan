@@ -5,8 +5,8 @@ import (
 	"errors"
 	"net/http"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/quarantineipc"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/quarantineipc"
 )
 
 func whitelistAllowed(ctx context.Context, state State, target, hash string) (bool, error) {

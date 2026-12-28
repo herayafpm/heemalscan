@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 func (s *State) acceptEntitlement(proof *agentlink.Entitlement, now time.Time) error {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 func nextClaims(in Change, event Event, previous licensing.Claims, now time.Time) (licensing.Claims, error) {

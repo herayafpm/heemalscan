@@ -25,7 +25,7 @@ import (
 	"time"
 
 	"filippo.io/age"
-	"heemalscan.local/heemalscan/internal/schemaplan"
+	"github.com/herayafpm/heemalscan/internal/schemaplan"
 )
 
 func TestForRoleAndHostPaths(t *testing.T) {

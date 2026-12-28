@@ -9,9 +9,9 @@ import (
 	"errors"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/auth"
 )
 
 const Unlicensed Status = "unlicensed"

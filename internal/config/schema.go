@@ -11,7 +11,7 @@ import (
 	"time"
 	_ "time/tzdata"
 
-	defaults "heemalscan.local/heemalscan/config"
+	defaults "github.com/herayafpm/heemalscan/config"
 )
 
 type Scope string

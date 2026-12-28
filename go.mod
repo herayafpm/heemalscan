@@ -1,4 +1,4 @@
-module heemalscan.local/heemalscan
+module github.com/herayafpm/heemalscan
 
 go 1.27.0
 

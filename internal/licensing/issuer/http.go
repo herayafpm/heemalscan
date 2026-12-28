@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 func Handler(registry *Registry) http.Handler {

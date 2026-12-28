@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/config"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/config"
 )
 
 type configurationRoutes struct {

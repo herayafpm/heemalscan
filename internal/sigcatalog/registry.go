@@ -21,7 +21,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"heemalscan.local/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/detect"
 )
 
 const (

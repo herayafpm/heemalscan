@@ -15,9 +15,9 @@ import (
 	"regexp"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/versioncmp"
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/versioncmp"
 )
 
 const Magic = "HSUPD1\n"

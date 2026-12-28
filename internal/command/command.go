@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"io"
 
-	"heemalscan.local/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 )
 
 // RunUnavailable never pretends to start a service or perform a security action.

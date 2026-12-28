@@ -13,9 +13,9 @@ import (
 	"strings"
 
 	"filippo.io/age"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"golang.org/x/sys/unix"
-	"heemalscan.local/heemalscan/internal/buildinfo"
-	"heemalscan.local/heemalscan/internal/targetpath"
 )
 
 func checkSQLite(ctx context.Context, root int, expected string) error {

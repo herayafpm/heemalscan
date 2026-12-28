@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/auth"
 )
 
 func (s *Customer) Activate(ctx context.Context, actor auth.Principal, correlation, code string) (CustomerStatus, error) {

@@ -10,9 +10,9 @@ import (
 	"os"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/backup"
+	"github.com/herayafpm/heemalscan/internal/config"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/backup"
-	"heemalscan.local/heemalscan/internal/config"
 )
 
 func printSettings(args []string) error {

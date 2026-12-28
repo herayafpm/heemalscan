@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/notify"
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/notify"
 )
 
 type versionInput struct {

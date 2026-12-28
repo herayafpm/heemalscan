@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/agentclient"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/containment"
+	"github.com/herayafpm/heemalscan/internal/quarantineipc"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/agentclient"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/containment"
-	"heemalscan.local/heemalscan/internal/quarantineipc"
-	"heemalscan.local/heemalscan/internal/workerbox"
 )
 
 func exerciseContainment(t *testing.T, ctx context.Context, pool *pgxpool.Pool, admin, viewer, agent, other apiFixture, csrf, viewerCSRF, target, otherTarget string) {

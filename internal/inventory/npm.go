@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"heemalscan.local/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/targetpath"
 )
 
 type npmManifest struct {

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"heemalscan.local/heemalscan/internal/contract"
+	"github.com/herayafpm/heemalscan/internal/contract"
 )
 
 func TestRoutingAndReadiness(t *testing.T) {

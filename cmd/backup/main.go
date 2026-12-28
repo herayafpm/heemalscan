@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"filippo.io/age"
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/backup"
-	"heemalscan.local/heemalscan/internal/buildinfo"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/backup"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 )
 
 func main() {

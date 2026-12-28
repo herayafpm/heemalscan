@@ -4,9 +4,9 @@ import (
 	"regexp"
 	"slices"
 
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/inventory"
-	"heemalscan.local/heemalscan/internal/versioncmp"
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/inventory"
+	"github.com/herayafpm/heemalscan/internal/versioncmp"
 )
 
 var stableRelease = regexp.MustCompile(`(?i)^v?(?:[0-9]+!)?[0-9]+(?:\.[0-9]+)*$`)

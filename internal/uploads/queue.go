@@ -7,11 +7,11 @@ import (
 	"errors"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/detect"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/vulnerabilities"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/detect"
-	"heemalscan.local/heemalscan/internal/filepipe"
-	"heemalscan.local/heemalscan/internal/vulnerabilities"
-	"heemalscan.local/heemalscan/internal/workerbox"
 )
 
 type lease struct {

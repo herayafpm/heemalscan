@@ -8,7 +8,7 @@ import (
 	"errors"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 const activationSchema = `

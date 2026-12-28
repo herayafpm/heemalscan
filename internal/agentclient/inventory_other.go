@@ -5,8 +5,8 @@ package agentclient
 import (
 	"context"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/workerbox"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
 func CollectTargetInventory(context.Context, *Spool, State, string, workerbox.Options) (agentlink.InventoryReport, error) {

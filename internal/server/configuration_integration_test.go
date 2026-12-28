@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/backup"
+	"github.com/herayafpm/heemalscan/internal/config"
+	"github.com/herayafpm/heemalscan/internal/retention"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"heemalscan.local/heemalscan/internal/auth"
-	"heemalscan.local/heemalscan/internal/backup"
-	"heemalscan.local/heemalscan/internal/config"
-	"heemalscan.local/heemalscan/internal/retention"
 )
 
 const configurationPath = "/api/v1/configuration/"

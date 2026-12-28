@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"github.com/jackc/pgx/v5"
-	"heemalscan.local/heemalscan/internal/agentlink"
 )
 
 // WorkerLimits is an internal projection of the effective settings for one assigned agent.

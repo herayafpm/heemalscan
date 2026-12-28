@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/advisories"
-	"heemalscan.local/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/auth"
 )
 
 func registerAdvisories(mux *http.ServeMux, service *auth.Service, updates *advisories.Service) {

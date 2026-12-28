@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"heemalscan.local/heemalscan/internal/licensing"
+	"github.com/herayafpm/heemalscan/internal/licensing"
 )
 
 func TestActivationCodeAndChallengeAreBound(t *testing.T) {

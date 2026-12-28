@@ -6,8 +6,8 @@ import (
 	"context"
 	"os"
 
-	"heemalscan.local/heemalscan/internal/agentlink"
-	"heemalscan.local/heemalscan/internal/filepipe"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/filepipe"
 )
 
 func InventoryWorker() error { return ErrUnavailable }

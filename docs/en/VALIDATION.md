@@ -1,0 +1,518 @@
+# HeemalScan Validation
+
+> [Bahasa Indonesia](../VALIDATION.md) | **English**
+
+> Note: the opening sections of this document record the HS001 foundation validation (27 November 2026) and its limits at that time. Current implementation status and later validation evidence are in the following sections, especially [Local re-validation 26 December 2026](#local-re-validation-26-december-2026) and the [README overview](../README.md).
+
+Date: 27 November 2026. Scope: HS001, version 0.1.0-dev. These results do not state that the scanner, quarantine, authentication, database, or license is already available.
+
+## Checks already performed
+
+| Check | Result |
+| --- | --- |
+| npm ci from package-lock.json | Passed; 164 packages installed, npm audit reported 0 vulnerabilities at the time of the check |
+| React/TypeScript/Vite build | Passed; static assets are embedded in the Go server executable |
+| Source/config build formatting | Passed gofmt and Prettier |
+| Lint and types | Passed go vet, ESLint, and TypeScript |
+| Go unit tests | Passed for server and command packages |
+| Native Windows amd64 build | Six executables were successfully built |
+| HTTP smoke test of native binary | Dashboard, JS assets, status API, liveness, readiness 503, setup route, and 404 passed |
+| Linux amd64 build | Six executables were successfully built with CGO_ENABLED=0 |
+| Limited Linux execution | Agent/server --version succeeded on Ubuntu 24.04.5 WSL; agent operations that are not yet available were rejected with exit 2 |
+| Local browser | Summary, installation readiness navigation, and status update button work |
+| Small viewport | Summary/readiness page was checked at 390 px width; no horizontal overflow was found |
+| Browser console | No errors/warnings were recorded in the checked flows |
+| Private key blocks in source | Pattern search found no private key blocks |
+
+Unit tests verify the difference between active/not-ready status, rejection of non-loopback binding, missing assets/endpoints, security headers, and rejection of executable operations that are not yet implemented. The Go scope is intentionally only cmd, internal, and web; Go packages belonging to the node_modules dependency are not executed.
+
+The build produces SHA256SUMS and THIRD-PARTY-NOTICES.txt. Checksums are not an issuer signature. A dependency audit is not proof that the entire application is free of vulnerabilities.
+
+## Validation limits
+
+The items below describe the state when the HS001 foundation was validated. Validation sections for subsequent stages replace most of these items.
+
+- Fresh Ubuntu Server 26.04 amd64 only became available as of HS022 (WSL and a KVM VM with Ubuntu 26.04.1); the Ubuntu 24.04 WSL result at the foundation stage does not replace that gate.
+- The GitHub Actions workflow (actions pinned to commits) has run in the private repository since 1 December 2026. The `build-and-test` job (including the race detector) and `database` passed starting from commit `151a2c8`; earlier runs did not start due to the Actions budget limit. CI uses Ubuntu 24.04 runners and PostgreSQL 16, while later-stage validation uses Ubuntu 26.04 and PostgreSQL 18, so CI does not replace the Ubuntu 26.04 gate.
+- Readiness 503 until PostgreSQL and the queue are configured applies only in database-less mode; since HS006 readiness is 200 when both are available.
+- False positive measurements and scanner benchmarks are recorded in HS025 through HS027.
+
+## Schema and contract validation HS002
+
+Date 28 November 2026. Database testing used PostgreSQL 16.16 in a temporary container on WSL.
+
+| Check | Result |
+| --- | --- |
+| Empty PostgreSQL, concurrent migration, and repetition | One migration was applied. Another process verified the history. |
+| Constraints and retention | The database rejects cross-target relations, terminal status without a completion time, and duplicate IDs. Scan history deletion retains finding evidence. |
+| Backup and restore | `pg_dump` and `pg_restore` restored the schema and fixture data. The runner accepted the history from the restore. |
+| Checksum drift | The runner rejects migration history that was altered in the restored copy. |
+| OpenAPI and build | Dashboard types are generated from the contract. `npm run check` checks types, formatting, lint, unit tests, and the HTTP smoke test. |
+| HTTP error responses | Wrong methods on active endpoints receive 405. Operations that are still planned receive 404. Both include a correlation ID. |
+
+## Authentication validation HS003
+
+Integration testing used temporary PostgreSQL 16.16 and an HTTPS server with a fixture certificate trusted by the test client.
+
+| Check | Result |
+| --- | --- |
+| Admin setup | The token is used once. Subsequent bootstrap issuance is rejected once the account has been created. |
+| MFA and sessions | A password only creates a challenge. The cookie is issued after MFA. TOTP and recovery codes that have already been used are rejected. |
+| Transport, CSRF, and rate limiting | HTTP, different origins, mutations without CSRF, challenges reaching the limit, and attempts exceeding the quota are rejected. |
+| Access rights | A viewer only reads assigned targets. An operator requires the right permissions. Grant revocation takes effect on the next request. |
+| Logout | Reusing a revoked cookie returns 401. |
+| Database | Migrations 0001 and 0002, repetition, backup/restore, and checksum checks passed. |
+
+Account forms use HTTPS and a configured PostgreSQL. Central readiness remains 503 while the queue is not yet available. Ubuntu Server 26.04 runtime validation remains at the release gate.
+
+## Configuration validation HS004
+
+Integration testing over HTTPS used temporary PostgreSQL 16.16.
+
+| Check | Result |
+| --- | --- |
+| Inheritance | Global, agent, target, and fallback to inherited values work. |
+| Validation | Value limits, path traversal, wrong scope, security/license changes, and global combinations that break agent overrides are rejected. |
+| Revisions | Concurrent changes to the same version produce one save and one conflict. Saving the same value retains the revision number. |
+| Audit | Admin ID and correlation match the response. Numerical effective values are recorded, private paths are masked, and the cursor continues the history. |
+| Backup | A destination can be saved with a pending verification status. An activation request is rejected. |
+| Migration | Applying, repeating, backup/restore of the test database, and checksum checks cover migration 0003. |
+
+`npm run check` and the Linux amd64 build passed. The smoke test serves the settings page from the Windows binary. The backup verification in the table above concerns configuration status and restoration of the fixture database. The backup service and agent application of settings follow in the related stages.
+
+## Agent identity validation HS005
+
+Testing used the Linux amd64 executable, HTTPS with a fixture certificate, and temporary PostgreSQL 16.16.
+
+| Check | Result |
+| --- | --- |
+| Central startup | The binary opens two separate HTTPS listeners. Dashboard pages are not available on the agent listener, and agent access without a certificate is rejected. |
+| Enrollment | The CLI enrolls successfully and sends a heartbeat. The server rejects used or expired tokens. An invalid CSR does not consume the token. |
+| Transport verification | The client does not send the token when the central certificate is not trusted. TLS rejects an expired agent certificate. |
+| Access rights and revocation | The agent only reads related targets. Revocation rejects both old and new certificates. Re-enrollment uses a new identity. |
+| Rotation | A retry after a lost response obtains the same replacement certificate and keeps the ID and local sequence. |
+| Storage and audit | Identity files are private, the lock rejects a second process, and the audit contains no tokens or CSRs. |
+| Migration and build | Migration 0004, repetition, fixture backup/restore, `npm run check`, and the Linux amd64 build passed. |
+
+The job queue and policy synchronization do not run yet. Ubuntu Server 26.04 runtime validation remains at the release gate.
+
+## Queue validation HS006
+
+Testing used temporary PostgreSQL 16.16, an HTTPS listener, agent SQLite, and the Linux amd64 executable.
+
+| Check | Result |
+| --- | --- |
+| Queue and scope | A repeated request uses the same job. Another agent cannot claim or report progress for a job outside its scope. |
+| Cancellation | The status remains running when cancellation is requested and changes after agent confirmation. |
+| Central restart | The server process is forcibly stopped. The replacement process reads PostgreSQL and reconciles expired leases. |
+| Agent restart and results | After a central response is lost, a new CLI process resends the result from SQLite. The center acknowledges the result without creating duplicate actions. |
+| Old attempts | A retry obtains a new lease. Events from the old attempt are acknowledged as stale and do not overwrite the active attempt. |
+| Offline schedule | The slot is stored when the connection fails. Simulating a write failure on a new schedule still allows sending old results. |
+| Result ordering | The center accepts out-of-order events, recognizes redelivery, and rejects payload conflicts. |
+| Migration and build | Migration 0005, repetition, fixture backup/restore, `npm run check`, and the Linux amd64 build passed. |
+
+The test result uses status `scanner_unavailable` for jobs that require the scan engine. Ubuntu Server 26.04 runtime validation is at the release gate.
+
+## Target, sandbox, and pipeline validation HS007-HS008
+
+Runtime testing used Linux amd64 on Ubuntu 24.04 WSL and temporary PostgreSQL 16. `npm run check` and `npm run build:linux` passed.
+
+| Check | Result |
+| --- | --- |
+| Target approval | The center enforces sessions and CSRF for admins and mTLS for agents. Other agents and certificates that are not sent are rejected. The target waits until approval succeeds. |
+| Version and identity | Approval attempts with a different path are rejected. The agent rejects a directory replaced at the same path. Disabling a target increments the version and requests cancellation of related jobs. |
+| Sandbox | A separate worker UID can open the allowed directory. Reads through symlinks outside scope, writes to the target, and internet socket creation are rejected. |
+| Process limits | OOM, timeout, disk reserve, and directory permission tests produce distinct failures. The controller can still run workers after OOM and timeout. |
+| Local helper | Allowed UIDs can inspect regular file metadata. Other peers, move operations, foreign targets, traversal, symlinks, hard links, FIFOs, and oversized packets are rejected. |
+| File pipeline | PHP and ZIP hashes are consistent through the agent CLI and the actual worker. Stream tests cover 100 MiB minus one byte, exactly 100 MiB, and 100 MiB plus one byte. |
+| Archive pipeline | ZIP, TAR, and nested GZIP pass. Tests cover expansion limits, count, depth, multiple GZIP members, dangerous paths, encrypted archives, special entries, unsupported formats, and bad CRC. |
+| PostgreSQL | Concurrent migration, repetition, constraints, fixture backup/restore, and drift rejection pass through migration 0006. |
+
+Kernel sandbox tests are enabled with `HEEMALSCAN_TEST_CGROUP_PARENT` pointing to a separate cgroup v2 test subtree. Helper tests require `HEEMALSCAN_TEST_PRIVILEGED_LINUX=1` and root UID on the test host. To test the full CLI with PostgreSQL, add `HEEMALSCAN_TEST_AGENT_BIN` and `HEEMALSCAN_TEST_WORKER_BIN` pointing to Linux binaries from the same build. Build the worker with `CGO_ENABLED=0` for whole-Go-thread restriction.
+
+Runtime testing on Ubuntu Server 26.04 amd64 is still a release gate.
+
+## Rule engine validation HS009
+
+| Check | Result |
+| --- | --- |
+| Language rules | Positive and negative fixtures pass for PHP, JavaScript, TypeScript, and Python. A single signal without its counterpart does not trigger a pattern rule. |
+| Package compilation | The validator accepts baseline `1.0.0`. Wrong schema versions, duplicate IDs, invalid regexps, and too-weak quarantine policies are rejected. |
+| Signatures and actions | Fixture hashes match exactly. Signatures allowed as candidates require high confidence. Obfuscation produces review. |
+| Secrets and report limits | Credential values and ZIP entry names do not appear in JSON. Heavier findings are retained when output reaches 12 findings. |
+| Coverage | Binary content, unsupported languages, and long lines produce analysis statuses explaining which parts were skipped. |
+| CLI path | The Linux worker inspects PHP fixtures and ZIP entries inside the sandbox. Repetition produces identical JSON. mTLS and PostgreSQL 16 integration passed on WSL. |
+| Build | `npm run check` and `npm run build:linux` passed. |
+
+Detection and false positive benchmarks on the project corpus are still a release gate. Ubuntu Server 26.04 amd64 runtime testing is still open.
+
+## Autoscan validation HS010
+
+| Check | Result |
+| --- | --- |
+| Initial scan and subdirectories | The Linux agent enrolls via mTLS, opens an approved active target, and stores initial observations. Files in new subdirectories are detected. |
+| Progressive upload | A file remains pending longer than the stability delay while a write descriptor is still open. After it is closed, the result contains the SHA-256 of the complete content. |
+| Rename and delete | A rename from outside the target triggers inspection. A deleted file is marked `missing` and its previous hash is discarded. |
+| Changes during scan and restart | The fixture worker holds the process while the file is replaced. The controller discards the old hash and repeats the read of the new file. A restarted agent catches changes and deletions that occurred while the process was down. |
+| Burst and overflow | Repeated events for the same path are merged. Simulated kernel overflow and the local queue trigger a rescan. Recovery testing with a real worker found content that changed while the watcher received no event. |
+| Cache invalidation | Quick scan reuses matching hash results. Replacing a binary triggers a reread and produces a new cache generation. |
+| Central queue and schedule | Summaries from manual and scheduled scans reach PostgreSQL with file counts and partial status. Agent scope, lease, and durable delivery regression tests passed. |
+| SQLite | Migration v2 to v3 preserves local approvals and unacknowledged events. |
+| Build | `npm run check` and `npm run build:linux` passed. |
+
+Linux testing used Ubuntu 24.04 WSL, a temporary cgroup, and temporary PostgreSQL 16. The Ubuntu Server 26.04 amd64 release gate is still open.
+
+## Dashboard upload validation HS011
+
+| Check | Result |
+| --- | --- |
+| Account and scope | No session is rejected. A viewer cannot upload. Mutations without CSRF are rejected. Admin and operator receive their own targets. Another account gets 404 for details, preview, and blobs. |
+| Private staging | Blobs are stored with mode 0600 in a 0700 directory. Public routes, asset routes, and guessed staging paths do not serve blobs. |
+| Streaming | The limit is tested with requests without Content-Length. A file exactly at the limit is accepted. One byte over the limit, multipart with extra fields, and uploads exceeding the account slots are rejected. |
+| Cleanup | A connection dropped during transfer leaves no active reservation or partial file. The janitor cleans up abandoned reservations and expired files. |
+| Worker and queue | The Linux worker reads the private descriptor and returns the same hash. Expired central leases are reconciled and the job is successfully re-claimed. |
+| Preview and download | HTML is served as escaped JSON. Owner downloads use a binary attachment, `no-store`, and `nosniff`. |
+| Migration and regression | Migration 0007, repetition, fixture backup/restore, and drift rejection passed. Authentication and agent tests still pass. |
+| Build | `npm run check` and `npm run build:linux` passed. |
+
+HTTPS and worker tests used PostgreSQL 16 and Ubuntu 24.04 WSL. Runtime testing on Ubuntu Server 26.04 is still open.
+
+## Quarantine transaction validation HS012
+
+| Check | Result |
+| --- | --- |
+| Per-target policy | Observation default. Boolean overrides are accepted on targets and rejected at global scope. Effective values and quotas are projected to the agent. |
+| Detection evidence | Automatic decisions require a top-file SHA-256 signature, malware/backdoor category, and high confidence. Partial, weak, diagnostic fixtures, and archive entries are rejected. |
+| Local IPC | The designated controller UID can move fixtures and read journal status. Other UIDs and unknown operations are rejected. |
+| Filesystem | Tests pass with source and vault on the same filesystem and on two different filesystems, using a temporary tmpfs as a cross-filesystem vault. The copy hash is verified and the source path disappears. |
+| Rejection and races | Wrong hash, hard links, active writers, insufficient move permissions, quota, and disk reserve do not produce `contained`. A file swapped before capture is returned. A replacement file that appears after capture remains and the status is partial. |
+| Helper journal | Faults are simulated at journal storage boundaries, after blob creation, after rename, after unlink, and after deletion evidence is persisted. Recovery preserves data and only confirms containment when the required evidence is complete. |
+| Agent journal | SQLite migration preserves approvals and the outbox. Intent is stored before IPC. When the first reply is lost, the agent uses a status lookup without sending a new action. |
+| Build and regression | `npm run check` and `npm run build:linux` passed. PostgreSQL tests for authentication, agents, and dashboard uploads still pass. |
+
+Quarantine fixtures use synthetic data on Ubuntu 24.04 WSL. Testing with production signature packages and Ubuntu Server 26.04 remain at the release gate.
+
+## Restore and whitelist validation HS013
+
+| Check | Result |
+| --- | --- |
+| Restore and deletion | The helper returns content with the same SHA-256 and normal permissions. A file or symlink at the original path remains intact when there is a conflict. Deleting the blob after restore retains the file at the original path. |
+| IPC and recovery | Authorized UIDs can request restore through the socket. Other UIDs are rejected. Retries after faults at the staging, publication, and deletion stages reach the same result. |
+| HTTPS and mTLS | Mutations without CSRF or by a viewer are rejected. The assigned agent receives the command. Other agents cannot read the target policy or provide action results. An expired lease produces a new token with the same action ID. |
+| Agent bridge | The agent reports SQLite items via mTLS, receives dashboard commands, forwards them to the fixture helper socket, and returns results to PostgreSQL. The filesystem helper is tested separately through a real socket. |
+| Whitelist and audit | A one-time restore does not add an exclusion. Restore with whitelist stores approval for the exact SHA-256 and target. Other hashes, other targets, revocation, and expiry are tested. Action submission and results are recorded in the audit. |
+| Schema upgrade | SQLite migration v4 to v5 preserves old items for initial reporting. PostgreSQL migration 0008 is tested together with parallel migration, backup, restore, and checksum drift rejection. |
+| Build and regression | `npm run check` and `npm run build:linux` passed. Authentication, agent, and dashboard upload tests with PostgreSQL 16 passed. |
+
+The helper fixture runs on Ubuntu 24.04 WSL. The API is tested over HTTPS and temporary PostgreSQL 16. Ubuntu Server 26.04 runtime validation is still open.
+
+## Findings and health dashboard validation HS014
+
+| Check | Result |
+| --- | --- |
+| Account and agent scope | Agents without certificates and agents not yet assigned a target are rejected. A viewer receives metadata only after having read permission on the target. The health inventory is only available to administrators. |
+| SQLite delivery | The agent sends metadata, including obfuscation and diagnostic categories, receives an acknowledgement, and marks the local report as sent. Internal worker evidence does not leave the spool. |
+| Re-reporting and coverage | Redelivery does not duplicate records. Old reports are ignored. Partial coverage with no new findings retains previous evidence. Complete inspection with no findings clears the latest results. |
+| Heartbeat | Percentages outside the range are rejected. Valid metrics appear in the agent list. An agent past the five-minute limit is marked late. |
+| Migration and regression | PostgreSQL 0009 passed parallel migration, backup, and restore. Authentication, agent queue, quarantine, and private upload regressions passed. `npm run check` and `npm run build:linux` passed. |
+
+Validation used temporary PostgreSQL 16 and Ubuntu 24.04 WSL. Runtime testing on Ubuntu Server 26.04 is still open.
+
+## Dependency and runtime inventory validation HS015
+
+| Check | Result |
+| --- | --- |
+| Parsers and evidence types | Composer, npm v1–v3, requirements, and installed package metadata fixtures are checked. Installed and declarative version differences are recorded separately. Transitive dependencies, npm scoped packages, and Python name normalization are covered. |
+| Limited sources | Wildcard constraints and pins, local packages, includes, symlinks, and conditional requirements do not produce guessed versions. |
+| Agent and worker | The CLI collects metadata through the worker sandbox. Project hooks in fixtures are not called. The optional probe returns the system Python version with host CLI runtime evidence type. |
+| Reconciliation | Dependency version changes while the agent is stopped are detected after restart and appear in the latest snapshot on the dashboard. |
+| Snapshot publication | Other agents and callers without certificates are rejected. A viewer without a grant cannot read the inventory. Reports are stored atomically, safe against replay, and bound to the target version. Pagination uses the same snapshot. |
+| Freshness and migration | Old snapshots are marked stale and late reports do not replace a new snapshot. The last eight snapshots are retained. PostgreSQL migration 0010, backup and restore, and SQLite queue migration on fixtures passed. |
+| Build and regression | `npm run check`, `npm run build:linux`, worker isolation, and authentication, agent, quarantine, and upload integration tests passed. |
+
+Testing used Ubuntu 24.04 WSL and temporary PostgreSQL 16. Verification on Ubuntu Server 26.04 and direct probes for PHP and Node.js are still open.
+
+## Advisory update validation HS016
+
+| Check | Result |
+| --- | --- |
+| Online sources | The adapter fetches and activates real OSV dumps on a temporary PostgreSQL 16 database. Testing recorded 7,495 Packagist records and 27,109 PyPI records. |
+| Source isolation and retry | An HTTP 429 fixture on one source does not change another source's dataset. The next request follows `Retry-After`. A 304 response retains the snapshot and updates the check time. |
+| Changes, withdrawal, and staging | Revisions with fixed versions and new withdrawal times appear in the active dataset. A corrupt record cancels promotion and leaves the last valid dataset. |
+| Offline packages | Different keys, package content changes, corrupt archives, member paths outside the format, and archives over the limit are rejected. Package acceptance requires an admin session, dashboard Origin, and CSRF. |
+| Rollback | The previous dataset can be reactivated and a source paused. Redelivery of an identical package does not cancel a rollback. A package with an already-superseded serial is rejected. |
+| Migration and regression | Migration 0011 is tested with backup and restore. Linux amd64 build, `npm run check`, and authentication, agent, and upload regressions passed. |
+
+Integration testing ran on Ubuntu 24.04 WSL. Runtime validation on Ubuntu Server 26.04 is still open.
+
+## Vulnerability matching validation HS017
+
+| Check | Result |
+| --- | --- |
+| Version boundaries | Unit tests cover OSV inclusive and exclusive boundaries, adjacent ranges, disjoint intervals, explicit versions, prerelease versions, and PEP 440 epochs and postreleases. |
+| Rematching | Importing a signed offline package, withdrawing an advisory, and rolling back replace results on the same inventory snapshot. Pagination with an old result ID returns HTTP 409. |
+| Isolation and deduplication | Accounts without target permission are rejected. Normalized PyPI names and alternate PURL names match the same package. Advisory aliases are merged on the same package while lockfile and installed metadata evidence remains available. Finding identity survives stale inventory and rollback. |
+| Coverage and certainty | Local build and private repository fixtures require verification. Matches from stale snapshots are downgraded to needs verification. npm appears as not yet having a feed. Final runtime support status is displayed separately. |
+| Advisory data upgrade | Migration 0012 is tested after activating 7,495 Packagist records and 27,109 PyPI records on schema 0011. The migration creates 13,828 Packagist package index entries and 32,266 PyPI entries from already-stored data. |
+| Build and regression | `npm run check`, Linux amd64 build, migration, backup and restore, and HTTPS authentication, agent, and upload tests passed. |
+
+Integration testing used Ubuntu 24.04 WSL and temporary PostgreSQL 16. Verification on Ubuntu Server 26.04 and backport validation through vendor feeds are still open.
+
+## Remediation plan validation HS018
+
+| Check | Result |
+| --- | --- |
+| Guidance from advisories | Candidate versions must be listed as `fixed` and satisfy all rules in the advisory group. Tests cover ranges with multiple fix boundaries and ranges that only have `last_affected`. |
+| Access and retry | HTTPS tests cover target separation, rejection of viewers and operators without triage when writing, CSRF, owner selection, creation retries, and rejection of old plan versions. |
+| Deadlines and risk | Deadline and risk expiry reminders are created once per recipient. Other users cannot mark notifications belonging to the owner. Mitigation and risk acceptance retain the advisory status. |
+| Verification evidence | Offline agents, partial snapshots, declared-only versions, older versions, and lack of fix evidence hold back verification. A complete snapshot after a request with an installed version meeting the fix stores the time and snapshot ID. A matching observation reopens the plan. |
+| Build and migration | `npm run check`, Linux amd64 build, migration 0013, backup and restore, and HTTPS authentication, agent, quarantine, and upload regressions were tested. |
+
+Integration testing used Ubuntu 24.04 WSL and temporary PostgreSQL 16. Direct testing on Ubuntu Server 26.04 is still open.
+
+## License issuance and verification validation HS019
+
+| Check | Result |
+| --- | --- |
+| Signatures and format | Modified payloads, different signers, unknown `key_id`, different bindings, duplicate fields, alternative serializations, and unknown format versions are rejected. |
+| Validity and rights | Tests cover validity start and end boundaries, invalid dates, trials longer than 30 days or three agents, quota, features, and the release date of perpetual updates. |
+| Issuer registry | Tests cover older revisions, reuse of a key ID with a different key, recovery of artifacts after a failed write, trust rotation, and perpetual transfer after the update period ends. The export command restores an identical byte copy. |
+| Linux execution | Customer and issuer Linux amd64 builds are run on Ubuntu 24.04 WSL. The trial flow, renewal with key rotation, transfer between PKI identities, revocation verification, and re-export passed. Customer and issuer checksum lists are verified separately. |
+| Build and fixture | `npm run check`, `npm run build:linux`, and `npm run build:issuer:linux` passed. Test keys are created temporarily and the builds do not package the issuer key. |
+
+Activation, quota enforcement on enrollment, and scheduled revocation checks are covered by HS020. Direct testing on Ubuntu Server 26.04 is still open.
+
+## License activation and quota validation HS020
+
+| Check | Result |
+| --- | --- |
+| Activation | Offline import passes when the issuer service is unavailable. Online activation uses an HTTPS challenge. Expired challenges, replayed proofs, and codes from another installation are rejected. A legitimate retry returns the same proof. |
+| Quota and permissions | An installation without an active license is rejected when requesting a token. Two agents racing for the last slot result in one successful enrollment. A lower quota retains enrolled agents. Dashboard APIs are tested for admin, viewer, and CSRF. |
+| Revocation and transfer | Transfer is rejected on the wrong installation. A check to the issuer fetches revocation proof at transfer time. Revocation import and agent assignment verification are tested. |
+| Validity and data corruption | Restart at expiry and a clock rollback retain rights limits. Corrupt signature data makes the license invalid. When the license expires or is revoked, the update gate rejects paid rights, while restore and authorized scan scheduling pass. |
+| Build and integration | `npm run check`, customer and issuer Linux amd64 builds, migration 0014, backup and restore, and HTTPS and PostgreSQL 16 tests passed on Ubuntu 24.04 WSL. The issuer executable is also tested with a challenge verified over TLS. |
+
+Integration of paid package installation is in HS021. Direct testing on Ubuntu Server 26.04 is still open.
+
+## Update package validation HS021
+
+| Check | Result |
+| --- | --- |
+| Format and signatures | Tests cover content changes and extra bytes, unknown signing keys, key rotation, engine versions below requirements, and signed rule packages with content that cannot be compiled. |
+| Update rights and rollback | HTTPS tests cover rejection without rights, packages outside the update period, and old releases still covered by a perpetual license. Redelivery of the same package retains the rollback choice. An isolated worker detects fixtures using the selected rules. |
+| Delivery to agents | mTLS tests check active rule selection, rejection when local rights do not qualify, storage of valid packages in SQLite, selection of built-in rules, and reactivation of an already-received local copy. |
+| Advisories and software | Advisory import stores signed manifest metadata and rollback restores the previous dataset. Paid software package downloads pass for qualifying licenses and are rejected after revocation. |
+| Issuer CLI | The Linux binary signs and verifies rule files and `.deb` fixture files built with `dpkg-deb`. Rule verification with an under-requirement engine is rejected. |
+| Build and integration | `npm run check`, customer and issuer Linux amd64 builds, migration 0015, backup and restore, and HTTPS authentication, agent, upload, and vulnerability matching regressions passed. |
+
+Integration testing used Ubuntu 24.04 WSL and temporary PostgreSQL 16. Installer validation on Ubuntu Server 26.04 is covered in HS022.
+
+## Ubuntu installer validation HS022
+
+| Check | Result |
+| --- | --- |
+| Package build | Both amd64 `.deb` packages are built and checksums are verified. `npm run check` and ShellCheck passed. `preinst` rejects Ubuntu 24.04. |
+| Installation and preflight | A clean installation provides accounts, private configuration, and systemd units without enabling them. Both listeners are checked before start. Ports already in use are rejected. Repeated initialization preserves authentication keys, installation identity, and certificates. |
+| Center and database | Bundled SQL applies migrations 0001–0015 on PostgreSQL 18. The second attempt verifies all checksums. The HTTPS dashboard rejects clients that do not trust the local CA. TOTP bootstrap and upload scanning with the isolated worker passed. |
+| Agent and helper | A trial license is signed and imported. The agent enrolls over HTTPS, sends heartbeats over mTLS, approves a target, and scans fixtures using the worker. The quarantine unit opens a private socket with the appropriate UID, GID, and mode. |
+| Reinstall and removal | Reinstallation preserves configuration, PKI, and agent state. `remove` stops units and retains data. `purge` is rejected when a bind mount exists under state. After the mount is removed, purge deletes local package data and retains the database and project files. |
+
+The flow passed on Ubuntu 26.04 WSL and an Ubuntu 26.04.1 amd64 KVM VM with kernel `7.0.0-44-generic`. The VM uses a single host for the center and agent. [Ubuntu image for the VM](https://cloud-images.ubuntu.com/minimal/releases/resolute/release-20261124/) · [How to repeat the test](INSTALLATION.md#run-package-tests)
+
+## Backup and restore validation HS023
+
+| Check | Result |
+| --- | --- |
+| Confidentiality and verification | Unit tests cover archive contents, outer and inner checksums, ciphertext changes, symlink files, file/directory collisions, and out-of-scope names. Mismatched keys are rejected. |
+| Schedule and rotation | The timer is active after the first snapshot. A snapshot during rotation can be opened by the new recipient, an old snapshot rejects it, and the next snapshot rejects the old key. Running units are restarted after backup. |
+| Retention and coverage | Fixture retention leaves two successful snapshots. An intentionally moved quarantine blob triggers `partial` status, retains the snapshot and last success evidence, and marks that agent in the coverage report. |
+| Clean installation restore | The test uses a new PostgreSQL 18 database and reinstalls packages before restore. Admin login, active license, agent identity and mTLS communication, quarantine metadata, ownership, and blob SHA-256 are recovered. Corrupt archives, wrong keys, and restoring again into a directory that already contains data are rejected. |
+| Cross-host restore | An archive from an Ubuntu 26.04 WSL source is moved to a new Ubuntu 26.04.1 VM. The center recovers with a new PostgreSQL database and role. Recovery-code login, license, agent heartbeats, metadata, file ownership, and blob SHA-256 match. The old project folder is not available on the destination VM. |
+| Build and regression | `npm run check`, Linux amd64 build, building both `.deb` packages, and package checksum and ShellCheck validation passed. |
+
+The backup and restore cycle passed on Ubuntu 26.04 WSL and an Ubuntu 26.04.1 amd64 KVM VM. [How to repeat the test](BACKUP-RESTORE.md#integration-tests)
+
+## Upgrade and rollback validation HS024
+
+| Check | Result |
+| --- | --- |
+| Preflight and drain | Changed package contents are rejected before maintenance. Wait limits with an active lease retain the old daemon and lease. The barrier test blocks new claims, gives already-running work time, and limits candidate startup to health checks. |
+| Migration and downgrade | Checksum tests reject history changes or removal. Fixture SQL that fails before commit restores the old package version with the original schema. Pending job IDs and statuses match. |
+| Process continuation | The upgrade unit is stopped while fixture SQL runs. The journal remains in the `migrating` phase with the `frozen` marker. `upgrade resume` reruns the migration, checks the candidate, and then opens operation. |
+| Agent and protocol | The agent upgrades with the same identity and queue format. Job requests with an unsupported protocol version receive HTTP 426, while mTLS target policy remains readable. |
+| Recovery after schema change | The candidate fails the health check after the migration commits. The center stops in `restore_required` and the old package is not installed on the new schema. The pre-upgrade snapshot and previous package restore the center on a clean installation with a new PostgreSQL role and database. Pending job IDs and statuses still match. |
+
+The entire package flow passed on Ubuntu 26.04 WSL and an Ubuntu 26.04.1 amd64 KVM VM with systemd and PostgreSQL 18. Installation regression, scheduled backup, restore, `npm run check`, Go static checks for Linux, and package checksums also passed. Testing used a release signed by a temporary fixture key. [Guide and how to repeat the test](UPGRADE.md)
+
+On 1 December 2026, the upgrade fixture was fixed so test migrations come after the repository's latest migrations (now 0019 and 0020 after 0018), because fixed numbers 0016 and 0017 conflicted with HS031 and HS032 migrations. The full upgrade test was repeated on a disposable Ubuntu 26.04.1 KVM VM with PostgreSQL 18.6 and packages from that commit; all three scenarios (corrupt package and failed SQL, migration interruption and agent upgrade, health failure after schema change and snapshot recovery) passed.
+
+## Detection corpus validation HS025
+
+Baseline `1.0.0` was tested on 22 synthetic evaluation fixtures separate from 4 tuning fixtures and 4 quarantine policy fixtures. Coverage includes PHP, JavaScript, TypeScript, Python, credential placeholders, obfuscation shapes, diagnostic signatures, ZIP, TAR, differences between extension and content type, and archive entry limits. [Provenance and how to repeat the test](../../tests/corpus/README.en.md)
+
+| Evaluation metric | Result |
+| --- | --- |
+| Coverage | 18 complete, 2 partial, 2 unsupported. |
+| True positive | 10 fixtures with indicators that produce findings. |
+| True negative | 6 clean fixtures with complete analysis and no findings. Four clean fixtures without complete coverage are still recorded in coverage. |
+| False positive | 1. `benign-base64-asset` was flagged for review by `generic.encoded-literal`. |
+| False negative | 1. `javascript-split-lines` missed two tokens on different lines because the baseline rule matches patterns per line. |
+| Precision and recall | 10/11 each (90.9%). |
+| Quarantine eligibility | 0 of 11 clean evaluation fixtures qualify. The test signature allows an exact hash on the primary file with complete inspection. Different hashes, findings on archive members, and an exact hash on a partial archive do not qualify. |
+
+These numbers apply to synthetic indicators in fixtures, including diagnostic hashes. The quarantine test measures the agent's eligibility decision. File move and restore attempts are recorded in the quarantine and restore stages.
+
+All three inspection paths produce identical output on Ubuntu 26.04 WSL and an Ubuntu 26.04.1 amd64 KVM VM with kernel `7.0.0-44-generic`. The sandbox script places fixtures in `/var/tmp` so disk reserve limits are measured on the VM storage. `npm run check`, ShellCheck, and `go vet` for the Linux agent and worker passed. All agent package tests passed on Ubuntu WSL after SQLite queue migration fixtures for versions 2 and 4 were corrected to match the old schema.
+
+## Failure and security validation HS026
+
+| Scenario | Evidence |
+| --- | --- |
+| RBAC, CSRF, and sessions | Cross-target access and cross-upload-owner access are rejected. Mutations require authority and a CSRF token. Session cookies are protected and replay after logout is rejected. |
+| mTLS and revocation | Agents without certificates, expired certificates, and old and new certificates from revoked agents are rejected. Rotation retry after a lost reply preserves the agent identity. |
+| Path isolation, races, and archives | The worker rejects reads and writes outside tested boundaries as well as network connections. File replacement during scan discards old results and triggers re-inspection. Corrupt archives, out-of-scope formats, and archive limits produce appropriate statuses. |
+| Quota and disk reserve | Upload slots and size, license quota, quarantine quota, and disk reserve are tested. The worker accepts work again after OOM and timeout. The source remains readable when quarantine quota or disk reserve is exceeded. |
+| Overflow, offline, and retry | Overflow triggers filesystem reconciliation. Changes while the agent is stopped are detected when it starts again. Events from the SQLite queue are resent after a lost response. Old attempts do not overwrite the latest results, and replayed quarantine commands retain their result. |
+| Masking and keys | Fixture credential values and archive member names do not appear in scan results. Enrollment tokens do not enter the audit. CA keys and installations with group-readable mode are rejected. Backup verification, update signatures, and license key rotation passed. |
+| Quarantine and restore | Cross-filesystem restore preserves the hash. A file appearing at the destination path is preserved on collision. Inodes, modes, and contents of neighboring files remain the same throughout quarantine, restore, and vault copy deletion. |
+
+All five HTTPS suites and ten Linux/Go suites required by the runner passed on Ubuntu 26.04 WSL and an Ubuntu 26.04.1 amd64 KVM VM with kernel `7.0.0-44-generic`. Both use a temporary PostgreSQL 18 cluster and fixture data. `npm run check`, ShellCheck, and `go vet` for the server and Linux quarantine IPC packages also passed. The package test that stops services mid-upgrade and restores the snapshot is recorded in [HS024](#upgrade-and-rollback-validation-hs024). [How to repeat HS026](../../tests/security/README.en.md)
+
+## Benchmark and release gate validation HS027
+
+Six Ubuntu 26.04.1 amd64 VMs run the central and agent packages with PostgreSQL 18, a five-agent license, mTLS, and signed rule updates. The five-agent test produced 50,000 hashes. The single-agent test produced 100,000 hashes in 34 minutes 33 seconds. The local quarantine p95 target was met for 41 B and 1 MiB fixtures with an empty queue. All 100 burst files were quarantined and accepted by the center.
+
+The benchmark found and verified two fixes. The agent launcher stages temporary package verification files in a private directory, and changing the systemd cgroup path keeps the cache when the policy is the same. Cache testing on packages from the fixed build produced 1,000 hits from 1,000 files. The entire HS026 suite on Ubuntu WSL, `npm run check`, Linux amd64 build, and package checksum checks passed again. [Metrics, profiles, and support limits](BENCHMARK.md)
+
+## Docker image archive validation HS028
+
+Testing on Ubuntu 26.04.1 WSL used a TAR produced by Docker Engine 29.1.3 from a local fixture image. The export contains `manifest.json`, OCI layout, and SHA-256 blobs. Private upload over HTTPS and `inspect-file` on an mTLS agent verify the digest, record the tag, `linux/amd64`, and layer count, and produce masked credential findings from layer contents. Tests ensure another account gets HTTP 404 when opening the upload result.
+
+Programmatic fixtures cover legacy TAR, GZIP layers, symlinks and whiteouts, duplicate manifests, changed config or blob digests, and depth limits. Plain TAR still uses the general archive pipeline. `npm run check`, the Linux regression suite, Linux amd64 build, and `.deb` checksums passed. [Coverage and usage](TARGET-SANDBOX.md#docker-image-archives)
+
+## OCI image archive validation HS029
+
+The OCI archive for integration testing was created from Docker Engine 29.1.3 output by removing Docker's `manifest.json`. `oci-layout`, `index.json`, and SHA-256 blobs are retained. Private upload over HTTPS with PostgreSQL 18 and `inspect-file` on an mTLS agent verify the `oci_layout` format, manifest digest, `linux/amd64` identity, and masked credential findings. Another account gets HTTP 404 when opening the upload report.
+
+Programmatic fixtures cover nested indexes for `linux/amd64` and `linux/arm64/v8`, single scanning of shared layers, missing blobs, mismatched sizes or digests, not-yet-supported media, and descriptor and index depth limits. Tests ensure blobs with wrong digests are rejected before decompression, and that findings already obtained remain available during partial coverage. [Coverage and usage](TARGET-SANDBOX.md#oci-image-archives)
+
+The entire security regression suite passed on Ubuntu 26.04.1 WSL with archive exports and built-in fixtures. The Linux isolation test covers acceptance of a 9 KiB inspection report and rejection of output exceeding 16 KiB in both inspection modes. `npm run check`, Linux amd64 build, and both `.deb` package checksums passed.
+
+## Image package and advisory validation HS030
+
+Multi-layer fixtures check replacement of Composer metadata, removal of npm packages, opaque whiteouts on Python directories, and rejection of links and ignoring declarations without installation evidence. Verification covers packages from OCI blobs shared by two platforms, as well as archives with wrong layer digests that leave a partial inventory without a package list. Reports are tested to ensure they contain no internal paths or raw metadata contents.
+
+Upload integration tests install a signed synthetic PyPI dataset and check CVE, critical severity, installed version, and fix version suggestions. Tests cover an empty catalog, an expired catalog that hides fix versions, and the npm ecosystem without a catalog being marked as not yet available. Archive reports are stored and tested over HTTPS with PostgreSQL 18. Another account receives HTTP 404 when requesting results. The inventory is also checked through the agent CLI. [Coverage and usage](TARGET-SANDBOX.md#image-packages-and-advisories)
+
+The entire security regression suite passed on Ubuntu 26.04.1 WSL with built-in fixtures and a rerun including Docker exports and OCI archives from HS028 and HS029. `npm run check`, `go vet` for changed packages on Linux, Linux amd64 build, and both `.deb` package checksums passed.
+
+## npm advisory catalog validation HS031
+
+A live update over HTTPS from OSV activated 233,234 npm records on temporary PostgreSQL 18. The dump dated 30 November 2026 is 222,710,659 bytes, and online promotion completed in 62 seconds on Ubuntu 26.04.1 WSL. The CLI also successfully validated the entire dump and signed it as `.hsadv` with a temporary test key. [Official OSV dump](https://google.github.io/osv.dev/data/#per-ecosystem-downloads)
+
+HTTPS tests cover promotion of a signed npm package, rollback via the API, and scoped package matching on targets and OCI archives. Activating a source triggers rematching on the same target snapshot. A version exactly at the SemVer `fixed` boundary removes the match after a new snapshot is received. Update tests ensure a failure on one source does not block npm. Migration 0016 was applied to a version 0015 database and rerun, with the paused active PyPI dataset status still retained.
+
+The entire security regression suite, `npm run check`, API type checks, Linux `go vet`, ShellCheck, Linux amd64 build, and both `.deb` package checksums passed. [How to repeat the online update test](../../tests/security/README.en.md)
+
+## Ubuntu image system package validation HS032
+
+Importing `ubuntu-2604-oci` from the official Canonical OVAL (`oci.com.ubuntu.resolute.usn.oval.xml.bz2`) activated 558 records on temporary PostgreSQL, and the `.hsadv` package signed with a temporary test key was accepted. An Ubuntu 26.04 base image in OCI format produced a complete dpkg inventory of 87 packages; 40 of them matched USNs with vendor fix versions and CVE references. Upload integration tests cover OCI layout and `docker save`, non-Ubuntu distributions not being matched, versions exactly at the fix boundary no longer matching, and `dpkg` version ordering. Migration 0017 was applied twice to a version 0016 database with the paused npm dataset status still retained. Testing ran on Ubuntu 26.04.1 WSL; logs are stored in `.cache/hs032`. [Coverage and usage](TARGET-SANDBOX.md#ubuntu-2604-system-packages)
+
+## Baseline 1.1.0 detection rule validation HS033
+
+Baseline `1.1.0` contains 46 rules. Unit tests check each rule with one sample that must match and a legitimate control that must not match, such as PDO `->exec(`, `RegExp.exec`, `array_map('trim', ...)`, backticks in SQL, and database URLs containing placeholders. Token-like values are assembled from fragments so the repository contains no secret-shaped strings. All rules are verified to comply with action limits: pattern and obfuscation rules are only `review`, secrets are only `notify`.
+
+The corpus now consists of 77 evaluation fixtures, 7 tuning fixtures, and 4 quarantine policy fixtures. Evaluation results on Ubuntu 26.04 WSL, both through the stream and the sandboxed worker:
+
+| Evaluation metric | Baseline 1.0.0 (22 fixtures) | Baseline 1.1.0 (77 fixtures) |
+| --- | --- | --- |
+| True positive | 10 | 47 |
+| True negative | 6 | 24 |
+| False positive | 1 | 0 |
+| False negative | 1 | 2 |
+| Precision and recall | 90.9% and 90.9% | 100% and 95.9% |
+
+The two accepted false negatives are `javascript-split-lines` (two tokens on different lines, due to the per-line rule boundary) and `encoded-shape-evaluation` (a Base64 literal without a decoder call, due to narrowing `generic.encoded-literal`). The `benign-base64-asset` false positive disappeared due to the same narrowing, so that fix was made after seeing that fixture. The 100% precision figure on synthetic fixtures shows the rules do not trigger on the designed controls, not the false positive rate on real code; measurement on real codebases has not been done. Old fixtures are retained, while the expectations for the two fixtures above and the contents of the `encoded-shape` tuning fixture were adjusted according to the notes.
+
+Baseline 1.1.0 was also scanned on 90,702 text files in 111 local projects (PHP, JavaScript, TypeScript, Python, configuration, including `vendor`; `node_modules` skipped). None of the 38 backdoor, reverse shell, and download-and-execute rules produced findings. The first scan found one noisy rule and one adjustment:
+
+| Finding | Count | Assessment and action |
+| --- | ---: | --- |
+| `php.chr-chain` | 3 | False positives on PDF and barcode libraries (PNG headers and character sets containing control bytes). The rule was narrowed to only count `chr()` containing printable ASCII characters. |
+| `secret.google-api-key` | 13 | Firebase client keys (`google-services.json`, `firebase.ts`) that are indeed loaded in the app. Correct as a finding, but severity was lowered to `low`; key restriction is done in the Google console. |
+| `secret.database-url-password` | 11 | Ten in `.env.example`, `docker-compose.yml`, CI, and documentation; one in a real `.env`. Left as a low-confidence notification. |
+| `generic.escaped-bytes`, `secret.literal-credential`, `secret.private-key-header` | 26, 82, 9 | Existing rules; mostly in `vendor`. Unchanged at this stage. |
+
+This scan only measures noise on the product owner's own code, which is assumed clean. The result is not proof that the rules detect real backdoors, and findings on customer files may differ. Details of paths and finding contents are not stored in the repository.
+
+The HS026 security regression suite passed fully on Ubuntu 26.04 WSL with the new baseline, as did `npm run check`. [Corpus and how to repeat](../../tests/corpus/README.en.md)
+
+## Hash signature catalog validation HS034
+
+| Aspect | Result |
+| --- | --- |
+| Format and limits | Unit tests reject wrong magic or version, category and severity outside policy, short or uppercase hashes, invalid family codes, missing or extra columns, tabs, CRLF, empty lines, overly long lines, duplicate hashes, and entry counts above 250,000. Parsing 250,000 entries took about 0.4 seconds on the development laptop. |
+| Signed package | The `signatures` package is packaged and verified via the CLI. Wrong channel, catalog version differing from the manifest, corrupt payload, and duplicate hashes are rejected. |
+| Center | HTTPS tests with PostgreSQL 18 cover import, hash matching, parse cache, viewer rejection, deactivation, and reselection. Migration 0018 was applied to a new database. |
+| Upload | A dashboard upload whose hash is in the catalog produces a `signature.exact-hash` finding first with the `quarantine_candidate` action. |
+| Agent | mTLS tests ensure the catalog reaches the agent, is not replaced by a release outside license rights, is removed when the center deactivates it, and returns when the old version is selected. The local catalog has mode 0600 and is rejected if the signature is corrupt, the key is untrusted, or the file is readable by another account. |
+| Evidence version | Catalog findings carry the catalog version. Agent observation reports and quarantine requests use that version, not the rule package version. |
+| Scan cache | With a real Linux worker, cached results are rechecked when a file hash enters the catalog and when a hash is revoked, without changing the target cache key. Results that already conform to the catalog still use the cache. |
+
+The entire HS026 security regression suite, agent tests with the worker, and `npm run check` passed on Ubuntu 26.04 WSL and Windows. The real catalog has not been tested because there is no hash source yet; testing uses synthetic content hashes.
+
+## Multi-line detection validation HS035
+
+Pattern rules can now use a `window` of 2–8 lines. Unit tests check signals on consecutive lines, exactly at the three-line boundary, four lines apart, empty lines and comments as gaps, reverse order, isolation between files, and rejection of windows for high-confidence rules, secret rules, hash signatures, and single-signal rules.
+
+| Evaluation metric | Baseline 1.1.0 (77 fixtures) | Baseline 1.2.0 (83 fixtures) |
+| --- | --- | --- |
+| True positive | 47 | 51 |
+| True negative | 24 | 27 |
+| False positive | 0 | 0 |
+| False negative | 2 | 1 |
+| Precision and recall | 100% and 95.9% | 100% and 98.1% |
+
+`javascript-split-lines` is now detected; this fixture was the reason for the change, so the fix was made after seeing that case. Six new fixtures cover signals one or two lines apart, signals five lines apart, `assert` with `$_GET` on the next line, and `new Function` far from `req.query`. The remaining false negative is `encoded-shape-evaluation` from HS033.
+
+Initial unit tests found that `assert($ready)` followed by `$_GET` on the next line was also flagged. `assert` was then moved to a single-line rule. Noise was measured on 6,601 `node_modules` files from projects and 8,139 Go module cache files with baselines 1.1.0 and 1.2.0; finding counts per rule were identical, so the window does not add findings in that third-party code. This corpus is dominated by JavaScript and Go, so noise on large PHP and Python codebases has not yet been measured.
+
+Test samples that resemble webshells are assembled from markers at runtime. Windows Defender blocks test files that contain those patterns literally.
+
+## Outbound notification validation HS036
+
+| Aspect | Result |
+| --- | --- |
+| Channel validation | Unit tests reject non-HTTPS URLs, URLs with credentials, unknown or duplicate events, levels below medium, names with newlines, email recipients with CR/LF, hosts containing ports, and SMTP security modes without TLS. |
+| Webhook | The test HTTPS server receives the event header, timestamp, and a matching HMAC signature. The payload does not contain `link_path` and includes a dashboard link. Status 500 and 429 are retried; 400 and a 302 redirect fail immediately. The metadata address `169.254.169.254` is blocked and untrusted certificates fail as `tls`. |
+| Email | Test SMTP servers with STARTTLS and direct TLS accept PLAIN authentication only after TLS, two recipients, WIB time, and a dashboard link. A subject containing CR/LF cannot inject headers. A server without STARTTLS is rejected. |
+| Secrets | Secrets are bound to a channel ID and cannot be opened for another channel. PostgreSQL tests ensure webhook keys and SMTP passwords are not stored as plaintext, do not appear in the list API, and are not recorded in the audit. |
+| Collection and delivery | With PostgreSQL 18, five events (high agent finding, quarantine, late agent, two summarized vulnerabilities, seven-day license reminder) were delivered to a webhook with a valid signature; low findings were not sent; file paths were excluded when the option was disabled. Re-collection does not duplicate deliveries. A 502 response stores pending status, one attempt, code `http_502`, and a reschedule time. |
+| Management | Viewers are rejected. Test send reaches the webhook. Updates and deletions check versions, key rotation produces a new key, rotation for email channels is rejected, deletion also deletes history, and the audit records creation, changes, rotation, and test sends. |
+
+Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to the `database` job in CI. Delivery to actual third-party email or webhook services has not been tested; tests use local HTTPS and SMTP servers.
+
+## Local re-validation 26 December 2026
+
+- `scripts/test-migrations.sh` passed against PostgreSQL 16.16 in a Docker container on Ubuntu 24.04 WSL: concurrent migration, repetition, constraints, backup/restore, and checksum drift detection.
+- `scripts/test-auth.sh` and `TestAgentIdentityOverHTTPSWithPostgres`, `TestVulnerabilityMatchingOverHTTPSWithPostgres`, `TestSignedUpdatesOverHTTPSWithPostgres`, and `TestOutboundNotificationsOverHTTPSWithPostgres` passed against PostgreSQL 16.16.
+- New `cmd/server` unit tests for option validation, rejection of insecure PostgreSQL URLs, and initial commands passed on Windows and Linux.
+- `go vet ./...`, `go test ./...`, and `go test -race ./...` on Ubuntu 24.04 WSL passed for all packages except the ZIP archive tests in `internal/filepipe` and the corpus that depends on them. The WSL 5.15 kernel does not yet support `MFD_NOEXEC_SEAL` for archive staging; Ubuntu 26.04 evidence remains the release gate.
+- `ui.timezone` is now applied to all dashboard pages via the HTML meta filled by the server from global configuration. Frontend tests check Asia/Jakarta, UTC, other time zones, and invalid zone fallback; PostgreSQL integration tests ensure the `/` page follows time zone changes.
+- Audit retention follows `storage.audit_retention_days` through a periodic cleanup service. Unit and PostgreSQL 16.16 integration tests ensure events 60 days old are removed at a 30-day limit, 10-day events remain, and invalid policy does not touch the database.
+- Job retry uses effective per-agent `agent.retry_initial_seconds`, `agent.retry_max_seconds`, and `agent.retry_max_attempts`. PostgreSQL 16.16 integration tests ensure new jobs copy the attempt limit, the first failure is rescheduled according to the configured initial backoff, and failure on the last attempt becomes `failed` with code `temporary_unavailable`.
+- The agent heartbeat interval follows `agent.heartbeat_seconds` from the heartbeat ack. Unit tests check selection of intervals from 5–1800 seconds and the one-minute fallback; PostgreSQL 16.16 integration tests ensure agent configuration changes are sent back in the heartbeat ack.
+- Scan detail retention deletes old `agent_scan_observations` without findings and retains observations that carry findings. Operational log retention deletes old terminal notification delivery history (`sent`/`failed`) and retains the `pending` queue. PostgreSQL 16.16 integration tests verify both limits.
+- The agent offline queue quota is received through the heartbeat ack, stored in agent state, and applied to SQLite `PRAGMA max_page_count` at open and during heartbeat. Linux tests verify the initial quota, quota changes, and rejection of out-of-range values; PostgreSQL integration tests verify the default value and agent value are sent in the heartbeat ack.
+- Quota warning percentages (`storage.quota_warning_percentages`) are read from global configuration and used in the upload summary (`quota_bytes`, `used_bytes`, `quota_warning`). Unit tests check `warning`/`critical` thresholds, and PostgreSQL integration tests verify configuration values.
+- Managed backup integration adds the `backup_verifications` table (migration 0020), the `heemalscan-backup settings` and `record-verification` commands, and reading of destination/retention/interval/active status by `backup-control`. Destination verification is stored after a successful snapshot, and `backup.enabled` is only accepted once that destination is verified. PostgreSQL 16.16 integration tests verify rejection of activation before evidence exists, acceptance after evidence is recorded, and reading `BackupSettings`. `backup-control` syntax is checked with `bash -n`; systemd/timer execution on an Ubuntu 26.04 VM is still required before release.
+- Scan concurrency follows `scan.full_scan_concurrency_per_agent` and `scan.file_worker_concurrency_per_agent` through the heartbeat ack. The center allows multiple running jobs per agent according to the limit and the number of slots requested by the agent; the agent uses a multi-lease SQLite queue and a dynamic worker limiter. PostgreSQL 16.16 integration tests verify two parallel claims and rejection of a third claim at a limit of two, as well as heartbeat ack values. WSL Linux tests verify storage of two local leases, completion of one lease without disturbing the other, queue migration from schema 8 to schema 9 with pending leases, initial/changed SQLite quota limits, and the dynamic worker limiter. File traversal within one target remains sequential; worker concurrency applies across active scans.
+- Follow-up validation 26 December 2026: `scripts/test-migrations.sh` passed with migration 0020 against PostgreSQL 16.16; `go test -race` for the command, config, jobs, agents, backup, retention, uploads, and server packages, plus selected agentclient Linux tests, passed; `internal/upgrade` passed on Linux; `shellcheck packaging/deb/backup-control` passed.
+- An Ubuntu 26.04.1 LTS VM (kernel `7.0.0-48-generic`, PostgreSQL 18.7) was run with nested KVM on WSL 2 using `tests/packaging/vm-run.sh`. The basic package lifecycle passed: dashboard authentication and upload worker in systemd units, agent enrollment and sandbox with mTLS heartbeat, reinstall, remove, and purge. With `HEEMALSCAN_TEST_BACKUP=1`, the backup lifecycle also passed: scheduled backup, two-recipient rotation, key loss, retention, partial failure, and clean restore along with login, license, agent heartbeat, and quarantine blobs. `vm-run.sh` now forwards that variable to the VM. VM testing also covers backup settings from the center: destination/retention/interval are read from the configuration revision, snapshots record destination verification, the timer uses the interval drop-in, and `backup.enabled=false` skips scheduled backup while `true` runs it. This testing found and fixed a `settings --shell` parsing bug in `heemalscan-backup`.
+- The full HS026 security suite passed on an Ubuntu 26.04.1 VM via `tests/security/vm-run.sh` with fixtures built from the same commit: all five HTTPS/mTLS suites, detection corpus, workerbox/Landlock, filepipe/`MFD_NOEXEC_SEAL`, quarantine, backup, license, updatepkg, and notifications. This testing found and fixed the reading of a NULL `agent_id` in `jobs.Service.Maintain` for central upload jobs, as well as the update of old SQLite fixture schemas in agent Linux tests. The catalog remains 33 `applied` settings, 0 `partial`, and 0 `pending`.
+- After Linux artifacts and `.deb` packages were rebuilt from the latest commit, the VM upgrade lifecycle with the upgrade fixture passed: rejection of corrupt packages, rollback of SQL failure with the queue intact, resumable migration interruption, agent upgrade preserving identity, and a post-migration failure that blocks downgrade and restores the queue from the snapshot.
+- The basic package lifecycle on the VM now also runs an end-to-end parallel scan test: agent configuration is set to `full_scan_concurrency_per_agent=2` and `file_worker_concurrency_per_agent=2`, two real scan jobs are created on the same target, both are observed with status `running` at the same time, and then both finish `completed` with real workers.
+- All 36 test `-race` binaries for Go packages that have tests passed on the Ubuntu 26.04 VM (equivalent to `go test -race ./...` for packages with tests), including `filepipe`, `agentclient`, `workerbox`, `server`, `upgrade`, and `notify`.
+- The manual agent queue migration from schema 8 to 9 was validated on an Ubuntu 26.04 VM with a synthetic `.deb` package from a pre-multi-lease commit binary (`spool-version` 8): the old binary creates a schema 8 `queue.sqlite`, then after `dpkg -i` of the schema 9 package the new binary migrates the queue to schema 9 with a `leases` table and without the `lease` table. Reproducible runners are available in `tests/security/build-race-fixtures.sh`, `tests/security/vm-race.sh`, and `tests/packaging/vm-spool-migration.sh`.
+- Notification email now uses the time zone from the global `ui.timezone` setting (with Asia/Jakarta fallback) instead of fixed WIB. Unit tests verify the `UTC` and `Asia/Jakarta` formats; `npm run check` and the VM runner ShellCheck passed.
+- Online advisory validation on the Ubuntu 26.04 VM with `HEEMALSCAN_TEST_ONLINE_ADVISORIES=ubuntu-2604-oci` passed: `TestOfficialOSVRefreshWithPostgres` downloads and activates the Canonical OVAL feed on a PostgreSQL 18 database. The display also gained automatic dark mode (`prefers-color-scheme: dark`) for main components; a demo screenshot with production data and a second-VM cross-host restore test have not been run.

@@ -1,5 +1,7 @@
 # Backup dan restore HeemalScan
 
+> **Bahasa Indonesia** | [English](en/BACKUP-RESTORE.md)
+
 Jalankan backup pada pusat dan setiap agent. Pusat menyimpan skema aplikasi PostgreSQL, konfigurasi, identitas dan kunci instalasi, TLS, serta blob upload aktif yang cocok dengan metadata database. Agent menyimpan konfigurasi, sertifikat dan identitas, antrean SQLite, serta jurnal dan blob karantina yang cocok dengan checksum. Arsip pusat juga mencatat ID agent aktif yang membutuhkan backup masing-masing.
 
 Backup terjadwal menghentikan unit paket selama pengambilan snapshot dan memulai kembali unit yang sebelumnya aktif. Pilih jadwal sesuai jendela pemeliharaan. PostgreSQL tetap berjalan dan menggunakan snapshot transaksi bersama untuk metadata dan dump. Arsip ditulis langsung dalam format terenkripsi age. Setiap isi arsip memiliki SHA-256 di manifest terenkripsi. File `.hsbackup` hanya dipublikasikan setelah penulisan sukses. [Format age](https://age-encryption.org/v1) · [Snapshot PostgreSQL](https://www.postgresql.org/docs/18/app-pgdump.html)

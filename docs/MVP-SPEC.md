@@ -1,5 +1,7 @@
 # Spesifikasi MVP HeemalScan
 
+> **Bahasa Indonesia** | [English](en/MVP-SPEC.md)
+
 Versi 0.1, 27 November 2026. Dokumen ini menetapkan perilaku produk untuk implementasi pertama. Keputusan produk berasal dari pembahasan dengan pemilik; default teknis melengkapi keputusan tersebut dan harus dievaluasi dalam benchmark.
 
 ## Tujuan dan batas produk

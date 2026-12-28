@@ -1,5 +1,7 @@
 # Arsitektur teknis HeemalScan
 
+> **Bahasa Indonesia** | [English](en/ARCHITECTURE.md)
+
 Arsitektur MVP menggunakan backend modular Go, proses worker terpisah, PostgreSQL, dan dashboard TypeScript/React/Vite. Agent Linux menghubungi pusat melalui koneksi keluar. Perilaku produk mengikuti [spesifikasi MVP](MVP-SPEC.md).
 
 ## Komponen dan deployment
@@ -19,27 +21,31 @@ Standalone menjalankan komponen pusat dan agent pada satu host. Mode terpusat me
 
 Dashboard dibangun menjadi aset statis dan dilayani API; Node.js hanya diperlukan pada tahap build frontend. Engine merupakan library Go yang dipakai worker pusat dan agent, tetapi tetap dijalankan dalam proses terpisah dari API/controller. Integrasi parser native dapat menambah dependensi build; artefak harus diuji pada Ubuntu target, bukan diasumsikan selalu binary statis murni.
 
-## Rencana struktur repository
+## Struktur repositori
 
-Struktur berikut merupakan target implementasi. Pada HS001, entrypoint cmd, package buildinfo/command/server, dashboard web, serta skrip build/test sudah tersedia; modul domain lainnya dibuat pada backlog berikutnya.
+Tata letak repositori pada tahap MVP saat ini:
 
 ```text
 cmd/
-  server/          API dan scheduler
-  worker/          Worker pusat
-  agent/           Controller dan mode worker agent
-  quarantine/      Helper operasi file terbatas
-  license-issuer/  CLI milik penjual
-  license-service/ Aktivasi dan revocation online
-internal/
-  auth/ agents/ targets/ jobs/ findings/ quarantine/
-  engine/ inventory/ advisories/ licensing/ audit/ config/
-web/               React dan TypeScript
-rules/             Aturan berversi dan fixture non-eksekusi
+  server/          API pusat, scheduler, dan host dasbor
+  worker/          Executable worker pusat
+  agent/           Controller agent Linux dan mode worker
+  quarantine/      Helper karantina terbatas
+  advisory/        Tooling dataset advisori
+  backup/          Helper backup dan restore
+  upgrade/         Helper upgrade dan rollback
+  license-issuer/  CLI lisensi sisi penerbit
+  license-service/ Layanan aktivasi lisensi online
+  update-package/  Tooling paket pembaruan bertanda tangan
+internal/          Paket domain (auth, agents, targets, jobs, detect, filepipe, uploads, ...)
+web/               Dasbor React dan TypeScript
 migrations/        Migrasi PostgreSQL
-packaging/         Paket Ubuntu dan systemd
-tests/             Integration, end-to-end, corpus, benchmark
-docs/              Spesifikasi, runbook, hasil validasi
+packaging/         Paket Ubuntu dan unit systemd
+tests/             Suite integrasi, keamanan, packaging, corpus, dan benchmark
+docs/              Dokumentasi (Bahasa Indonesia di docs/, Bahasa Inggris di docs/en/)
+api/               Kontrak OpenAPI
+config/            Baseline konfigurasi bawaan
+scripts/           Helper build, migrasi, tipe API, dan pengujian
 ```
 
 ## Model data pusat

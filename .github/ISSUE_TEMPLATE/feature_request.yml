@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest an improvement or new capability for HeemalScan.
+title: 'feat: '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What problem are you trying to solve, and in what deployment scenario?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, UI, API, or operational change you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any workarounds or alternative approaches you have considered.
+  - type: textarea
+    id: security
+    attributes:
+      label: Security, privacy, and compatibility impact
+      description: Consider privilege boundaries, agent/central protocol changes, data retention, offline operation, translations, and migrations.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues and documentation before opening this request.
+          required: true
+        - label: This request does not include real malware samples, secrets, or private vulnerability details.
+          required: true

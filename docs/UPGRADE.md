@@ -1,5 +1,7 @@
 # Upgrade dan rollback paket HeemalScan
 
+> **Bahasa Indonesia** | [English](en/UPGRADE.md)
+
 Jalankan upgrade sebagai root pada pusat dan setiap agent Ubuntu 26.04 amd64. Gunakan paket yang mendukung perintah `upgrade` sebagai versi awal. Pada instalasi sebelum HS024, pasang dahulu build dasar HS024 pada versi aplikasi yang sama dalam jendela pemeliharaan. Siapkan backup seperti biasa dan pastikan kedua listener serta agent kembali sehat. [Instalasi native](INSTALLATION.md) · [Backup dan restore](BACKUP-RESTORE.md)
 
 ## Siapkan artefak dan cadangan

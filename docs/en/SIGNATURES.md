@@ -1,0 +1,91 @@
+# Rule Packages and Signatures
+
+> [Bahasa Indonesia](../SIGNATURES.md) | **English**
+
+The built-in baseline (`internal/detect/baseline.json`, version 1.1.0) contains only heuristics and one synthetic diagnostic hash. Real malware signatures are not included in the repository. Signatures are delivered as signed rule packages via the `baseline` channel under the `paid_rules` license feature. The issuance and import flow is in [signed update packages](DATABASE-API.md#signed-update-packages).
+
+## Limits enforced by the engine
+
+The validator rejects packages that violate the following limits, so a package cannot enable actions outside the policy:
+
+| Rule type | Category | Allowed action | Additional condition |
+| --- | --- | --- | --- |
+| `sha256` | `malware`, `backdoor`, `diagnostic` | `review`; `quarantine_candidate` only for categories other than `diagnostic` | `quarantine_candidate` requires `high` confidence and `high` or `critical` severity. Without `languages` and `all_of`. |
+| `pattern` | `backdoor`, `malware` | `review` | `high` confidence requires at least two signals. |
+| `obfuscation` | `obfuscation` | `review` | `low` confidence, `low` or `medium` severity. |
+| `secret` | `secret` | `notify` | Findings are always masked. |
+
+A single package contains up to 128 rules and 256 KiB. One text rule uses up to four RE2 regular expressions (max 512 characters, must not match the empty string) and one to four languages from `php`, `javascript`, `typescript`, `python`, or `all`. By default all signals must match on the same line. A `pattern` rule with at least two signals and confidence other than `high` may use `window` 2–8 so signals may be spread across several consecutive lines; blank lines, comments, and overly long lines still count as distance. Comment lines are skipped by `pattern` rules. Older builds reject the unknown `window` field, so windowed rule packages need `--minimum-engine` equal to the first build that supports it.
+
+## Hash catalog (`signatures`)
+
+Rule packages are limited to 128 rules and sent to workers on every inspection, so they are not suitable for thousands of hashes. The hash catalog uses its own package kind, `signatures` on the `malware-hashes` channel, with the `paid_rules` license feature. The catalog is matched by the trusted side (agent and central server) against SHA-256 values returned by workers, so its size does not add per-file cost.
+
+Text format, one entry per line, single-space separator and LF line ending (CRLF, tabs, and blank lines are rejected):
+
+```text
+HSSIG1 2026.11.30
+<sha256 huruf kecil> <malware|backdoor> <high|critical> <kode-keluarga>
+```
+
+Limits: 250,000 entries and 24 MiB per catalog, hashes must not be duplicated, family codes use the rule code pattern (`^[a-z][a-z0-9_.-]{0,63}$`). The version on the first line must match the manifest version. A matching hash produces a `signature.exact-hash` finding with `high` confidence and `quarantine_candidate` action; the family code becomes the evidence code. Parsing 250,000 entries takes about 0.4 seconds and about 130 MB of temporary allocation on a development laptop.
+
+```sh
+heemalscan-update-package pack --kind signatures --channel malware-hashes \
+  --version "$CATALOG_VERSION" --serial "$RELEASE_SERIAL" \
+  --released-at "$RELEASED_AT_UTC" --minimum-engine "$MINIMUM_ENGINE" \
+  --provenance "$RELEASE_SOURCE" --key-id update-1 \
+  --private-key "$UPDATE_SIGNING_KEY" --payload catalog.txt --out signatures.hsupdate
+```
+
+### Flow in the central server and agent
+
+Apply migration `0018_signature_catalogs.sql`. The admin imports the catalog `.hsupdate` in **Updates**; the central server verifies the signature, version, catalog content, and `paid_rules` entitlement, then stores up to three catalog releases. **Updates** can re-select a stored version or disable the catalog.
+
+- Dashboard upload: after the worker finishes and the hash matches the staging hash, the central server matches the file's SHA-256 against the selected catalog. Catalog parse results are kept in memory per envelope.
+- Agent: the agent fetches the catalog via `GET /agent/v1/signatures` (mTLS, ETag), verifies the signature and license entitlement, then stores it as `signatures.hsupdate` (mode 0600) in the identity directory, separate from the SQLite queue. Releases outside license entitlement are not installed and the old catalog remains in use. A 204 response deletes the local catalog.
+- Agent scan: the catalog is re-verified before each scan or watcher refresh, and parse results are kept per digest. Matching is done after the worker returns hashes. The catalog is not part of the target cache key; cached results are only re-checked if the catalog status for that file's hash changes (a new hash is added or revoked).
+- Automatic quarantine still follows the target policy. Catalog findings qualify as `quarantine_candidate` only for primary files that are fully inspected. Findings, observation reports to the central server, and quarantine evidence record `signature.exact-hash` along with the catalog version (`rule_version`), separate from the rule package version.
+
+### Hash sources and registries
+
+Decision of 1 December 2026: the catalog is populated from self-verified case hashes. Commercial subscriptions can be added later as a separate source once usage and redistribution rights are agreed. MalwareBazaar (abuse.ch) terms do not grant an open license for commercial use and mention possible paid subscription through Spamhaus, so that data is not used without an agreement.
+
+The issuer keeps one registry per source (`.hsreg`) outside the repository. The registry records hash, category, severity, family code, and source code, plus `#` comments for case numbers. The registry is not sent to customers; the catalog only contains hashes and their classifications.
+
+```text
+HSREG1
+# kasus 2026-12-001
+<sha256> backdoor critical webshell.php-generic own
+```
+
+```sh
+# Catat sampel yang sudah diverifikasi manual; berkas hanya dibaca untuk dihitung hash-nya.
+heemalscan-update-package catalog add --registry own.hsreg --source own \
+  --category backdoor --severity critical --family webshell.php-generic \
+  --note "kasus 2026-12-001" sampel1.php sampel2.php
+
+# Hash dari sumber lain tanpa berkas sampel, satu registri per sumber.
+heemalscan-update-package catalog add --registry vendor.hsreg --source vendor \
+  --category malware --severity high --family vendor.botnet --sha256 <sha256>
+
+# Gabungkan registri; urutan argumen menentukan prioritas bila hash sama diklasifikasikan berbeda.
+heemalscan-update-package catalog build --version 2026.12.1 --out catalog.txt own.hsreg vendor.hsreg
+```
+
+`catalog add` skips hashes already recorded with the same classification and rejects the same hash with a different classification. `catalog build` produces a deterministic sorted catalog, validates it with the engine parser, then prints the number of entries per source and hashes whose classification was overridden by a higher-priority registry. Pack the catalog with `pack --kind signatures` as in the example above. Malware samples are stored outside the repository and are never executed by this tool.
+
+Hashes only match identical files. The catalog is effective for malware distributed unchanged, whereas webshells modified per attack still rely on heuristic rules.
+
+## Authoring hash signatures
+
+1. Collect samples from sources with clear licensing and store provenance (origin, date, usage rights). Do not copy signatures from licensed sources that prohibit redistribution.
+2. Compute SHA-256 of the entire file. A hash only matches the exact same file; a one-byte change evades it.
+3. Write a `sha256` rule with `evidence` as a fixed code, for example `known_webshell_hash`. Use `review` first. Raise to `quarantine_candidate` only when the sample has been manually verified and confidence is `high`.
+4. Validate: `heemalscan-worker --validate-rules < aturan.json`.
+5. Test on the corpus: add a synthetic fixture that produces the same hash for the `policy` group ([how to reproduce](../../tests/corpus/README.en.md)). Do not include real malware samples in the repository; use synthetic content whose hash is embedded in the test package.
+6. Measure noise by scanning legitimate codebases before publishing, as done in [HS033 validation](VALIDATION.md#baseline-110-detection-rule-validation-hs033).
+
+## Publishing
+
+Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.1.0 package was tested packaged and verified with a temporary key. Development builds report engine version `0.1.0-dev`, which according to SemVer is lower than `0.1.0`; use `--minimum-engine 0.1.0-dev` if the package must run on those builds.

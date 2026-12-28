@@ -1,5 +1,7 @@
 # Corpus deteksi HS025
 
+> **Bahasa Indonesia** | [English](README.en.md)
+
 Semua fixture adalah data sintetis yang dibuat untuk pengujian HeemalScan dan dikelola bersama kode proyek. Kasus `diagnostic-baseline-hash` memakai ulang string diagnostik dari [uji mesin deteksi](../../internal/detect/scan_test.go). Fixture kredensial memakai placeholder. Referensi pola dinamis ditulis sebagai teks di dalam literal, dokumentasi, atau komentar. Arsip dibuat dari isi fixture dan dibaca sebagai data tanpa mengeksekusi isinya.
 
 [Manifest corpus](../../internal/agentclient/testdata/detection-corpus.json) menyimpan label dan resep byte yang diuji. `signal` menandai indikator yang sengaja ditanam untuk pengukuran deteksi. `clean` menandai contoh benign, termasuk kontrol yang menyerupai indikator. `findings` mencatat aturan dan tindakan yang harus dilaporkan oleh baseline saat ini. `note` menjelaskan kasus yang hasilnya berbeda dari label. Status inspeksi dan analisis, alasan cakupan, dan nomor anggota arsip juga diperiksa.

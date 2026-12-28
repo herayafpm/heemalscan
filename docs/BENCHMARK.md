@@ -1,5 +1,7 @@
 # Benchmark rilis MVP HS027
 
+> **Bahasa Indonesia** | [English](en/BENCHMARK.md)
+
 ## Lingkungan
 
 - Enam VM KVM Ubuntu 26.04.1 amd64 dengan kernel `7.0.0-44-generic`. Pusat memakai 2 vCPU/4 GiB. Lima agent memakai 2 vCPU/2 GiB per VM. Seluruh VM berjalan pada AMD Ryzen 5 4600G yang sama melalui KVM di Ubuntu WSL2 dan berbagi CPU serta penyimpanan fisik.

@@ -1,5 +1,7 @@
 # Paket aturan dan signature
 
+> **Bahasa Indonesia** | [English](en/SIGNATURES.md)
+
 Baseline bawaan (`internal/detect/baseline.json`, versi 1.1.0) hanya berisi heuristik dan satu hash diagnostik sintetis. Signature malware nyata tidak disertakan di repository. Signature dikirim sebagai paket aturan bertanda tangan lewat kanal `baseline` pada fitur lisensi `paid_rules`. Alur penerbitan dan impor ada di [paket pembaruan bertanda tangan](DATABASE-API.md#paket-pembaruan-bertanda-tangan).
 
 ## Batas yang ditegakkan engine

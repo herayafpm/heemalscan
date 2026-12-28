@@ -1,0 +1,100 @@
+# HeemalScan Native Installation
+
+> [Bahasa Indonesia](../INSTALLATION.md) | **English**
+
+The central and agent packages are intended for Ubuntu Server 26.04 LTS amd64 with systemd, cgroup v2 (`cpu`, `memory`, `pids`), and Landlock ABI 6. The central server requires PostgreSQL 15 or newer. Every package and state volume requires at least 1 GiB and 10% free space. Plan separate space for PostgreSQL, uploads, and quarantine according to your quota. [Ubuntu 26.04 release](https://documentation.ubuntu.com/release-notes/26.04/)
+
+## Prepare packages
+
+Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`. The output is in `dist/deb`. The application prerelease number `0.1.0-dev` becomes Debian version `0.1.0~dev`.
+
+```sh
+sha256sum -c --strict SHA256SUMS
+sudo apt install ./heemalscan-server_0.1.0~dev_amd64.deb
+```
+
+Installation provides the binary, service account, private directories, and systemd units. The admin starts the service after setup. The central package uses the database chosen by the admin.
+
+## Standalone central server
+
+For a new local PostgreSQL, install `postgresql` from the Ubuntu repositories. Use the following commands to create a regular role and a dedicated database. Choose a long random password. If an application instance or database already exists, use the established connection and follow the migration procedure for that installation.
+
+```sh
+sudo apt install postgresql
+sudo -u postgres createuser --pwprompt heemalscan
+sudo -u postgres createdb --owner=heemalscan heemalscan
+PGHOST=127.0.0.1 PGUSER=heemalscan PGDATABASE=heemalscan PGSSLMODE=disable \
+  psql -X -W -v ON_ERROR_STOP=1 -f /usr/share/heemalscan-server/migrate.sql
+sudo heemalscan-server-admin init --local-tls
+sudo sh -c 'umask 077; set -C; > /etc/heemalscan-server/db.env'
+sudoedit /etc/heemalscan-server/db.env
+```
+
+Fill `db.env` with a single line `HEEMALSCAN_DATABASE_URL=postgresql://heemalscan:KATA_SANDI@127.0.0.1:5432/heemalscan?sslmode=disable`. Encode special password characters as URL components. Store `db.env` and `auth.env` with mode `0600 root:root`. `init` creates authentication keys and installation PKI once. For local HTTPS, `init --local-tls` also creates certificates for `localhost`, `127.0.0.1`, and `::1`. Copy only `local-ca.crt` to admin devices through a trusted channel and trust that CA for HeemalScan. The temporary HTTPS CA key is discarded after issuance. To replace the local certificate before its one-year validity period, prepare a new TLS pair and distribute the CA that signs it if it changes.
+
+```sh
+sudo heemalscan-server-admin preflight
+sudo systemctl enable --now heemalscan-server.service
+sudo curl --fail --cacert /etc/heemalscan-server/tls/local-ca.crt https://127.0.0.1:8080/health/ready
+sudo heemalscan-server-admin issue-bootstrap
+```
+
+Open `https://127.0.0.1:8080/siapkan`, enter the one-time token, create a password, set up TOTP, then save the recovery codes. For remote admin access use the tunnel `ssh -N -L 8080:127.0.0.1:8080 operator@pusat`. `preflight` checks the availability of the dashboard and agent addresses while the central server is stopped, disk space, cgroup and Landlock support, and the service account's access to TLS and PKI. After the central server is running, check `/health/ready` and `journalctl -u heemalscan-server`.
+
+## Central server for multiple VPSs
+
+1. Run `sudo heemalscan-server-admin init`. Install the HTTPS certificate or certificate chain as `/etc/heemalscan-server/tls/server.crt`. Install the private key as `server.key` with mode `0640` and owner `root:heemalscan-server`. The certificate must cover the DNS name or IP of the agent listener and the address the admin uses for the dashboard.
+2. Edit `/etc/heemalscan-server/service.env`. Use `HEEMALSCAN_AGENT_LISTEN=10.0.0.5:8443` with the central server's private IP. Restrict the agent port to the private network or managed VPS addresses. The dashboard listener uses the loopback IP.
+3. For PostgreSQL on another host, use `sslmode=verify-full` in the URL and give the central account read access to the PostgreSQL CA. Use the same TLS configuration when running `psql` from the operator account. Use a `db.env` that points to the same database as the migrations.
+4. Install the issuer public key received through a trusted channel as `/etc/heemalscan-server/license-trust/ID.pem`. Install a separate key for update packages as `/etc/heemalscan-server/update-trust/ID.pem`. The files must be readable by the central account and writable only by root. If using an HTTPS activation service, set `HEEMALSCAN_LICENSE_ORIGIN`. Use `license-ca.crt` if the issuer uses a private CA. Run preflight while the central server is stopped, then start the service and activate the license. `sudo heemalscan-server-admin license-binding` displays the public identity required by the issuer.
+
+`HEEMALSCAN_UPLOAD_MAX_MIB` and `HEEMALSCAN_UPLOAD_QUOTA_MIB` set the central upload limits, with defaults of 100 MiB per file and 1024 MiB in total. To fetch OSV advisories automatically, set `HEEMALSCAN_ADVISORY_ONLINE=true`. Apply changes by restarting the central unit. [License activation](DATABASE-API.md#license-activation-and-agent-quota) · [Signed update packages](DATABASE-API.md#signed-update-packages)
+
+## Install the agent
+
+Use the same procedure as for a standalone central host. In multi-VPS mode, run the following steps on each VPS.
+
+```sh
+sudo apt install ./heemalscan-agent_0.1.0~dev_amd64.deb
+sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
+sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
+```
+
+The CA command is required when the central server's HTTPS certificate uses a private CA. On a standalone host with local TLS, get `local-ca.crt` from the central TLS directory. From the dashboard, activate the license then create a one-time token in **Server & agent**. Run the commands in Bash and authenticate `sudo` before entering the token. Unset the variable after enrollment.
+
+```bash
+sudo -v
+read -rsp 'Token enrollment: ' enrollment_token
+printf '\n'
+printf '%s\n' "$enrollment_token" | sudo heemalscan-agent-admin enroll \
+  --server https://pusat.example.internal:8443 \
+  --server-ca /etc/heemalscan-agent/ca-https-pusat.crt \
+  --license-trust penerbit=/etc/heemalscan-agent/penerbit.pem
+unset enrollment_token
+sudo systemctl enable --now heemalscan-agent.service
+```
+
+For a central server with a public CA, omit `--server-ca`. Use `https://127.0.0.1:8443` when a standalone agent runs on the same host as the central server. Include `--update-trust ID=/path/pembaruan.pem` during enrollment or run `sync` with that option after the agent is stopped. `heemalscan-agent-admin` runs subcommands with the same account and state as the service. The agent worker settings are in `/etc/heemalscan-agent/service.env`.
+
+Give the `heemalscan-agent` account read and traverse permission on target folders and transit on parent paths. Give the `heemalscan-worker` account traverse permission on directories and read permission on scanned files. Use ACLs that also apply to new files if autoscan is required. After creating a target proposal in the dashboard, stop the agent and use `sudo heemalscan-agent-admin approve-target --target UUID --root /srv/proyek`, then start it again. The controller is given the capability to change UID and GID to run isolated workers. The separate quarantine helper account requires file and directory permissions according to the approved target.
+
+To enable quarantine on the agent, install the operator-validated manifest at `/etc/heemalscan-agent/quarantine/targets.json` with ownership `root:heemalscan-quarantine` and mode `0640`. Run `sudo systemctl start heemalscan-quarantine` and restart the agent. Review the write permission and hold directory requirements on the target filesystem before enabling the quarantine policy. [Targets, ACLs, and quarantine helper](TARGET-SANDBOX.md)
+
+## Reinstall, remove, and purge
+
+- Reinstalling the same version preserves configuration, keys, database, and agent state. `apt install --reinstall ./PAKET.deb` stops the package services before replacing the binaries. Start the required units again and check health afterwards. SQL migrations are run with an explicit command.
+- `sudo apt remove heemalscan-agent` or `sudo apt remove heemalscan-server` stops and disables the package units. Configuration and state remain in `/etc/heemalscan-{server,agent}` and `/var/lib/heemalscan-{server,agent}` according to the removed package.
+- `sudo apt purge heemalscan-agent` or `sudo apt purge heemalscan-server` removes that package's local configuration and state directories. This includes identities, keys, and quarantine blobs in the related package. The package asks for mounts on or inside those directories to be unmounted first. Back up required data and finish holding files on project filesystems before purging. Databases, PostgreSQL roles, service accounts referenced by ACLs, and project files are handled separately by the admin.
+
+If scheduled backup is already active, restart the timer after reinstalling. The backup guide covers testing restore to a clean host and recovering quarantine state. Use the upgrade procedure to change application versions. [Backup and restore](BACKUP-RESTORE.md) · [Signed upgrade](UPGRADE.md)
+
+## Run package tests
+
+Prepare a fresh Ubuntu 26.04 amd64 VM with PostgreSQL, Python 3, and curl. Copy both `.deb` files, the `heemalscan-license-issuer` Linux binary, and the contents of `tests/packaging/` to the VM. The test creates a fixture database, issues a temporary trial license, runs systemd, and tries remove and purge. Use a VM that is genuinely prepared to be discarded.
+
+```sh
+sudo bash lifecycle.sh --disposable-vm \
+  heemalscan-server_0.1.0~dev_amd64.deb \
+  heemalscan-agent_0.1.0~dev_amd64.deb \
+  heemalscan-license-issuer
+```

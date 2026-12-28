@@ -1,5 +1,7 @@
 # Konfigurasi dan audit HeemalScan
 
+> **Bahasa Indonesia** | [English](en/CONFIGURATION.md)
+
 Buka `/pengaturan` pada dashboard HTTPS setelah masuk sebagai administrator. Halaman menampilkan nilai efektif dan nilai warisan. Pilih cakupan global, agent, atau target. Cakupan agent dan target memakai UUID aset yang terdaftar. Pilih pengaturan untuk menyimpan override atau kembali ke nilai warisan.
 
 ## Cakupan dan revisi

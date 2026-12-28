@@ -1,5 +1,7 @@
 # Instalasi native HeemalScan
 
+> **Bahasa Indonesia** | [English](en/INSTALLATION.md)
+
 Paket pusat dan agent ditujukan untuk Ubuntu Server 26.04 LTS amd64 dengan systemd, cgroup v2 (`cpu`, `memory`, `pids`) dan Landlock ABI 6. Pusat membutuhkan PostgreSQL 15 atau lebih baru. Setiap volume paket dan state memerlukan setidaknya 1 GiB dan 10% ruang kosong. Rencanakan ruang terpisah untuk PostgreSQL, upload, dan karantina sesuai kuota. [Rilis Ubuntu 26.04](https://documentation.ubuntu.com/release-notes/26.04/)
 
 ## Siapkan paket

@@ -1,5 +1,7 @@
 # Target dan sandbox Linux
 
+> **Bahasa Indonesia** | [English](en/TARGET-SANDBOX.md)
+
 Target direktori dan proyek didaftarkan dari dashboard, lalu disetujui oleh operator pada server Linux pemilik direktori. Setiap persetujuan mencatat ID target, versi, path yang disetujui, serta identitas device dan inode di SQLite privat agent. Mengganti direktori pada path yang sama memerlukan persetujuan ulang.
 
 ## Siapkan host

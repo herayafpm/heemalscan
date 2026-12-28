@@ -1,5 +1,7 @@
 # Migrasi PostgreSQL dan kontrak API
 
+> **Bahasa Indonesia** | [English](en/DATABASE-API.md)
+
 ## Migrasi awal
 
 Gunakan PostgreSQL 15 atau lebih baru karena skema memakai pengosongan sebagian kolom foreign key ketika riwayat pekerjaan dihapus. PostgreSQL 16 digunakan pada pengujian migrasi. Siapkan database aplikasi dan gunakan akun migrasi yang berhak membuat skema. Koneksi mengikuti pengaturan libpq, termasuk kebijakan TLS dan kredensial setempat.

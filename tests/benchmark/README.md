@@ -1,5 +1,7 @@
 # Menjalankan benchmark HS027
 
+> **Bahasa Indonesia** | [English](README.en.md)
+
 Runner menggunakan instalasi `.deb` pada enam VM Ubuntu 26.04 amd64. Pusat mendapat 2 vCPU dan 4 GiB RAM. Lima agent masing-masing mendapat 2 vCPU dan 2 GiB RAM. Disk setiap VM berukuran virtual 24 GiB. SSH hanya diteruskan ke loopback host, sedangkan jaringan antar-VM memakai multicast pada loopback. Aplikasi berjalan dengan unit systemd paket dan mTLS.
 
 ## Siapkan lab

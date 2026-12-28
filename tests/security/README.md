@@ -1,5 +1,7 @@
 # Uji kegagalan dan keamanan HS026
 
+> **Bahasa Indonesia** | [English](README.en.md)
+
 Suite ini menjalankan integrasi HTTPS dan mTLS dengan PostgreSQL, worker Linux, watcher, dan helper karantina. Runner menyiapkan cluster database baru dengan socket Unix privat, cgroup v2 tersendiri, dan filesystem sementara untuk skenario lintas perangkat. Setiap suite HTTPS memperoleh salinan skema migrasi yang kosong. Runner gagal jika sebuah suite wajib dilewati.
 
 ## Cara menjalankan

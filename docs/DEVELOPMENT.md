@@ -1,5 +1,7 @@
 # Pengembangan HeemalScan
 
+> **Bahasa Indonesia** | [English](en/DEVELOPMENT.md)
+
 Mode fondasi menyediakan dashboard lokal, API status, health endpoint, dan build native serta Linux amd64. Gunakan [panduan autentikasi](AUTHENTICATION.md) untuk menjalankan mode akun dengan PostgreSQL dan HTTPS. Tanpa PostgreSQL, status perlindungan bernilai `not_active`; setelah PostgreSQL, TLS, agent, dan target dikonfigurasi, status berubah menjadi `per_target` sesuai kebijakan tiap target.
 
 ## Toolchain

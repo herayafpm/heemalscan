@@ -1,5 +1,7 @@
 # Antrean pekerjaan dan sinkronisasi agent
 
+> **Bahasa Indonesia** | [English](en/JOB-QUEUE.md)
+
 Antrean pusat menyimpan pekerjaan di PostgreSQL. Agent menyimpan lease aktif, hasil yang belum dikonfirmasi, dan jadwal lokal di `queue.sqlite` pada direktori identitas agent. Halaman `/pekerjaan` menampilkan pekerjaan pusat serta hasil jadwal lokal yang telah diterima pusat sesuai izin per target.
 
 Terapkan migrasi `0005_job_queue.sql` dengan `npm run db:migrate` sebelum menjalankan pusat dengan PostgreSQL. Gunakan [panduan enrollment](AGENT-ENROLLMENT.md) untuk menjalankan listener agent dan mendaftarkan agent Linux.

@@ -1,5 +1,9 @@
 # Backlog implementasi HeemalScan
 
+> **Bahasa Indonesia** | [English](en/IMPLEMENTATION-BACKLOG.md)
+
+> Catatan: dokumen ini adalah catatan historis implementasi dan roadmap pengembangan (HS001–HS036), bukan panduan operator. Untuk dokumentasi penggunaan, mulai dari [indeks dokumentasi](README.md); untuk menjalankan pengujian, lihat [indeks suite pengujian](../tests/README.md).
+
 Backlog ini menerjemahkan [spesifikasi MVP](MVP-SPEC.md) dan [arsitektur](ARCHITECTURE.md) menjadi pekerjaan yang dapat diverifikasi. HS001 sampai HS012 menyediakan fondasi, PostgreSQL, API, autentikasi, konfigurasi, audit, identitas agent, antrean persisten, isolasi worker, pipeline file serta arsip, mesin aturan dasar, autoscan Linux, upload privat, dan transaksi karantina lokal. Bukti dan batas validasi tercatat pada [catatan validasi](VALIDATION.md).
 
 P0 berarti diperlukan untuk rilis MVP. Setiap item selesai setelah implementasi, pengujian relevan, dokumentasi operator, serta pemeriksaan secret/lisensi dependensi terkait. Tidak ada estimasi kalender sebelum fondasi dan benchmark pertama tersedia.

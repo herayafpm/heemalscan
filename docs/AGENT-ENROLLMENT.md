@@ -1,5 +1,7 @@
 # Pendaftaran agent Linux
 
+> **Bahasa Indonesia** | [English](en/AGENT-ENROLLMENT.md)
+
 Listener agent melayani pendaftaran, heartbeat, pembacaan target milik agent, dan rotasi sertifikat. Dashboard tetap menggunakan listener localhost. Agent berjalan sebagai proses Linux dan membuka koneksi ke pusat.
 
 Untuk paket `.deb` Ubuntu 26.04, ikuti [panduan instalasi native](INSTALLATION.md#pasang-agent). Panduan di bawah menggunakan binary langsung.

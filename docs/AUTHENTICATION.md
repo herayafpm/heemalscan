@@ -1,5 +1,7 @@
 # Akun dan autentikasi HeemalScan
 
+> **Bahasa Indonesia** | [English](en/AUTHENTICATION.md)
+
 ## Menyiapkan akun admin pertama
 
 Terapkan seluruh migrasi dengan `npm run db:migrate`. Tetapkan `HEEMALSCAN_DATABASE_URL` pada proses server dan CLI. Gunakan URL PostgreSQL yang mengarah ke database yang sama dengan migrasi. Host selain IP loopback memerlukan `sslmode=verify-full`.

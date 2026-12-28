@@ -1,5 +1,7 @@
 # Notifikasi keluar
 
+> **Bahasa Indonesia** | [English](en/NOTIFICATIONS.md)
+
 Pusat dapat mengirim peringatan ke webhook HTTPS atau email (SMTP) tanpa admin harus membuka dashboard. Notifikasi dashboard per pengguna tetap berjalan seperti sebelumnya; notifikasi keluar adalah salinan ringkas untuk saluran yang dipilih admin.
 
 ## Menyiapkan

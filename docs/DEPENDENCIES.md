@@ -1,6 +1,8 @@
 # Dependency fondasi HeemalScan
 
-Versi dipilih dari metadata registry npm dan toolchain Go pada tahap HS001. Instalasi menggunakan versi tepat dan package-lock.json; tidak memakai dependency Git atau URL paket arbitrer. Manifest aplikasi private/UNLICENSED tidak memberikan lisensi publik atas source code HeemalScan.
+> **Bahasa Indonesia** | [English](en/DEPENDENCIES.md)
+
+Versi dipilih dari metadata registry npm dan toolchain Go. Instalasi menggunakan versi tepat dan package-lock.json; tidak memakai dependency Git atau URL paket arbitrer. HeemalScan dilisensikan di bawah Apache License 2.0; lihat [LICENSE](../LICENSE), [NOTICE](../NOTICE), dan [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt).
 
 ## Komponen runtime
 
@@ -34,7 +36,7 @@ Tidak ada font, analytics, CDN, atau API eksternal yang diperlukan dashboard. St
 | openapi-typescript | 7.13.0 | MIT |
 | Types React / React DOM / Node | 19.3.3 / 19.3.0 / 22.20.7 | MIT |
 
-Tooling dan dependency transitifnya tidak disalin sebagai node_modules ke distribusi pelanggan. Metadata dan lisensi penuh masing-masing tersedia pada paket terpasang. Perubahan bundler atau dependency runtime harus mengevaluasi ulang isi bundle dan memperbarui notice. Daftar ini belum mencakup parser, feed advisory, dan aturan pihak ketiga karena belum ditambahkan.
+Tooling dan dependency transitifnya tidak disalin sebagai node_modules ke distribusi. Metadata dan lisensi penuh masing-masing tersedia pada paket terpasang. Perubahan bundler atau dependency runtime harus mengevaluasi ulang isi bundle dan memperbarui notice. Parser native dan aturan pihak ketiga saat ini tidak dibundel; feed advisori OSV/OVAL diunduh atau diimpor sebagai data runtime dan tidak ditautkan ke dalam binary.
 
 ## Referensi
 

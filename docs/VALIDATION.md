@@ -1,4 +1,8 @@
-# Validasi fondasi HeemalScan
+# Validasi HeemalScan
+
+> **Bahasa Indonesia** | [English](en/VALIDATION.md)
+
+> Catatan: bagian awal dokumen ini mencatat validasi fondasi HS001 (27 November 2026) beserta batasnya saat itu. Status implementasi terkini dan bukti validasi lanjutan ada pada bagian-bagian berikutnya, khususnya [validasi ulang lokal 26 Desember 2026](#validasi-ulang-lokal-26-desember-2026) dan [ringkasan README](../README.id.md).
 
 Tanggal: 27 November 2026. Cakupan: HS001, versi 0.1.0-dev. Hasil ini tidak menyatakan bahwa scanner, karantina, autentikasi, database, atau lisensi telah tersedia.
 

@@ -51,6 +51,8 @@ for role in server agent; do
     "$input/$name" --protocol-version > "$share/protocol-version"
     chmod 0644 "$share/protocol-version"
     install -m 0644 "$input/THIRD-PARTY-NOTICES.txt" "$stage/usr/share/doc/$name/copyright"
+    install -m 0644 LICENSE "$stage/usr/share/doc/$name/LICENSE"
+    install -m 0644 NOTICE "$stage/usr/share/doc/$name/NOTICE"
     install -m 0644 docs/INSTALLATION.md "$stage/usr/share/doc/$name/INSTALLATION.md"
     install -m 0644 docs/BACKUP-RESTORE.md "$stage/usr/share/doc/$name/BACKUP-RESTORE.md"
     install -m 0644 docs/UPGRADE.md "$stage/usr/share/doc/$name/UPGRADE.md"

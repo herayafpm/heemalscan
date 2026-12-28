@@ -1,32 +1,81 @@
 # HeemalScan
 
-HeemalScan adalah platform keamanan self-hosted untuk memindai file dan proyek, memantau perubahan pada server Linux, mengarantina malware, serta mengelola temuan kerentanan dan tindak lanjutnya.
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Node.js 22](https://img.shields.io/badge/Node.js-22.22-5FA04E?logo=nodedotjs&logoColor=white)](.node-version)
+[![Ubuntu 26.04](https://img.shields.io/badge/Ubuntu-26.04%20LTS-E95420?logo=ubuntu&logoColor=white)](docs/en/INSTALLATION.md)
+[![PostgreSQL 15+](https://img.shields.io/badge/PostgreSQL-15%2B-4169E1?logo=postgresql&logoColor=white)](docs/en/DATABASE-API.md)
 
-Status implementasi mencakup PostgreSQL, autentikasi, pengaturan, audit, komunikasi agent mTLS, antrean persisten, sandbox worker Linux, serta inspeksi file dan arsip dengan aturan deteksi dasar. Dashboard HTTPS mengelola akun, agent, target, pekerjaan scan, dan upload privat. Agent Linux menjalankan autoscan direktori dan mengirim metadata temuan serta metrik kesehatan ke pusat. Halaman **Karantina** mengelola pemulihan, whitelist per target, dan penghapusan salinan karantina. [Panduan dashboard operasional](docs/TARGET-SANDBOX.md#temuan-dan-kesehatan-agent)
+**English** | [Bahasa Indonesia](README.id.md)
 
-Upload privat dan CLI agent memeriksa layer serta menginventarisasi paket aplikasi dalam arsip Docker dan OCI. Dashboard mencocokkan paket arsip dengan katalog advisori lokal saat upload dipindai. [Panduan arsip Docker](docs/TARGET-SANDBOX.md#arsip-image-docker) · [Panduan arsip OCI](docs/TARGET-SANDBOX.md#arsip-image-oci) · [Paket dan advisori image](docs/TARGET-SANDBOX.md#paket-dan-advisori-image)
+HeemalScan is a **self-hosted security platform** for scanning files and project directories, monitoring Linux servers, quarantining malware, and managing vulnerabilities from detection through remediation. It is designed for teams that need a calm, auditable security workspace while keeping source code and evidence on their own infrastructure.
 
-Halaman **Target** menampilkan inventaris dependency PHP, npm, dan Python, dengan bukti lockfile, metadata terpasang, dan runtime CLI host yang dipisahkan. [Panduan inventaris](docs/TARGET-SANDBOX.md#inventaris-dependency-dan-runtime)
+![HeemalScan dashboard overview](docs/images/dashboard.png)
 
-Halaman **Advisori** menampilkan status OSV Packagist, PyPI, dan npm serta OVAL untuk image Ubuntu 26.04. Administrator dapat mengimpor paket offline dan mengganti dataset aktif melalui rollback. [Panduan pembaruan advisori](docs/DATABASE-API.md#pembaruan-data-advisori)
+> The dashboard interface is currently in Indonesian. Technical documentation is available in both English and Indonesian.
 
-Dari **Target → Buka kerentanan**, lihat kecocokan advisori Packagist, PyPI, dan npm, bukti versi, serta akhir dukungan upstream untuk seri PHP, Node.js, dan Python yang tercakup. Pusat mencocokkan ulang target saat inventaris atau dataset aktif berubah. [Panduan pencocokan](docs/TARGET-SANDBOX.md#pencocokan-kerentanan)
+## Why HeemalScan?
 
-Setiap temuan kerentanan dapat memiliki penanggung jawab, tenggat, tindakan mitigasi, penerimaan risiko sementara, dan verifikasi sesudah upgrade manual. [Panduan perbaikan](docs/TARGET-SANDBOX.md#panduan-dan-rencana-perbaikan)
+- **Local-first by design.** Agents scan source code on the target host and sync only the minimum evidence needed by policy. The central server does not read the agent filesystem directly.
+- **Linux-native agent.** Outbound mTLS connection, persistent SQLite spool, offline operation, multiple concurrent jobs, and an isolated worker using a dedicated UID/GID, cgroup v2, Landlock, and seccomp.
+- **Layered detection.** Rule-based heuristics for PHP, JavaScript/TypeScript, and Python; secret detection; archive inspection (ZIP/TAR, `docker save`, OCI layout); hash-signature catalogs; and cross-line pattern rules.
+- **Inventory and vulnerability management.** Dependency and runtime inventories, advisory matching for Packagist, PyPI, and npm, Ubuntu 26.04 OCI package advisories (OVAL/USN), remediation plans, deadlines, risk acceptance, and post-upgrade verification.
+- **Response that stays under control.** Quarantine with restore, whitelist, delete, and audit trails; observation mode before automatic quarantine; target-scoped RBAC and MFA.
+- **Operable from day one.** Native `.deb` packages for Ubuntu Server 26.04 LTS, encrypted backups with restore, signed upgrades with rollback, signed update packages, and outbound email/webhook notifications.
+- **No hidden dashboard dependencies.** No CDNs, remote fonts, or analytics in the dashboard. The static frontend is embedded in the Go server binary.
 
-Pusat dapat memeriksa lisensi Ed25519 yang terikat ke instalasi. CLI penerbit terpisah mengelola penerbitan, perpanjangan, transfer, dan pencabutan. [Operasi lisensi offline](docs/DATABASE-API.md#penerbitan-dan-verifikasi-lisensi-offline)
+## Screenshots
 
-Halaman **Lisensi** mendukung impor offline dan aktivasi online. Pusat memeriksa masa berlaku dan kuota saat mendaftarkan agent. [Aktivasi dan kuota](docs/DATABASE-API.md#aktivasi-lisensi-dan-kuota-agent)
+| Sign in | Dashboard (mobile) |
+| --- | --- |
+| ![Sign in](docs/images/login.png) | <img src="docs/images/dashboard-mobile.png" alt="HeemalScan mobile dashboard" width="240"> |
 
-Halaman **Pembaruan** mengimpor paket aturan, advisori, dan software bertanda tangan berdasarkan hak lisensi. Aturan terpilih diterapkan pada pemindaian pusat dan dikirim ke agent. [Paket pembaruan](docs/DATABASE-API.md#paket-pembaruan-bertanda-tangan)
+## Architecture
 
-Pusat dan agent tersedia sebagai paket `.deb` terpisah untuk Ubuntu Server 26.04 LTS amd64. Gunakan panduan untuk penyiapan PostgreSQL, TLS, systemd, dan pendaftaran agent dalam mode standalone atau multi-VPS. [Instalasi native](docs/INSTALLATION.md)
+```mermaid
+flowchart LR
+    subgraph Hosts["Linux hosts (Ubuntu 26.04)"]
+        Agent["HeemalScan agent<br/>mTLS · SQLite spool"]
+        Worker["Isolated worker<br/>UID/GID · cgroup v2 · Landlock/seccomp"]
+        QuarantineHelper["Quarantine helper<br/>local IPC"]
+        Agent --> Worker
+        Agent --> QuarantineHelper
+    end
 
-Paket native mendukung backup terenkripsi pusat dan agent, timer harian setelah penyiapan, pemeriksaan cakupan per host, dan pemulihan ke instalasi bersih. [Backup dan restore](docs/BACKUP-RESTORE.md)
+    subgraph Central["Central server"]
+        Dashboard["Dashboard and API<br/>HTTPS · MFA · RBAC"]
+        Scheduler["Scheduler and job queue"]
+        UploadWorker["Upload worker"]
+        DB[("PostgreSQL 15+")]
+        Dashboard --> DB
+        Scheduler --> DB
+        UploadWorker --> DB
+    end
 
-Upgrade paket native memverifikasi rilis bertanda tangan, menunggu pekerjaan aktif, merekam snapshot pra-upgrade, dan memeriksa kandidat sebelum membuka operasi. [Upgrade dan rollback](docs/UPGRADE.md)
+    Browser["Admin / operator browser"] -->|HTTPS| Dashboard
+    Agent <-->|"outbound mTLS"| Central
+    Feeds["OSV / Canonical OVAL feeds"] -.->|"optional, opt-in"| Central
+```
 
-## Menjalankan fondasi
+| Component | Responsibility |
+| --- | --- |
+| `heemalscan-server` | Dashboard, API, authentication, configuration, scheduler, and upload inspection |
+| `heemalscan-agent` | Target watcher, local queue, outbound mTLS communication, and worker orchestration |
+| `heemalscan-worker` | Isolated file, archive, and rule evaluation under resource and syscall limits |
+| `heemalscan-quarantine` | Narrow local IPC helper for validated quarantine, restore, and delete operations |
+| `heemalscan-advisory` | Advisory dataset import, refresh, and packaging tooling |
+| `heemalscan-backup` / `heemalscan-upgrade` | Encrypted backup/restore and signed upgrade/rollback helpers |
+| License/update issuer tools | Publisher-side CLI for signed license and update package operations |
+
+Source code is scanned on the target host. The central server stores findings, minimum evidence, metadata, inventories, and audit events; dashboard uploads are inspected in private staging storage. Full source is not copied to the central server by the agent.
+
+## Quick start (development)
+
+Prerequisites:
+
+- Node.js `22.22.1` and npm `11.12.1` (see `.node-version`)
+- Go `1.27.4` (the Go toolchain is downloaded automatically when needed)
+- Linux or Windows for development builds (the validated build matrix targets Linux and Windows; see the Development guide)
 
 ```sh
 npm ci
@@ -34,41 +83,110 @@ npm run check
 npm run dev:server
 ```
 
-Buka http://127.0.0.1:8080 untuk dashboard yang dilayani Go. Server fondasi hanya menerima binding loopback. Mode tanpa database menampilkan readiness 503. Readiness menjadi 200 saat PostgreSQL dan antrean terkonfigurasi dan dapat dihubungi.
+Open <http://127.0.0.1:8080> for the Go-served dashboard. Without PostgreSQL, the server stays in foundation mode and readiness returns `503`; configure PostgreSQL and HTTPS to use accounts and agents.
 
-Lihat [panduan pengembangan](docs/DEVELOPMENT.md) untuk mode hot reload, build Linux amd64, lokasi executable, dan batas keamanan tahap ini. Pengujian fungsi dan keamanan tercatat di [catatan validasi](docs/VALIDATION.md). Pengukuran pada lab Ubuntu 26.04 tercatat di [laporan benchmark](docs/BENCHMARK.md).
+`npm run check` validates the API contract, builds the frontend, checks formatting, lint and types, runs Go and frontend tests, builds the seven native executables, and executes an HTTP smoke test. For hot-reloading frontend development, run `npm run build:web` once, then use `npm run dev` (Vite on <http://127.0.0.1:5173>) alongside `npm run dev:server`.
 
-## Dokumentasi pengembangan
+See the [Development guide](docs/en/DEVELOPMENT.md) for build outputs, Linux cross-compilation, maintenance commands, and development security boundaries.
 
-1. [Spesifikasi MVP](docs/MVP-SPEC.md) menjelaskan cakupan, alur pengguna, kebijakan, konfigurasi, dan lisensi.
-2. [Arsitektur teknis](docs/ARCHITECTURE.md) menjelaskan komponen, data, komunikasi agent, serta batas keamanan.
-3. [Backlog implementasi](docs/IMPLEMENTATION-BACKLOG.md) menetapkan urutan pengerjaan, dependensi, dan kriteria penerimaan.
-4. [Konfigurasi default](config/defaults.example.json) memuat baseline yang disertakan pada saat build.
-5. [Dependency dan lisensi pustaka](docs/DEPENDENCIES.md) mencatat versi dan komponen runtime yang dibundel.
-6. [Migrasi dan kontrak API](docs/DATABASE-API.md) memuat cara memasang skema, menghasilkan tipe klien, dan menguji database.
-7. [Autentikasi](docs/AUTHENTICATION.md) memuat cara mengaktifkan akun admin, MFA, sesi, dan akses target.
-8. [Konfigurasi dan audit](docs/CONFIGURATION.md) memuat pewarisan pengaturan, revisi, dan audit.
-9. [Pendaftaran agent](docs/AGENT-ENROLLMENT.md) memuat konfigurasi listener HTTPS dan CLI Linux.
-10. [Antrean pekerjaan](docs/JOB-QUEUE.md) memuat lease, pembatalan, jadwal offline, dan pengiriman hasil.
-11. [Target dan sandbox Linux](docs/TARGET-SANDBOX.md) memuat persetujuan lokal, pembatasan worker, autoscan, dan [upload privat](docs/TARGET-SANDBOX.md#upload-privat-lewat-dashboard).
-12. [Paket aturan dan signature](docs/SIGNATURES.md) memuat batas aturan, cara menyusun signature hash, dan penerbitan lewat paket bertanda tangan.
-13. [Notifikasi keluar](docs/NOTIFICATIONS.md) memuat saluran webhook dan email, peristiwa, verifikasi tanda tangan, dan percobaan ulang.
+## Production installation
 
-Jika ada perbedaan, spesifikasi MVP menjadi acuan perilaku produk. Perubahan keputusan harus memperbarui spesifikasi, backlog, dan konfigurasi terkait dalam perubahan yang sama.
+The MVP targets **Ubuntu Server 26.04 LTS amd64** with systemd, cgroup v2 (`cpu`, `memory`, `pids`), and Landlock ABI 6. The central server requires **PostgreSQL 15 or newer**.
 
-## Keputusan utama
+Packages are built on Linux with Node.js and `dpkg-deb`:
 
-| Bagian | Pilihan |
-| --- | --- |
-| Sistem operasi pertama | Ubuntu Server 26.04 LTS, amd64 |
-| Backend, worker, agent, mesin deteksi | Go |
-| Dashboard | TypeScript, React, Vite |
-| Database pusat | PostgreSQL |
-| Aturan deteksi | JSON/YAML tervalidasi dan berversi |
-| Parser kode | Tree-sitter sesuai kebutuhan, dimulai setelah deteksi dasar |
-| Bentuk pemasangan | Standalone atau pusat dengan banyak agent |
-| Kepemilikan | Satu organisasi per instalasi pusat |
+```sh
+npm ci
+npm run build:linux
+npm run package:deb
+sha256sum -c --strict dist/deb/SHA256SUMS
+```
 
-Upload pada aplikasi target langsung masuk. Pemindaian dilakukan setelah penulisan stabil; deteksi dapat memicu karantina. Alur ini memiliki jeda ketika file mungkin sudah dapat digunakan sebelum dikarantina. HeemalScan tidak mengklaim mencegah eksekusi yang sudah terjadi.
+The resulting `.deb` files are installed separately for the central server and each agent. High-level flow:
 
-Pembaruan data kerentanan otomatis. Upgrade runtime, framework, dependency proyek, dan perubahan konfigurasi target tetap dilakukan operator. Produk tidak menjalankan kode proyek selama pemindaian awal.
+1. Install `heemalscan-server`, create a PostgreSQL role and database, and apply `/usr/share/heemalscan-server/migrate.sql`.
+2. Run `sudo heemalscan-server-admin init --local-tls` (or configure your own TLS certificates), then run `preflight` and start `heemalscan-server.service`.
+3. Issue a one-time bootstrap token with `heemalscan-server-admin issue-bootstrap` and create the first admin account with TOTP at `/siapkan`.
+4. Install `heemalscan-agent` on each host, enroll it with a one-time token, approve target directories locally, and start `heemalscan-agent.service`.
+
+Read the full [native installation guide](docs/en/INSTALLATION.md) · [Panduan instalasi Bahasa Indonesia](docs/INSTALLATION.md) for exact commands, multi-VPS setup, permissions, quarantine manifest, remove/purge behavior, and package tests.
+
+## Documentation
+
+Full documentation index: [docs/README.md](docs/README.md) (English and Indonesian).
+
+| Topic | English | Bahasa Indonesia |
+| --- | --- | --- |
+| Native installation and package tests | [INSTALLATION.md](docs/en/INSTALLATION.md) | [INSTALLATION.md](docs/INSTALLATION.md) |
+| Accounts, MFA, sessions, and RBAC | [AUTHENTICATION.md](docs/en/AUTHENTICATION.md) | [AUTHENTICATION.md](docs/AUTHENTICATION.md) |
+| Linux agent enrollment and certificates | [AGENT-ENROLLMENT.md](docs/en/AGENT-ENROLLMENT.md) | [AGENT-ENROLLMENT.md](docs/AGENT-ENROLLMENT.md) |
+| Targets, Linux sandbox, archives, scans, quarantine, remediation | [TARGET-SANDBOX.md](docs/en/TARGET-SANDBOX.md) | [TARGET-SANDBOX.md](docs/TARGET-SANDBOX.md) |
+| Job queue and agent synchronization | [JOB-QUEUE.md](docs/en/JOB-QUEUE.md) | [JOB-QUEUE.md](docs/JOB-QUEUE.md) |
+| Configuration, revisions, and audit | [CONFIGURATION.md](docs/en/CONFIGURATION.md) | [CONFIGURATION.md](docs/CONFIGURATION.md) |
+| PostgreSQL migrations and OpenAPI contract | [DATABASE-API.md](docs/en/DATABASE-API.md) | [DATABASE-API.md](docs/DATABASE-API.md) |
+| Backups, verification, rotation, and restore | [BACKUP-RESTORE.md](docs/en/BACKUP-RESTORE.md) | [BACKUP-RESTORE.md](docs/BACKUP-RESTORE.md) |
+| Signed upgrades and rollback | [UPGRADE.md](docs/en/UPGRADE.md) | [UPGRADE.md](docs/UPGRADE.md) |
+| Rule packages, signatures, and hash catalogs | [SIGNATURES.md](docs/en/SIGNATURES.md) | [SIGNATURES.md](docs/SIGNATURES.md) |
+| Outbound webhook and email notifications | [NOTIFICATIONS.md](docs/en/NOTIFICATIONS.md) | [NOTIFICATIONS.md](docs/NOTIFICATIONS.md) |
+| Architecture and security boundaries | [ARCHITECTURE.md](docs/en/ARCHITECTURE.md) | [ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| MVP scope, policies, and release criteria | [MVP-SPEC.md](docs/en/MVP-SPEC.md) | [MVP-SPEC.md](docs/MVP-SPEC.md) |
+| Development, build, and maintenance | [DEVELOPMENT.md](docs/en/DEVELOPMENT.md) | [DEVELOPMENT.md](docs/DEVELOPMENT.md) |
+| Dependencies and third-party licenses | [DEPENDENCIES.md](docs/en/DEPENDENCIES.md) | [DEPENDENCIES.md](docs/DEPENDENCIES.md) |
+| Benchmark and support limits | [BENCHMARK.md](docs/en/BENCHMARK.md) | [BENCHMARK.md](docs/BENCHMARK.md) |
+| Validation evidence and test runners | [VALIDATION.md](docs/en/VALIDATION.md) | [VALIDATION.md](docs/VALIDATION.md) |
+| Implementation backlog and historical roadmap (HS001–HS036) | [IMPLEMENTATION-BACKLOG.md](docs/en/IMPLEMENTATION-BACKLOG.md) | [IMPLEMENTATION-BACKLOG.md](docs/IMPLEMENTATION-BACKLOG.md) |
+
+## Repository layout
+
+```text
+cmd/            Executables: server, worker, agent, quarantine, advisory, backup, upgrade, issuer tools
+internal/       Domain and infrastructure packages (auth, agents, jobs, detection, uploads, licensing, ...)
+web/            React + TypeScript + Vite dashboard
+migrations/     PostgreSQL migrations
+packaging/      Debian packaging, systemd units, and helpers
+api/            OpenAPI contract
+config/         Default configuration baseline
+scripts/        Build, migration, API type generation, and test helpers
+tests/          Integration, packaging, security, corpus, benchmark, and database fixtures
+docs/           English documentation in docs/en/, Indonesian documentation in docs/
+```
+
+## Security
+
+HeemalScan is a security product, so its trust boundaries are documented explicitly:
+
+- **Dashboard and API:** HTTPS, `Secure`/`HttpOnly`/`SameSite` cookies, CSRF protection, Argon2id password hashing, TOTP MFA with one-time recovery codes, server-side RBAC, and target-scoped capabilities.
+- **Agent communication:** outbound-only mTLS with per-install CA, certificate rotation and revocation, and target allowlisting.
+- **Isolation:** workers run with dedicated UID/GID, cgroup v2 limits, Landlock, and seccomp; project code is not executed during scanning.
+- **Integrity:** signed rule/update packages, encrypted `age` backups with SHA-256 manifests, signed upgrades with pre-upgrade snapshots, and Ed25519 licensing keys kept on the publisher side.
+- **Data handling:** secret values are masked in evidence and logs; full source stays on the agent host and only minimum evidence is synced; dashboard uploads use private staging; the dashboard has no analytics or third-party runtime assets.
+
+Some boundaries are intentionally explicit: quarantine does not stop an already-running process, application-layer audit is not tamper-proof against a database administrator, and the bundled malware hash catalog contains no real malware hashes until verified sources are imported. See the [Architecture guide](docs/en/ARCHITECTURE.md) and [Validation record](docs/en/VALIDATION.md) for details.
+
+To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and avoid opening a public issue with exploit details.
+
+## Project status
+
+- **Version:** `0.1.0-dev` (MVP implementation covering HS001–HS036).
+- **Validated on:** Ubuntu 26.04 LTS amd64 VMs and WSL, including package lifecycle, backup/restore, upgrade/rollback, parallel scans, race-enabled Go test binaries, HS026 security suites, and online OVAL advisory refresh. See [docs/VALIDATION.md](docs/en/VALIDATION.md) for the exact evidence and remaining gaps.
+- **Known limitations:**
+  - The dashboard UI is currently in Indonesian.
+  - The hash-signature catalog import/distribution path is ready, but the bundled catalog contains no real malware hashes; fixtures use synthetic hashes.
+  - Online advisory refresh is opt-in and requires network access; offline signed packages are also supported.
+  - One organization per central installation; ARM64 and other Linux distributions are outside the MVP.
+  - A second-host restore test remains a documented follow-up in the validation record.
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. In short:
+
+1. Open an issue to discuss significant changes first.
+2. Keep changes consistent with the existing package structure and security model.
+3. Run `npm run check` and relevant Linux/VM tests before submitting; see the [test suite index](tests/README.md) for available suites.
+4. Never commit real malware samples, private keys, production credentials, or customer data; use synthetic fixtures in `tests/`.
+
+By contributing, you agree that your contributions are licensed under the Apache License 2.0, consistent with [LICENSE](LICENSE). Community participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
+## License
+
+HeemalScan is licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party components and their licenses are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and [docs/en/DEPENDENCIES.md](docs/en/DEPENDENCIES.md).

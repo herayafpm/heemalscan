@@ -39,7 +39,6 @@ jobs:
             --version "$version" \
             --serial "$serial" \
             --private-key "$RUNNER_TEMP/signing/update-1.key" \
-            --public-key packaging/update-trust/update-1.pem \
             --key-id update-1
           rm -rf "$RUNNER_TEMP/signing"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

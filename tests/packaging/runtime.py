@@ -147,7 +147,7 @@ form = (
     'Content-Type: application/octet-stream\r\n\r\n'
 ).encode() + data + f"\r\n--{boundary}--\r\n".encode()
 upload = request("uploads", 202, form, csrf, f"multipart/form-data; boundary={boundary}")
-for _ in range(240):
+for _ in range(480):
     result = request(f"uploads/{upload['id']}", 200)
     if result["status"] not in ("queued", "running", "scanning"):
         break

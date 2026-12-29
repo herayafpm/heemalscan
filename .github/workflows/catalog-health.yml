@@ -1,0 +1,37 @@
+name: Catalog health check
+
+on:
+  schedule:
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-live-catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Verify published signed catalog
+        run: |
+          set -euo pipefail
+          go build -trimpath -o "$RUNNER_TEMP/heemalscan-update-package" ./cmd/update-package
+          base=https://herayafpm.github.io/heemalscan/catalog
+          work="$RUNNER_TEMP/catalog"
+          mkdir -p "$work"
+          for name in heemalscan-malware-hashes.hsupdate heemalscan-malware-hashes.txt \
+            heemalscan-malware-hashes.json heemalscan-update-1.pem SHA256SUMS; do
+            curl -fsSL --retry 3 "$base/$name" -o "$work/$name"
+          done
+          cmp "$work/heemalscan-update-1.pem" packaging/update-trust/update-1.pem
+          (cd "$work" && sha256sum -c --strict SHA256SUMS)
+          version=$(sed -n 's/.*"version": "\([0-9][0-9.]*\)".*/\1/p' package.json | head -n 1)
+          "$RUNNER_TEMP/heemalscan-update-package" verify \
+            --package "$work/heemalscan-malware-hashes.hsupdate" \
+            --trust update-1="$work/heemalscan-update-1.pem" --engine "$version"

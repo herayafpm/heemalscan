@@ -84,6 +84,13 @@ jobs:
         run: |
           bash tests/packaging/deb-container.sh arm64
           bash tests/packaging/rpm-container.sh aarch64
+      - name: Run native ARM64 package lifecycle
+        run: |
+          server=$(ls dist/deb-arm64/heemalscan-server_*_arm64.deb)
+          agent=$(ls dist/deb-arm64/heemalscan-agent_*_arm64.deb)
+          sudo bash tests/packaging/lifecycle.sh --disposable-vm "$server" "$agent" \
+            dist/issuer/linux-arm64/heemalscan-license-issuer \
+            dist/issuer/linux-arm64/heemalscan-update-package
       - name: Build and run HS026 security suite on native ARM64
         run: |
           bash tests/security/build.sh .cache/security-fixtures
@@ -131,6 +138,13 @@ jobs:
           PGDATABASE: postgres
           PGPASSWORD: ci-fixture-only
       - run: bash scripts/test-auth.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only
+      - run: bash scripts/test-auth.sh '^TestGitReposOverHTTPSWithPostgres$'
         env:
           PGHOST: 127.0.0.1
           PGPORT: ${{ job.services.postgres.ports[5432] }}

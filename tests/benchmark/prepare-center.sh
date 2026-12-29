@@ -77,10 +77,10 @@ rules['rules'].append(dict(id='fixture.hs027.sha256_mib', kind='sha256', sha256=
 (lab / 'quarantine-rules.json').write_text(json.dumps(rules, separators=(',', ':')))
 PY
 "$lab/heemalscan-update-package" pack --kind rules --channel baseline --version 1.0.27 --serial 1 \
-  --released-at "$(date -u +%FT%TZ)" --minimum-engine 0.4.0 --provenance tests/benchmark/hs027 \
+  --released-at "$(date -u +%FT%TZ)" --minimum-engine 0.4.1 --provenance tests/benchmark/hs027 \
   --key-id fixture --payload "$lab/rules.json" --private-key "$lab/update.key" --out "$lab/fixture.hsupdate"
 "$lab/heemalscan-update-package" pack --kind rules --channel baseline --version 1.0.28 --serial 2 \
-  --released-at "$(date -u +%FT%TZ)" --minimum-engine 0.4.0 --provenance tests/benchmark/hs027 \
+  --released-at "$(date -u +%FT%TZ)" --minimum-engine 0.4.1 --provenance tests/benchmark/hs027 \
   --key-id fixture --payload "$lab/quarantine-rules.json" --private-key "$lab/update.key" --out "$lab/quarantine.hsupdate"
 "${sshvm[@]}" sudo heemalscan-server-admin issue-bootstrap > "$lab/bootstrap.json"
 port=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')

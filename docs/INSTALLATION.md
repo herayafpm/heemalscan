@@ -6,11 +6,11 @@ Paket pusat dan agent ditujukan untuk Ubuntu Server 26.04 LTS dan Debian 13 pada
 
 ## Siapkan paket
 
-Gunakan artefak dari kanal distribusi tepercaya. Cocokkan `SHA256SUMS` yang diterima melalui kanal itu. Rilis GitHub untuk tag `v*` menyertakan paket `.deb` amd64 dan arm64, binary penerbit Linux amd64, `LICENSE`, `NOTICE`, SBOM CycloneDX dan SPDX, katalog hash Aprensec bertanda tangan (`heemalscan-malware-hashes.hsupdate`), metadata feed, kunci publik `heemalscan-update-1.pem`, keyring APT, `SHA256SUMS`, signature Sigstore `SHA256SUMS.sigstore.json`, dan attestation provenance GitHub sebagai aset rilis yang dibangun oleh workflow [`release.yml`](../.github/workflows/release.yml). Untuk build internal, jalankan `npm run build:linux` lalu `npm run package:deb` pada Linux dengan Node.js dan `dpkg-deb`. Untuk arm64 jalankan `npm run build:linux:arm64` dan `npm run package:deb:arm64`. Hasil ada di `dist/deb` (amd64) dan `dist/deb-arm64` (arm64). Versi aplikasi `0.4.0` menjadi versi Debian `0.4.0`. SBOM rilis dibuat dengan `npm run sbom` dan ditulis ke `dist/sbom/`.
+Gunakan artefak dari kanal distribusi tepercaya. Cocokkan `SHA256SUMS` yang diterima melalui kanal itu. Rilis GitHub untuk tag `v*` menyertakan paket `.deb` amd64 dan arm64, binary penerbit Linux amd64, `LICENSE`, `NOTICE`, SBOM CycloneDX dan SPDX, katalog hash Aprensec bertanda tangan (`heemalscan-malware-hashes.hsupdate`), metadata feed, kunci publik `heemalscan-update-1.pem`, keyring APT, `SHA256SUMS`, signature Sigstore `SHA256SUMS.sigstore.json`, dan attestation provenance GitHub sebagai aset rilis yang dibangun oleh workflow [`release.yml`](../.github/workflows/release.yml). Untuk build internal, jalankan `npm run build:linux` lalu `npm run package:deb` pada Linux dengan Node.js dan `dpkg-deb`. Untuk arm64 jalankan `npm run build:linux:arm64` dan `npm run package:deb:arm64`. Hasil ada di `dist/deb` (amd64) dan `dist/deb-arm64` (arm64). Versi aplikasi `0.4.1` menjadi versi Debian `0.4.1`. SBOM rilis dibuat dengan `npm run sbom` dan ditulis ke `dist/sbom/`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.4.0_amd64.deb
+sudo apt install ./heemalscan-server_0.4.1_amd64.deb
 ```
 
 Verifikasi tanda tangan Sigstore dan attestation provenance (memerlukan `cosign` dan GitHub CLI):
@@ -20,10 +20,10 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
-gh attestation verify heemalscan-server_0.4.0_amd64.deb --repo herayafpm/heemalscan
+gh attestation verify heemalscan-server_0.4.1_amd64.deb --repo herayafpm/heemalscan
 ```
 
-SBOM rilis tersedia sebagai `heemalscan-0.4.0.cdx.json` (CycloneDX 1.5) dan `heemalscan-0.4.0.spdx.json` (SPDX 2.3). Keduanya mencantumkan modul Go yang tertaut ke binary rilis beserta paket npm yang dikunci di `package-lock.json`, termasuk lisensi npm yang dideklarasikan dan lisensi dari berkas `LICENSE` modul Go pada cache modul lokal. `npm run sbom:validate` memeriksa dokumen yang dihasilkan terhadap skema JSON resmi CycloneDX 1.5 dan SPDX 2.3 di `scripts/schemas/`; `npm run check` juga menjalankan uji skema tersebut.
+SBOM rilis tersedia sebagai `heemalscan-0.4.1.cdx.json` (CycloneDX 1.5) dan `heemalscan-0.4.1.spdx.json` (SPDX 2.3). Keduanya mencantumkan modul Go yang tertaut ke binary rilis beserta paket npm yang dikunci di `package-lock.json`, termasuk lisensi npm yang dideklarasikan dan lisensi dari berkas `LICENSE` modul Go pada cache modul lokal. `npm run sbom:validate` memeriksa dokumen yang dihasilkan terhadap skema JSON resmi CycloneDX 1.5 dan SPDX 2.3 di `scripts/schemas/`; `npm run check` juga menjalankan uji skema tersebut.
 
 ### Repositori APT
 
@@ -46,8 +46,8 @@ Repositori hanya memuat rilis terbaru dan dapat diverifikasi dengan kunci terseb
 Aset rilis juga menyertakan paket RPM `heemalscan-server` dan `heemalscan-agent` untuk `x86_64` dan `aarch64`:
 
 ```sh
-sudo dnf install ./heemalscan-server-0.4.0-1.x86_64.rpm \
-  ./heemalscan-agent-0.4.0-1.x86_64.rpm
+sudo dnf install ./heemalscan-server-0.4.1-1.x86_64.rpm \
+  ./heemalscan-agent-0.4.1-1.x86_64.rpm
 ```
 
 Nama layanan, akun sistem, direktori konfigurasi, dan path binary sama dengan paket Debian. Siapkan PostgreSQL dan TLS dengan langkah yang sama seperti di atas sesuai lokasi paket Fedora. Instalasi paket, pembuatan akun/direktori, dan binary sudah diuji di container Fedora 43. Lifecycle penuh (preflight, TLS lokal, PostgreSQL, systemd, katalog signature E2E, upload dashboard, heartbeat agent, pemindaian paralel, reinstall, dan remove) lulus di VM KVM Fedora Cloud 43 x86_64 sekali pakai dengan SELinux enforcing; RPM aarch64 dibangun dan diuji smoke, tetapi lifecycle VM penuh untuk aarch64 serta distribusi kompatibel RHEL lainnya belum divalidasi.
@@ -94,7 +94,7 @@ Buka `https://127.0.0.1:8080/siapkan`, masukkan token sekali pakai, buat kata sa
 Gunakan prosedur yang sama pada host pusat untuk standalone. Dalam mode multi-VPS, jalankan langkah berikut pada masing-masing VPS.
 
 ```sh
-sudo apt install ./heemalscan-agent_0.4.0_amd64.deb
+sudo apt install ./heemalscan-agent_0.4.1_amd64.deb
 sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
 sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
 ```
@@ -133,8 +133,8 @@ Siapkan VM Ubuntu 26.04 atau Debian 13 amd64 baru dengan PostgreSQL, Python 3, d
 
 ```sh
 sudo bash lifecycle.sh --disposable-vm \
-  heemalscan-server_0.4.0_amd64.deb \
-  heemalscan-agent_0.4.0_amd64.deb \
+  heemalscan-server_0.4.1_amd64.deb \
+  heemalscan-agent_0.4.1_amd64.deb \
   heemalscan-license-issuer \
   heemalscan-update-package
 ```

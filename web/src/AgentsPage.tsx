@@ -226,6 +226,10 @@ export default function AgentsPage() {
                     readOnly
                     value={token.token}
                     autoComplete="off"
+                    placeholder={tr(
+                      'Token pendaftaran agent',
+                      'Agent enrollment token',
+                    )}
                     onFocus={(event) => event.currentTarget.select()}
                   />
                 </label>

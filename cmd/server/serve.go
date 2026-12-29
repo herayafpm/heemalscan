@@ -41,6 +41,7 @@ func serve(opts *options, gate *maintenance.Gate, svc *services, certificates []
 			Auth: svc.auth, Configuration: svc.configuration, Agents: svc.agents, Jobs: svc.jobs, Targets: svc.targets,
 			Uploads: svc.uploads, Containment: svc.containment, Advisories: svc.advisories, Vulnerabilities: svc.vulnerabilities,
 			Licenses: svc.licenses, Packages: svc.packages, Notifications: svc.notifications,
+			GitRepositories: svc.gitRepositories,
 		}), false), ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second,
 		MaxHeaderBytes: 1 << 20,

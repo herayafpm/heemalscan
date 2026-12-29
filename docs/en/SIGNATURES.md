@@ -68,6 +68,19 @@ heemalscan-update-package catalog build --version 2026.12.28 --out catalog.txt \
 
 `catalog fetch` is safe to repeat: hashes already recorded with the same classification are skipped. Downloaded data is not stored in the repository; only the registry and catalog on the issuer side are kept. Put the `own` registry before `aprensec.hsreg` in `catalog build` to override the feed's classification for specific cases, then package and sign the catalog with `pack --kind signatures` as above. Re-check Aprensec's terms and license periodically because third-party feeds can change format, license, or availability; format changes are rejected by `catalog fetch`. Evaluate false positives before tightening quarantine policy.
 
+#### Additional hash source evaluation and false-positive feedback
+
+Evaluation on 29 December 2026: no additional free hash source was selected for bundling yet. The required criteria match Aprensec: an open license permitting commercial use and redistribution, a stable HTTPS feed without secret credentials, a documented file SHA-256 format, clear provenance, and an update mechanism. Candidates reviewed but not integrated:
+
+- **abuse.ch (MalwareBazaar/URLhaus/ThreatFox)**: public terms do not grant an open license for commercial redistribution and were already decided against without an agreement.
+- **AlienVault OTX and VirusTotal**: community/API feeds do not provide a clear bulk-redistribution license for a derived catalog; separate agreement verification is required.
+- **ClamAV signature database**: not a simple file SHA-256 list, large, and requires its own parser and license review.
+- **OpenPhish/similar URL feeds**: contain URLs rather than file hashes and require separate redistribution review.
+
+The available sources remain self-verified case registries (`catalog add`/`catalog build`) and the CC0-1.0 Aprensec feed (`catalog fetch`). Add a new source only after its license and format are verified and covered by synthetic fixtures.
+
+Operator false-positive feedback flow: an operator reviews a finding in the dashboard and may add a whitelist entry for the target hash that was a false positive (with a reason and optional expiry) through the whitelist/quarantine feature, then reports the hash and catalog family to the issuer. The issuer removes or reclassifies the entry in the out-of-repository registry, builds a catalog with a new serial and version, signs it, and publishes it through a release or the daily workflow. Never modify an already signed catalog; always publish a new serial. Re-evaluate rules/thresholds before tightening quarantine policy.
+
 #### Release catalog and automation
 
 `scripts/refresh-aprensec.mjs` runs `catalog fetch`, `catalog build`, `pack --kind signatures`, and `verify` in one step. The script accepts `--out`, `--package`, `--private-key`, `--public-key`, `--key-id`, `--minimum-engine`, `--version`, `--serial`, and `--url`; values can also come from `HEEMALSCAN_UPDATE_PACKAGE`, `HEEMALSCAN_UPDATE_SIGNING_KEY`, `HEEMALSCAN_UPDATE_PUBLIC_KEY`, `HEEMALSCAN_CATALOG_VERSION`, and `HEEMALSCAN_MINIMUM_ENGINE`. The default version is derived from the feed's `listed_max` date (`YYYY.M.D`) and the serial from `YYYYMMDD`; the output is `aprensec.hsreg`, `malware-hashes.txt`, `malware-hashes.hsupdate`, `aprensec-catalog.json`, and the public key `heemalscan-<key-id>.pem`.
@@ -76,7 +89,7 @@ The `Aprensec catalog refresh` workflow runs daily at 05:15 UTC (after the feed 
 
 ```sh
 heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.3.2
+  --trust update-1=heemalscan-update-1.pem --engine 0.4.0
 ```
 
 Install the `heemalscan-update-1.pem` public key as `/etc/heemalscan-server/update-trust/update-1.pem` and on agents through `--update-trust update-1=...`, ensure the license has the `paid_rules` feature, then import the `.hsupdate` on the **Updates** page. The central server checks increasing serial and catalog version; daily artifacts use a time-based version `YYYY.MMDD.<minute>` and Unix-second serial so they keep increasing when run repeatedly on the same day.
@@ -142,6 +155,19 @@ gpg --show-keys --with-colons /var/tmp/heemalscan-keys-restore/apt-archive-keyri
 
 Expected public fingerprints: `update-1` SPKI SHA-256 `a6e3ee8ac7aaca06adbac07222448b386fe5afbdbafb70212ca54cf53a88c41a`; APT archive GPG fingerprint `43910CDEDCFC8B0C2877DF4876631268C2A4D071`. After restoring or replacing keys in GitHub secrets, verify by dispatching `Aprensec catalog refresh` manually and running `heemalscan-update-package verify` on the generated catalog.
 
+Test backup restoration periodically with the verification script (prompts for the passphrase, decrypts to a temporary directory, checks the five files, and compares keys with the repository):
+
+```sh
+bash scripts/verify-key-backup.sh /media/offline/heemalscan-signing-keys-YYYYMMDD.tar.gz.gpg
+```
+
+Key maintenance checklist:
+- [ ] Run `verify-key-backup.sh` at least quarterly and after key rotation.
+- [ ] Record the verification date and backup SHA-256 in the password manager with the passphrase.
+- [ ] Update `README.txt` in the local key directory on every rotation.
+- [ ] Keep the passphrase and backup media in separate locations.
+- [ ] After dispatching `Aprensec catalog refresh` manually post-restore, verify the catalog with `heemalscan-update-package verify`.
+
 ### Planned `update-N` key rotation
 
 1. Generate a new Ed25519 key outside the repository, for example `update-2`:
@@ -180,4 +206,4 @@ Expected public fingerprints: `update-1` SPKI SHA-256 `a6e3ee8ac7aaca06adbac0722
 
 ## Publishing
 
-Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.3.2`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.
+Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.4.0`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.

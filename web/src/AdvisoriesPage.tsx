@@ -397,6 +397,10 @@ export default function AdvisoriesPage() {
                       type="file"
                       name="package"
                       accept=".hsadv,application/octet-stream"
+                      placeholder={tr(
+                        'Pilih paket .hsadv',
+                        'Choose .hsadv package',
+                      )}
                       disabled={busy}
                       required
                     />

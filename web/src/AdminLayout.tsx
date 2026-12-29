@@ -32,6 +32,12 @@ const workspaceNav: readonly NavItem[] = [
     icon: 'box',
   },
   {
+    key: 'git',
+    href: '/git',
+    label: ['Repositori Git', 'Git repositories'],
+    icon: 'key',
+  },
+  {
     key: 'jobs',
     href: '/pekerjaan',
     label: ['Pekerjaan', 'Jobs'],
@@ -125,6 +131,7 @@ const pageTitles: Record<
   agents: ['Server & agent', 'Server & agent'],
   jobs: ['Pekerjaan', 'Jobs'],
   targets: ['Target', 'Targets'],
+  git: ['Repositori Git', 'Git repositories'],
   uploads: ['Periksa file', 'Inspect file'],
   quarantine: ['Karantina', 'Quarantine'],
   findings: ['Temuan', 'Findings'],

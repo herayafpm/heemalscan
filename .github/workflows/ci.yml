@@ -80,6 +80,10 @@ jobs:
           if ! command -v pg_config >/dev/null; then
             sudo apt-get install -y postgresql-server-dev-18 || sudo apt-get install -y postgresql-server-dev-all
           fi
+      - name: Verify ARM64 .deb and RPM installation
+        run: |
+          bash tests/packaging/deb-container.sh arm64
+          bash tests/packaging/rpm-container.sh aarch64
       - name: Build and run HS026 security suite on native ARM64
         run: |
           bash tests/security/build.sh .cache/security-fixtures
@@ -119,6 +123,13 @@ jobs:
         with:
           go-version: '1.27.4'
           cache: false
+      - run: bash scripts/test-gitrepos.sh
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGDATABASE: postgres
+          PGPASSWORD: ci-fixture-only
       - run: bash scripts/test-auth.sh
         env:
           PGHOST: 127.0.0.1

@@ -1,0 +1,187 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/gitrepos"
+)
+
+func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, repositories *gitrepos.Service) {
+	a := authRoutes{service: service}
+	admin := func(w http.ResponseWriter, r *http.Request, csrf bool) (auth.Session, bool) {
+		session, ok := a.requireSession(w, r, csrf)
+		if !ok {
+			return auth.Session{}, false
+		}
+		if session.Role != auth.Admin {
+			writeGitError(w, gitrepos.ErrForbidden)
+			return auth.Session{}, false
+		}
+		return session, true
+	}
+	mux.HandleFunc("POST /api/v1/git/credentials", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok {
+			return
+		}
+		var input gitrepos.CreateCredentialRequest
+		if !readJSONBody(w, r, &input, 70000) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.CreateCredential(r.Context(), session.Principal, input, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusCreated, result)
+	}))
+	a.register(mux, "/api/v1/git/credentials", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.ListCredentials(r.Context(), session.Principal)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	a.register(mux, "/api/v1/git/credentials/{id}/rotate", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok {
+			return
+		}
+		var input gitrepos.RotateCredentialRequest
+		if !readJSONBody(w, r, &input, 70000) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.RotateCredential(r.Context(), session.Principal, r.PathValue("id"), input, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	})
+	a.register(mux, "/api/v1/git/credentials/{id}/revoke", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok {
+			return
+		}
+		correlation := newCorrelationID()
+		if err := repositories.RevokeCredential(r.Context(), session.Principal, r.PathValue("id"), correlation); err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /api/v1/git/repositories", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok {
+			return
+		}
+		var input gitrepos.CreateRepositoryRequest
+		if !readJSONBody(w, r, &input, 16384) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.CreateRepository(r.Context(), session.Principal, input, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusCreated, result)
+	}))
+	a.register(mux, "/api/v1/git/repositories", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.ListRepositories(r.Context(), session.Principal)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	a.register(mux, "/api/v1/git/repositories/{id}", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.GetRepository(r.Context(), session.Principal, r.PathValue("id"))
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	a.register(mux, "/api/v1/git/repositories/{id}/disable", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok {
+			return
+		}
+		correlation := newCorrelationID()
+		if err := repositories.DisableRepository(r.Context(), session.Principal, r.PathValue("id"), correlation); err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	a.register(mux, "/api/v1/git/agents/{agentId}/allowlist", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.GetAllowlist(r.Context(), session.Principal, r.PathValue("agentId"))
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	a.register(mux, "/api/v1/git/agents/{agentId}/allowlist", http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok {
+			return
+		}
+		var input gitrepos.UpdateAllowlistRequest
+		if !readJSONBody(w, r, &input, 16384) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.SetAllowlist(r.Context(), session.Principal, r.PathValue("agentId"), input, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	})
+}
+
+func writeGitError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, gitrepos.ErrHostNotAllowed):
+		writeError(w, http.StatusBadRequest, "git_host_not_allowed", "Host lokal atau privat harus ditambahkan ke allowlist agent terlebih dahulu.")
+	case errors.Is(err, gitrepos.ErrInvalid):
+		writeError(w, http.StatusBadRequest, "invalid_git_input", "Periksa URL HTTPS/SSH tanpa kredensial tertanam, nama, branch, dan secret.")
+	case errors.Is(err, gitrepos.ErrForbidden):
+		writeError(w, http.StatusForbidden, "access_denied", "Akses administrator diperlukan.")
+	case errors.Is(err, gitrepos.ErrNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "Kredensial, repositori, atau agent tidak tersedia.")
+	case errors.Is(err, gitrepos.ErrConflict):
+		writeError(w, http.StatusConflict, "git_state_conflict", "Permintaan bertentangan dengan nama, URL, status, atau kredensial yang masih dipakai.")
+	default:
+		writeError(w, http.StatusServiceUnavailable, "git_service_unavailable", "Layanan repositori Git sementara tidak dapat diakses.")
+	}
+}

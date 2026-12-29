@@ -268,6 +268,10 @@ export default function LicensePage() {
                       <input
                         type="password"
                         name="code"
+                        placeholder={tr(
+                          'Tempel kode aktivasi',
+                          'Paste activation code',
+                        )}
                         required
                         autoComplete="off"
                         minLength={43}
@@ -289,7 +293,15 @@ export default function LicensePage() {
                 >
                   <label>
                     {tr('Berkas lisensi', 'License file')}
-                    <input type="file" name="artifact" required />
+                    <input
+                      type="file"
+                      name="artifact"
+                      placeholder={tr(
+                        'Pilih berkas lisensi',
+                        'Choose license file',
+                      )}
+                      required
+                    />
                   </label>
                   <button
                     type="submit"
@@ -305,7 +317,15 @@ export default function LicensePage() {
                 >
                   <label>
                     {tr('Berkas revokasi', 'Revocation file')}
-                    <input type="file" name="artifact" required />
+                    <input
+                      type="file"
+                      name="artifact"
+                      placeholder={tr(
+                        'Pilih berkas revokasi',
+                        'Choose revocation file',
+                      )}
+                      required
+                    />
                   </label>
                   <button
                     type="submit"

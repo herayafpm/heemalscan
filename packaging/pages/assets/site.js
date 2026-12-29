@@ -14,7 +14,7 @@ const translations = {
     'nav.github': 'GitHub',
     'nav.menu': 'Buka menu',
     'lang.aria': 'Ganti ke Bahasa Inggris',
-    'hero.badge': 'Open source · Apache-2.0 · v0.3.2',
+    'hero.badge': 'Open source · Apache-2.0 · v0.4.0',
     'hero.titleA': 'Keamanan file dan server',
     'hero.titleB': 'yang tetap di bawah kendali Anda.',
     'hero.lead':
@@ -59,7 +59,7 @@ const translations = {
       'Paket aturan, katalog hash, advisori, software, dan upgrade diverifikasi dengan kunci Ed25519 sebelum dipakai.',
     'features.6.title': 'Operasi siap pakai',
     'features.6.text':
-      'Paket .deb Ubuntu dan Debian, repositori APT, SBOM CycloneDX/SPDX, backup terenkripsi, dan notifikasi webhook/email.',
+      'Paket .deb Ubuntu/Debian dan .rpm Fedora/RHEL, repositori APT, SBOM CycloneDX/SPDX tervalidasi skema, backup terenkripsi, dan notifikasi webhook/email.',
     'screens.kicker': 'Tampilan',
     'screens.title': 'Dasbor yang tenang, jelas, dan dwibahasa',
     'screens.lead':
@@ -92,6 +92,7 @@ const translations = {
       'Temuan, inventaris, laporan kerentanan, karantina, dan notifikasi yang dapat diaudit.',
     'arch.badge2': 'Ubuntu 26.04 amd64/arm64',
     'arch.badge3': 'Debian 13 amd64',
+    'arch.badge5': 'Fedora 43 x86_64 · SELinux Enforcing',
     'arch.badge4': 'Tanpa CDN atau analytics',
     'install.kicker': 'Instalasi',
     'install.title':
@@ -152,7 +153,7 @@ const translations = {
     'cta.title': 'Siap mengamankan server dan proyek Anda?',
     'cta.text':
       'Coba HeemalScan di lingkungan sendiri, mulai dari satu proyek atau satu server Ubuntu/Debian.',
-    'cta.release': 'Unduh v0.3.2',
+    'cta.release': 'Unduh v0.4.0',
     'cta.docs': 'Baca dokumentasi',
     'footer.tagline':
       'Keamanan file, server, dan rantai pasok yang tetap di bawah kendali Anda.',
@@ -191,7 +192,7 @@ const translations = {
     'nav.github': 'GitHub',
     'nav.menu': 'Open menu',
     'lang.aria': 'Switch to Indonesian',
-    'hero.badge': 'Open source · Apache-2.0 · v0.3.2',
+    'hero.badge': 'Open source · Apache-2.0 · v0.4.0',
     'hero.titleA': 'File and server security',
     'hero.titleB': 'that stays under your control.',
     'hero.lead':
@@ -235,7 +236,7 @@ const translations = {
       'Rule packages, hash catalogs, advisories, software, and upgrades are verified with Ed25519 keys before use.',
     'features.6.title': 'Production-ready operations',
     'features.6.text':
-      'Ubuntu and Debian .deb packages, APT repository, CycloneDX/SPDX SBOMs, encrypted backups, and webhook/email notifications.',
+      'Ubuntu/Debian .deb and Fedora/RHEL .rpm packages, APT repository, schema-validated CycloneDX/SPDX SBOMs, encrypted backups, and webhook/email notifications.',
     'screens.kicker': 'Screenshots',
     'screens.title': 'A calm, clear, bilingual dashboard',
     'screens.lead':
@@ -269,6 +270,7 @@ const translations = {
       'Auditable findings, inventory, vulnerability reports, quarantine, and notifications.',
     'arch.badge2': 'Ubuntu 26.04 amd64/arm64',
     'arch.badge3': 'Debian 13 amd64',
+    'arch.badge5': 'Fedora 43 x86_64 · SELinux Enforcing',
     'arch.badge4': 'No CDN or analytics',
     'install.kicker': 'Installation',
     'install.title': 'Start in minutes on Ubuntu 26.04 or Debian 13',
@@ -328,7 +330,7 @@ const translations = {
     'cta.title': 'Ready to secure your servers and projects?',
     'cta.text':
       'Try HeemalScan in your own environment, starting with one project or one Ubuntu/Debian server.',
-    'cta.release': 'Download v0.3.2',
+    'cta.release': 'Download v0.4.0',
     'cta.docs': 'Read the documentation',
     'footer.tagline':
       'File, server, and supply-chain security that stays under your control.',

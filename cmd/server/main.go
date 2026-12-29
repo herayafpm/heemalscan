@@ -20,6 +20,7 @@ import (
 	"github.com/herayafpm/heemalscan/internal/buildinfo"
 	"github.com/herayafpm/heemalscan/internal/config"
 	"github.com/herayafpm/heemalscan/internal/containment"
+	"github.com/herayafpm/heemalscan/internal/gitrepos"
 	"github.com/herayafpm/heemalscan/internal/jobs"
 	"github.com/herayafpm/heemalscan/internal/licensing"
 	"github.com/herayafpm/heemalscan/internal/maintenance"
@@ -89,6 +90,7 @@ type services struct {
 	licenses        *licensing.Customer
 	packages        *updatepkg.Service
 	notifications   *notify.Service
+	gitRepositories *gitrepos.Service
 	retention       *retention.Service
 }
 
@@ -216,6 +218,12 @@ func buildServices(ctx context.Context, p *prepared) (*services, error) {
 			svc.notifications, err = notify.New(startup, pool, installationKey, notify.Options{
 				Timezone: svc.configuration.DisplayTimezone,
 			})
+		}
+		if err == nil {
+			svc.gitRepositories, err = gitrepos.New(pool, installationKey)
+			if err == nil && svc.gitRepositories.RequireSchema(startup) != nil {
+				err = errors.New("migrasi 0022_git_repositories.sql belum diterapkan")
+			}
 		}
 		clear(installationKey)
 		if err == nil && p.uploadEnabled {

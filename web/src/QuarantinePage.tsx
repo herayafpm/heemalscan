@@ -366,6 +366,10 @@ export default function QuarantinePage() {
                         <input
                           name="reason"
                           maxLength={512}
+                          placeholder={tr(
+                            'Tulis alasan tindakan',
+                            'Enter action reason',
+                          )}
                           disabled={busy}
                           required
                         />
@@ -376,6 +380,10 @@ export default function QuarantinePage() {
                           <input
                             name="expiry"
                             type="datetime-local"
+                            placeholder={tr(
+                              'YYYY-MM-DD HH:MM',
+                              'YYYY-MM-DD HH:MM',
+                            )}
                             disabled={busy}
                           />
                         </label>

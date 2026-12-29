@@ -19,7 +19,7 @@ meng-commit sampel malware nyata atau kunci asli.
 | `scripts/test-migrations.sh`, `scripts/test-auth.sh` | Migrations, constraints, backup/restore checksum drift, HTTPS authentication and feature integration tests | Local PostgreSQL (disposable maintenance DB, `psql`/`createdb`/`dropdb`, PostgreSQL client tools) | [DATABASE-API.md](../docs/en/DATABASE-API.md) · [DATABASE-API.md](../docs/DATABASE-API.md) |
 | `tests/corpus` | Synthetic detection corpus, ZIP/TAR handling, agent file-path inspection, sandbox worker | Linux amd64; stream test works without root, sandbox test needs root + cgroup v2 + `memfd` | [English](corpus/README.en.md) · [Bahasa Indonesia](corpus/README.md) |
 | `tests/security` | HTTPS/mTLS, PostgreSQL integration, worker sandbox/Landlock, quarantine IPC, file pipeline, backup, licensing, update packages, notifications | Ubuntu 26.04 amd64, root, PostgreSQL, cgroup v2, `/var/tmp` reserve; VM/race runners need KVM + QEMU + `cloud-localds` | [English](security/README.en.md) · [Bahasa Indonesia](security/README.md) |
-| `tests/packaging` | `.deb`/`.rpm` install and verification, preflight/systemd/reinstall/remove/purge, encrypted backup/restore, upgrade/rollback, second-host restore, agent spool schema 8 → 9 migration, APT upgrade, and ARM64 QEMU smoke tests | Disposable Ubuntu 26.04 or Fedora Cloud 43 amd64 VM; Fedora 43 container (Docker); built packages, issuer tools; KVM VM runner needs QEMU + `cloud-localds` + `ssh` | [INSTALLATION](../docs/en/INSTALLATION.md#run-package-tests) · [BACKUP-RESTORE](../docs/en/BACKUP-RESTORE.md#integration-tests) · [UPGRADE](../docs/en/UPGRADE.md) · [Bahasa Indonesia](../docs/INSTALLATION.md#jalankan-uji-paket) |
+| `tests/packaging` | `.deb`/`.rpm` install and verification, preflight/systemd/reinstall/remove/purge, encrypted backup/restore, upgrade/rollback, second-host restore, agent spool schema 8 → 9 migration, APT upgrade, and ARM64 QEMU smoke tests | Disposable Ubuntu 26.04 or Fedora/Rocky Cloud amd64 VM; Ubuntu 26.04/Fedora 43 containers (Docker); built packages, issuer tools; KVM VM runner needs QEMU + `cloud-localds` + `ssh` | [INSTALLATION](../docs/en/INSTALLATION.md#run-package-tests) · [BACKUP-RESTORE](../docs/en/BACKUP-RESTORE.md#integration-tests) · [UPGRADE](../docs/en/UPGRADE.md) · [Bahasa Indonesia](../docs/INSTALLATION.md#jalankan-uji-paket) |
 | `scripts/sbom-schema.test.mjs`, `npm run sbom:validate` | CycloneDX 1.5 and SPDX 2.3 document validation against upstream JSON schemas; Go module license detection | Local Node.js with `ajv` devDependency; schema fixtures under `scripts/schemas/` | [INSTALLATION](../docs/en/INSTALLATION.md#prepare-packages) · [Bahasa Indonesia](../docs/INSTALLATION.md#siapkan-paket) |
 | `tests/benchmark` | HS027 lab: five agents, 100,000-file scan, quick-scan cache, serial/burst upload, connection recovery, quotas | Linux host with KVM/QEMU; six Ubuntu 26.04 VMs, cloud image, offline PostgreSQL 18 `.deb`s, built artifacts and issuer tools | [English](benchmark/README.en.md) · [Bahasa Indonesia](benchmark/README.md) |
 
@@ -161,15 +161,18 @@ sudo bash tests/packaging/vm-run.sh "$UBUNTU_IMAGE" "$UPGRADE_FIXTURES"
 # Manual agent spool schema 8 -> 9 migration with old and new agent packages
 sudo bash tests/packaging/vm-spool-migration.sh "$UBUNTU_IMAGE" "$OLD_AGENT_DEB" "$NEW_AGENT_DEB"
 
+# Debian package install/verify/purge in a disposable Ubuntu 26.04 container
+sudo bash tests/packaging/deb-container.sh amd64
+
 # RPM install/uninstall verification in a disposable Fedora 43 container
 sudo bash tests/packaging/rpm-container.sh x86_64
 
-# Full RPM lifecycle on a disposable Fedora Cloud KVM VM
+# Full RPM lifecycle on a disposable Fedora or Rocky Linux Cloud KVM VM
 sudo bash tests/packaging/rpm-vm-run.sh "$FEDORA_IMAGE"
 
 # Real APT upgrade on a fresh Ubuntu VM
 sudo bash tests/packaging/apt-upgrade-vm.sh "$UBUNTU_IMAGE" \
-  old-server.deb old-agent.deb 0.3.2
+  old-server.deb old-agent.deb 0.4.0
 
 # ARM64 artifact and QEMU user-mode smoke test (after arm64 builds)
 bash tests/packaging/arm64-qemu-smoke.sh
@@ -180,7 +183,7 @@ CI runs `arm64-qemu-smoke.sh` inside the `build-and-test` job and also has a nat
 packaging, and the HS026 security suite. `rpm-container.sh`, `rpm-vm-run.sh`, and
 `apt-upgrade-vm.sh` remain manual release checks because they need Docker or KVM and
 a published target version; the Fedora 43 VM lifecycle was used for the recorded
-post-0.3.2 validation.
+post-0.4.0 validation.
 
 Second-host restore (`restore-host.sh`) and the detailed `HEEMALSCAN_TEST_BACKUP` /
 `HEEMALSCAN_TEST_EXPORT` flow are documented in
@@ -189,13 +192,13 @@ Second-host restore (`restore-host.sh`) and the detailed `HEEMALSCAN_TEST_BACKUP
 upgrade steps are in [INSTALLATION.md](../docs/en/INSTALLATION.md#run-package-tests) and
 [UPGRADE.md](../docs/en/UPGRADE.md).
 
-Helper di atas mencakup `rpm-container.sh`, `rpm-vm-run.sh`,
-`apt-upgrade-vm.sh`, dan `arm64-qemu-smoke.sh`. CI menjalankan smoke test ARM64
+Helper di atas mencakup `deb-container.sh`, `rpm-container.sh`,
+`rpm-vm-run.sh`, `apt-upgrade-vm.sh`, dan `arm64-qemu-smoke.sh`. CI menjalankan smoke test ARM64
 QEMU di job `build-and-test` dan job native `arm64` pada `ubuntu-26.04-arm` untuk
 `npm run check`, uji race Go, packaging arm64, dan suite keamanan HS026. Tiga
 skrip pertama tetap menjadi pemeriksaan rilis manual karena membutuhkan Docker
 atau KVM serta versi target yang sudah dipublikasikan; lifecycle VM Fedora 43
-dipakai pada validasi pasca-0.3.2.
+dipakai pada validasi pasca-0.4.0.
 
 Pemulihan host kedua (`restore-host.sh`) dan alur rinci `HEEMALSCAN_TEST_BACKUP` /
 `HEEMALSCAN_TEST_EXPORT` didokumentasikan di [BACKUP-RESTORE.md](../docs/BACKUP-RESTORE.md#uji-integrasi)

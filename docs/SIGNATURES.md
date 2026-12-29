@@ -68,6 +68,19 @@ heemalscan-update-package catalog build --version 2026.12.28 --out catalog.txt \
 
 Perintah `catalog fetch` aman diulang: hash yang sudah tercatat dengan klasifikasi sama dilewati. Data yang diunduh tidak disimpan di repository; hanya registri dan katalog di sisi penerbit. Letakkan registri `own` sebelum `aprensec.hsreg` pada `catalog build` bila ingin menimpa klasifikasi feed untuk kasus tertentu, lalu kemas dan tandatangani katalog dengan `pack --kind signatures` seperti di atas. Periksa ulang ketentuan dan lisensi Aprensec secara berkala karena feed pihak ketiga dapat berubah format, lisensi, atau ketersediaan; kegagalan format akan ditolak oleh `catalog fetch`. Evaluasi false positive sebelum menaikkan kebijakan karantina.
 
+#### Evaluasi sumber hash tambahan dan umpan balik false positive
+
+Evaluasi 29 Desember 2026: belum ada sumber hash gratis tambahan yang langsung dipilih untuk dibundel. Kriteria yang wajib dipenuhi sama dengan Aprensec: lisensi terbuka yang mengizinkan penggunaan komersial dan redistribusi ulang, feed HTTPS yang stabil tanpa kredensial rahasia, format hash SHA-256 berkas yang terdokumentasi, provenance yang jelas, serta mekanisme pembaruan. Kandidat yang ditinjau tetapi belum diintegrasikan:
+
+- **abuse.ch (MalwareBazaar/URLhaus/ThreatFox)**: ketentuan publikasinya tidak memberi lisensi terbuka untuk redistribusi komersial dan sebelumnya sudah diputuskan tidak dipakai tanpa perjanjian.
+- **AlienVault OTX dan VirusTotal**: API/umpan balik komunitas tidak menyediakan lisensi redistribusi massal yang jelas untuk katalog turunan; memerlukan verifikasi perjanjian terpisah.
+- **ClamAV signature database**: bukan daftar hash SHA-256 berkas sederhana, berukuran besar, dan memerlukan parser serta peninjauan lisensi tersendiri.
+- **OpenPhish/URL feed sejenis**: berisi URL, bukan hash berkas, dan ketentuan redistribusinya perlu ditinjau terpisah.
+
+Sumber yang sudah tersedia tetap: registri kasus terverifikasi sendiri (`catalog add`/`catalog build`) dan feed Aprensec CC0-1.0 (`catalog fetch`). Tambahkan sumber baru hanya setelah lisensi dan formatnya diverifikasi dan diuji dengan fixture sintetis.
+
+Alur umpan balik false positive operator: operator meninjau temuan di dashboard dan dapat menambahkan entri whitelist untuk hash target yang salah positif (dengan alasan dan masa berlaku opsional) melalui API whitelist/fitur karantina, lalu melaporkan hash dan keluarga katalog ke penerbit. Penerbit menghapus atau mengklasifikasikan ulang entri di registri di luar repository, membangun katalog dengan serial dan versi baru, menandatanganinya, lalu menerbitkannya melalui rilis atau workflow harian. Jangan mengubah katalog yang sudah ditandatangani; selalu terbitkan serial baru. Evaluasi ulang aturan/ambang sebelum menaikkan kebijakan karantina.
+
 #### Katalog rilis dan otomatisasi
 
 `scripts/refresh-aprensec.mjs` menjalankan `catalog fetch`, `catalog build`, `pack --kind signatures`, dan `verify` dalam satu langkah. Skrip menerima `--out`, `--package`, `--private-key`, `--public-key`, `--key-id`, `--minimum-engine`, `--version`, `--serial`, dan `--url`; nilai dapat juga diberikan lewat `HEEMALSCAN_UPDATE_PACKAGE`, `HEEMALSCAN_UPDATE_SIGNING_KEY`, `HEEMALSCAN_UPDATE_PUBLIC_KEY`, `HEEMALSCAN_CATALOG_VERSION`, dan `HEEMALSCAN_MINIMUM_ENGINE`. Versi default diturunkan dari tanggal `listed_max` feed (`YYYY.M.D`) dan serial `YYYYMMDD`; hasilnya ditulis ke `aprensec.hsreg`, `malware-hashes.txt`, `malware-hashes.hsupdate`, `aprensec-catalog.json`, dan kunci publik `heemalscan-<key-id>.pem`.
@@ -76,7 +89,7 @@ Workflow `Aprensec catalog refresh` berjalan harian pukul 05:15 UTC (setelah fee
 
 ```sh
 heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.3.2
+  --trust update-1=heemalscan-update-1.pem --engine 0.4.0
 ```
 
 Pasang kunci publik `heemalscan-update-1.pem` sebagai `/etc/heemalscan-server/update-trust/update-1.pem` dan pada agent melalui `--update-trust update-1=...`, pastikan lisensi memiliki fitur `paid_rules`, lalu impor `.hsupdate` di menu **Pembaruan**. Pusat memeriksa serial yang meningkat dan versi katalog; artefak harian memakai versi berbasis waktu `YYYY.MMDD.<menit>` dan serial detik Unix agar tetap menaik saat dijalankan berulang pada hari yang sama.
@@ -142,6 +155,19 @@ gpg --show-keys --with-colons /var/tmp/heemalscan-keys-restore/apt-archive-keyri
 
 Fingerprint publik yang diharapkan: SPKI SHA-256 `update-1` `a6e3ee8ac7aaca06adbac07222448b386fe5afbdbafb70212ca54cf53a88c41a`; fingerprint GPG arsip APT `43910CDEDCFC8B0C2877DF4876631268C2A4D071`. Setelah pemulihan atau penggantian kunci di secret GitHub, verifikasi dengan menjalankan `Aprensec catalog refresh` manual dan `heemalscan-update-package verify` pada katalog yang dihasilkan.
 
+Uji restore backup secara berkala dengan skrip verifikasi (meminta passphrase, mendekripsi ke direktori sementara, memeriksa lima berkas, dan mencocokkan kunci dengan repository):
+
+```sh
+bash scripts/verify-key-backup.sh /media/offline/heemalscan-signing-keys-YYYYMMDD.tar.gz.gpg
+```
+
+Checklist pemeliharaan kunci:
+- [ ] Jalankan `verify-key-backup.sh` minimal setiap kuartal dan setelah rotasi kunci.
+- [ ] Simpan catatan tanggal verifikasi dan SHA-256 backup di password manager bersama passphrase.
+- [ ] Perbarui `README.txt` di direktori kunci lokal setiap ada rotasi.
+- [ ] Pastikan passphrase dan media backup tidak disimpan di satu tempat yang sama.
+- [ ] Setelah `Aprensec catalog refresh` manual pascapemulihan, verifikasi katalog dengan `heemalscan-update-package verify`.
+
 ### Rotasi terencana kunci `update-N`
 
 1. Buat kunci Ed25519 baru di luar repositori, misalnya `update-2`:
@@ -180,4 +206,4 @@ Fingerprint publik yang diharapkan: SPKI SHA-256 `update-1` `a6e3ee8ac7aaca06adb
 
 ## Menerbitkan
 
-Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.3.2`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.
+Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.4.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.

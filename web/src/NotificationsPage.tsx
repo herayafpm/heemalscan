@@ -506,6 +506,10 @@ export default function NotificationsPage() {
               <input
                 required
                 maxLength={80}
+                placeholder={tr(
+                  'contoh: Webhook operasi',
+                  'e.g. Operations webhook',
+                )}
                 value={form.name}
                 onChange={(event) => update({ name: event.target.value })}
               />
@@ -529,6 +533,7 @@ export default function NotificationsPage() {
                   {tr('Server SMTP', 'SMTP server')}
                   <input
                     required
+                    placeholder="smtp.example.com"
                     value={form.settings.host ?? ''}
                     onChange={(event) =>
                       updateSettings({ host: event.target.value })
@@ -542,6 +547,7 @@ export default function NotificationsPage() {
                     type="number"
                     min={1}
                     max={65535}
+                    placeholder="587"
                     value={form.settings.port ?? 587}
                     onChange={(event) =>
                       updateSettings({ port: Number(event.target.value) })
@@ -575,6 +581,10 @@ export default function NotificationsPage() {
                 <label>
                   {tr('Nama pengguna SMTP', 'SMTP username')}
                   <input
+                    placeholder={tr(
+                      'contoh: alerts@example.com',
+                      'e.g. alerts@example.com',
+                    )}
                     value={form.settings.username ?? ''}
                     onChange={(event) =>
                       updateSettings({ username: event.target.value })
@@ -592,7 +602,7 @@ export default function NotificationsPage() {
                             'Kosongkan untuk mempertahankan',
                             'Leave blank to keep current',
                           )
-                        : ''
+                        : tr('Kata sandi SMTP', 'SMTP password')
                     }
                     value={form.password ?? ''}
                     onChange={(event) =>
@@ -605,6 +615,7 @@ export default function NotificationsPage() {
                   <input
                     required
                     type="email"
+                    placeholder="alerts@example.com"
                     value={form.settings.from ?? ''}
                     onChange={(event) =>
                       updateSettings({ from: event.target.value })
@@ -618,6 +629,7 @@ export default function NotificationsPage() {
                   )}
                   <input
                     required
+                    placeholder="ops@example.com, security@example.com"
                     value={(form.settings.to ?? []).join(', ')}
                     onChange={(event) =>
                       updateSettings({

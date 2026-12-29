@@ -190,7 +190,7 @@
             <span class="eyebrow">
               <span class="dot" aria-hidden="true"></span>
               <span data-i18n="hero.badge"
-                >Open source · Apache-2.0 · v0.3.2</span
+                >Open source · Apache-2.0 · v0.4.0</span
               >
             </span>
             <h1>
@@ -449,7 +449,7 @@
               ></span>
               <h3 data-i18n="features.6.title">Operasi siap pakai</h3>
               <p data-i18n="features.6.text">
-                Paket .deb Ubuntu dan Debian, repositori APT, SBOM
+                Paket .deb Ubuntu/Debian dan .rpm Fedora/RHEL, repositori APT, SBOM tervalidasi skema
                 CycloneDX/SPDX, backup terenkripsi, dan notifikasi
                 webhook/email.
               </p>
@@ -631,6 +631,7 @@
             <span>Go · React · PostgreSQL</span>
             <span data-i18n="arch.badge2">Ubuntu 26.04 amd64/arm64</span>
             <span data-i18n="arch.badge3">Debian 13 amd64</span>
+            <span data-i18n="arch.badge5">Fedora 43 x86_64 · SELinux Enforcing</span>
             <span data-i18n="arch.badge4">Tanpa CDN atau analytics</span>
           </div>
         </div>
@@ -711,11 +712,11 @@ sudo apt install heemalscan-server heemalscan-agent</code></pre>
                     Salin
                   </button>
                 </div>
-                <pre><code id="code-deb">gh release download v0.3.2 --repo herayafpm/heemalscan \
+                <pre><code id="code-deb">gh release download v0.4.0 --repo herayafpm/heemalscan \
   --pattern 'SHA256SUMS' --pattern '*.deb'
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.3.2_amd64.deb \
-  ./heemalscan-agent_0.3.2_amd64.deb</code></pre>
+sudo apt install ./heemalscan-server_0.4.0_amd64.deb \
+  ./heemalscan-agent_0.4.0_amd64.deb</code></pre>
               </div>
               <div class="install-links">
                 <a
@@ -851,7 +852,7 @@ done
 sha256sum -c --strict SHA256SUMS
 heemalscan-update-package verify \
   --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.3.2</code></pre>
+  --trust update-1=heemalscan-update-1.pem --engine 0.4.0</code></pre>
             </div>
             <p class="catalog-footnote">
               <span data-i18n="catalog.footnote"
@@ -950,7 +951,7 @@ heemalscan-update-package verify \
               rel="noopener"
             >
               <svg aria-hidden="true"><use href="#i-download"></use></svg>
-              <span data-i18n="cta.release">Unduh v0.3.2</span>
+              <span data-i18n="cta.release">Unduh v0.4.0</span>
             </a>
             <a
               class="btn btn-outline-light"

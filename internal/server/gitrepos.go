@@ -137,7 +137,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.Header().Set("X-Correlation-ID", correlation)
 		w.WriteHeader(http.StatusNoContent)
 	})
-	a.register(mux, "/api/v1/git/agents/{agentId}/allowlist", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/v1/git/agents/{agentId}/allowlist", a.protect(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, false)
 		if !ok {
 			return
@@ -148,8 +148,8 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 			return
 		}
 		writeJSON(w, http.StatusOK, result)
-	})
-	a.register(mux, "/api/v1/git/agents/{agentId}/allowlist", http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
+	}))
+	mux.HandleFunc("PUT /api/v1/git/agents/{agentId}/allowlist", a.protect(http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
 		if !ok {
 			return
@@ -166,7 +166,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		}
 		w.Header().Set("X-Correlation-ID", correlation)
 		writeJSON(w, http.StatusOK, result)
-	})
+	}))
 }
 
 func writeGitError(w http.ResponseWriter, err error) {

@@ -89,10 +89,12 @@ The `Aprensec catalog refresh` workflow runs daily at 05:15 UTC (after the feed 
 
 ```sh
 heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.4.0
+  --trust update-1=heemalscan-update-1.pem --engine 0.4.1
 ```
 
 Install the `heemalscan-update-1.pem` public key as `/etc/heemalscan-server/update-trust/update-1.pem` and on agents through `--update-trust update-1=...`, ensure the license has the `paid_rules` feature, then import the `.hsupdate` on the **Updates** page. The central server checks increasing serial and catalog version; daily artifacts use a time-based version `YYYY.MMDD.<minute>` and Unix-second serial so they keep increasing when run repeatedly on the same day.
+
+The `Catalog health check` workflow runs on a 06:15 UTC schedule and can be dispatched manually; it builds `heemalscan-update-package`, downloads the latest catalog with `SHA256SUMS` and the public key from the catalog site, verifies checksums and the `update-1` signature, and fails if the published catalog is broken or does not match the repository public key.
 
 The daily workflow also publishes the latest catalog copy to `https://herayafpm.github.io/heemalscan/catalog/` with stable names `heemalscan-malware-hashes.hsupdate`, `heemalscan-malware-hashes.txt`, `heemalscan-malware-hashes.json`, `heemalscan-update-1.pem`, and `SHA256SUMS`, so operators can download it without a GitHub login. The landing page `https://herayafpm.github.io/heemalscan/` provides APT setup instructions and catalog links with the latest version. The `catalog/` directory is preserved when a release publishes the APT repository at the same site root; both workflows share the `gh-pages` concurrency group so they do not overwrite each other.
 
@@ -206,4 +208,4 @@ Key maintenance checklist:
 
 ## Publishing
 
-Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.4.0`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.
+Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.4.1`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.

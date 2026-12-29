@@ -172,7 +172,7 @@ sudo bash tests/packaging/rpm-vm-run.sh "$FEDORA_IMAGE"
 
 # Real APT upgrade on a fresh Ubuntu VM
 sudo bash tests/packaging/apt-upgrade-vm.sh "$UBUNTU_IMAGE" \
-  old-server.deb old-agent.deb 0.4.0
+  old-server.deb old-agent.deb 0.4.1
 
 # ARM64 artifact and QEMU user-mode smoke test (after arm64 builds)
 bash tests/packaging/arm64-qemu-smoke.sh
@@ -183,7 +183,7 @@ CI runs `arm64-qemu-smoke.sh` inside the `build-and-test` job and also has a nat
 packaging, and the HS026 security suite. `rpm-container.sh`, `rpm-vm-run.sh`, and
 `apt-upgrade-vm.sh` remain manual release checks because they need Docker or KVM and
 a published target version; the Fedora 43 VM lifecycle was used for the recorded
-post-0.4.0 validation.
+post-0.4.1 validation.
 
 Second-host restore (`restore-host.sh`) and the detailed `HEEMALSCAN_TEST_BACKUP` /
 `HEEMALSCAN_TEST_EXPORT` flow are documented in
@@ -198,7 +198,7 @@ QEMU di job `build-and-test` dan job native `arm64` pada `ubuntu-26.04-arm` untu
 `npm run check`, uji race Go, packaging arm64, dan suite keamanan HS026. Tiga
 skrip pertama tetap menjadi pemeriksaan rilis manual karena membutuhkan Docker
 atau KVM serta versi target yang sudah dipublikasikan; lifecycle VM Fedora 43
-dipakai pada validasi pasca-0.4.0.
+dipakai pada validasi pasca-0.4.1.
 
 Pemulihan host kedua (`restore-host.sh`) dan alur rinci `HEEMALSCAN_TEST_BACKUP` /
 `HEEMALSCAN_TEST_EXPORT` didokumentasikan di [BACKUP-RESTORE.md](../docs/BACKUP-RESTORE.md#uji-integrasi)

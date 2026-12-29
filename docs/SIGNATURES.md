@@ -89,10 +89,12 @@ Workflow `Aprensec catalog refresh` berjalan harian pukul 05:15 UTC (setelah fee
 
 ```sh
 heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.4.0
+  --trust update-1=heemalscan-update-1.pem --engine 0.4.1
 ```
 
 Pasang kunci publik `heemalscan-update-1.pem` sebagai `/etc/heemalscan-server/update-trust/update-1.pem` dan pada agent melalui `--update-trust update-1=...`, pastikan lisensi memiliki fitur `paid_rules`, lalu impor `.hsupdate` di menu **Pembaruan**. Pusat memeriksa serial yang meningkat dan versi katalog; artefak harian memakai versi berbasis waktu `YYYY.MMDD.<menit>` dan serial detik Unix agar tetap menaik saat dijalankan berulang pada hari yang sama.
+
+Workflow `Catalog health check` berjalan terjadwal pukul 06:15 UTC dan dapat dipicu manual; workflow ini membangun `heemalscan-update-package`, mengunduh katalog terbaru beserta `SHA256SUMS` dan kunci publik dari halaman katalog, memverifikasi checksum dan tanda tangan `update-1`, serta gagal bila katalog terbitan rusak atau tidak cocok dengan kunci publik repository.
 
 Workflow harian juga menerbitkan salinan katalog terbaru ke `https://herayafpm.github.io/heemalscan/catalog/` dengan nama stabil `heemalscan-malware-hashes.hsupdate`, `heemalscan-malware-hashes.txt`, `heemalscan-malware-hashes.json`, `heemalscan-update-1.pem`, dan `SHA256SUMS`, sehingga operator dapat mengunduhnya tanpa login GitHub. Halaman utama `https://herayafpm.github.io/heemalscan/` menyediakan petunjuk APT dan tautan katalog beserta versi terbaru. Direktori `catalog/` dipertahankan ketika rilis menerbitkan repositori APT di root situs yang sama; kedua workflow berbagi grup concurrency `gh-pages` agar tidak saling menimpa.
 
@@ -206,4 +208,4 @@ Checklist pemeliharaan kunci:
 
 ## Menerbitkan
 
-Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.4.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.
+Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.4.1`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.

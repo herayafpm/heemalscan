@@ -4,6 +4,8 @@
 
 Status: **tahap 1 diimplementasikan; tahap 2-4 belum**. Migrasi `0022_git_repositories.sql`, kredensial terenkripsi AES-256-GCM (subkey turunan dari `HEEMALSCAN_AUTH_KEY`), validasi URL HTTPS/SSH, allowlist host per agent, API kredensial/repositori/allowlist, audit, dan halaman `/git` tersedia. Clone, pemindaian pohon terkini, dan riwayat commit belum diimplementasikan; tidak ada klaim fitur tersebut pada rilis.
 
+![Halaman Repositori Git di dasbor](images/git.png)
+
 ## Tujuan
 
 - Menghubungkan repositori Git HTTPS atau SSH dengan autentikasi opsional (token/SSH deploy key) dan menyimpan kredensial secara terenkripsi.

@@ -2,6 +2,24 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.4.1] - 2026-12-29
+
+### English
+
+- Fixed duplicate HTTP route registration for the Git allowlist `GET`/`PUT` endpoints that could panic server startup after migration `0022_git_repositories.sql` was present.
+- Added an HTTP integration test covering `/api/v1/git/*` authentication, CSRF, credential encryption metadata, rotation, allowlist enforcement, repository conflicts, and revocation; CI now runs it in the database job.
+- Extended native ARM64 CI to run the full `lifecycle.sh` package lifecycle (preflight, TLS, PostgreSQL, systemd, catalog E2E, upload, agent, parallel scans, reinstall, remove, purge) on `ubuntu-26.04-arm`.
+- Added a scheduled `Catalog health check` workflow that verifies the published catalog checksum and Ed25519 signature with `update-1`.
+- Increased packaging upload polling timeout for slow VMs and added a `/git` page screenshot for documentation.
+
+### Bahasa Indonesia
+
+- Memperbaiki registrasi rute HTTP ganda untuk endpoint allowlist Git `GET`/`PUT` yang dapat membuat server panic saat startup setelah migrasi `0022_git_repositories.sql` tersedia.
+- Menambahkan uji integrasi HTTP untuk `/api/v1/git/*`: autentikasi, CSRF, metadata kredensial terenkripsi, rotasi, penegakan allowlist, konflik repositori, dan pencabutan; CI menjalankannya di job database.
+- Memperluas CI ARM64 native untuk menjalankan lifecycle paket `lifecycle.sh` penuh (preflight, TLS, PostgreSQL, systemd, katalog E2E, upload, agent, scan paralel, reinstall, remove, purge) di `ubuntu-26.04-arm`.
+- Menambahkan workflow terjadwal `Catalog health check` yang memverifikasi checksum dan tanda tangan Ed25519 katalog terbitan dengan `update-1`.
+- Memperbesar batas waktu polling upload pada uji packaging untuk VM lambat dan menambahkan screenshot halaman `/git` untuk dokumentasi.
+
 ## [0.4.0] - 2026-12-29
 
 ### English

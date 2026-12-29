@@ -4,6 +4,8 @@
 
 Status: **stage 1 implemented; stages 2-4 not yet**. Migration `0022_git_repositories.sql`, AES-256-GCM encrypted credentials (subkey derived from `HEEMALSCAN_AUTH_KEY`), HTTPS/SSH URL validation, per-agent host allowlists, credential/repository/allowlist APIs, audit, and the `/git` page are available. Clone, current-tree scanning, and commit history are not implemented; releases make no claims for those features.
 
+![Git Repositories page in the dashboard](../images/git.png)
+
 ## Goals
 
 - Connect HTTPS or SSH Git repositories with optional authentication (token/SSH deploy key) and store credentials encrypted.

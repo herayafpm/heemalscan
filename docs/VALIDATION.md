@@ -629,3 +629,12 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Diagnosis VM Rocky Linux 10: worker manual `/usr/libexec/heemalscan-server/worker --inspect-upload` menggantung hingga timeout 10 detik dengan waktu sistem tinggi pada kernel `6.12.0-264.16.1.el10_3`, meskipun `--check-host` lulus; lifecycle VM Rocky tetap belum lulus. Instalasi/uninstall RPM di container Rocky 10 tetap lulus.
 - Evaluasi sumber hash tambahan ditinjau ulang: tidak ada feed baru yang lolos kriteria lisensi/redistribusi, sehingga tidak ada parser baru. Tahap 2 integrasi Git (clone terisolasi/riwayat commit) belum diimplementasikan.
 - Pengumuman rilis: Discussions #45 (`https://github.com/herayafpm/heemalscan/discussions/45`).
+
+## Validasi rilis 0.4.3 29 Desember 2026
+
+- Perbaikan deadlock sandbox worker Linux ABI 6: `workerbox.Enter` kini menyematkan goroutine ke satu thread yang dibatasi Landlock dan mengandalkan seccomp `TSYNC` untuk semua thread, menghindari `LANDLOCK_SCOPE_SIGNAL` memblokir sinyal runtime Go (`tgkill`/`EPERM`, putaran `sched_yield`) saat `AllThreadsSyscall` dipakai pada kernel 6.12.
+- Uji manual worker di VM Rocky Linux 10 (`6.12.0-264.16.1.el10_3`, SELinux Enforcing): inspeksi file selesai dalam ~0,03 detik (sebelumnya menggantung sampai timeout). Lifecycle RPM VM penuh lulus di Rocky Linux 10 dan diverifikasi ulang di Fedora Cloud 43 (install, preflight, TLS, PostgreSQL, systemd, katalog E2E, upload, heartbeat, scan paralel, reinstall, remove, purge).
+- PR #47 lulus `Foundation checks` (push `52454002048`: build-and-test 9m40s, database 1m18s, arm64 4m52s; PR `52454008541`: 6m12s, 1m36s, 4m44s) dan CodeQL (Go 2m14s, JS 1m0s).
+- Rilis `v0.4.3` (commit `2a82dce`): `Release assets` (`52455346183`, 9m29s) melampirkan 24 aset; `Release gate Ubuntu 26.04` (`52455346542`, 7m0s), `Foundation checks` `main` (`52455334837`) dan `Foundation checks` tag (`52455346563`, 6m20s) lulus. Verifikasi lokal: checksum 22 berkas OK, `cosign verify-blob` `Verified OK`, `gh attestation verify` lulus, katalog `2026.12.29`/serial `20261229` (payload `dc39afdb...`) lulus `verify` dengan engine `0.4.3`, SBOM `0.4.3` lolos validasi skema.
+- Workflow harian `Aprensec catalog refresh` terjadwal berjalan dan menerbitkan katalog baru `2026.12.29`.
+- Pengumuman rilis: Discussions #48 (`https://github.com/herayafpm/heemalscan/discussions/48`). Tahap 2 integrasi Git dan sumber hash eksternal baru masih belum diimplementasikan.

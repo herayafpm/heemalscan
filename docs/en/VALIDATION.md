@@ -629,3 +629,12 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - Rocky Linux 10 VM diagnosis: manual `/usr/libexec/heemalscan-server/worker --inspect-upload` hung until a 10-second timeout with high system time on kernel `6.12.0-264.16.1.el10_3`, although `--check-host` passed; the Rocky VM lifecycle remains not passed. RPM install/uninstall in the Rocky Linux 10 container still passed.
 - Additional hash-source evaluation was re-checked: no new feed met the license/redistribution criteria, so no new parser was added. Git integration stage 2 (isolated clone/commit history) is not implemented yet.
 - Release announcement: Discussions #45 (`https://github.com/herayafpm/heemalscan/discussions/45`).
+
+## Release 0.4.3 validation 29 December 2026
+
+- Linux ABI 6 worker sandbox deadlock fix: `workerbox.Enter` now pins the goroutine to one Landlock-restricted thread and relies on seccomp `TSYNC` for all threads, avoiding `LANDLOCK_SCOPE_SIGNAL` blocking Go runtime signals (`tgkill`/`EPERM`, `sched_yield` spin) when `AllThreadsSyscall` was used on kernel 6.12.
+- Manual worker test on a Rocky Linux 10 VM (`6.12.0-264.16.1.el10_3`, SELinux Enforcing): file inspection completed in about 0.03 seconds (previously hung until timeout). Full RPM VM lifecycle passed on Rocky Linux 10 and was re-verified on Fedora Cloud 43 (install, preflight, TLS, PostgreSQL, systemd, catalog E2E, upload, heartbeat, parallel scans, reinstall, remove, purge).
+- PR #47 passed `Foundation checks` (push `52454002048`: build-and-test 9m40s, database 1m18s, arm64 4m52s; PR `52454008541`: 6m12s, 1m36s, 4m44s) and CodeQL (Go 2m14s, JS 1m0s).
+- Release `v0.4.3` (commit `2a82dce`): `Release assets` (`52455346183`, 9m29s) attached 24 assets; `Release gate Ubuntu 26.04` (`52455346542`, 7m0s), `Foundation checks` on `main` (`52455334837`) and `Foundation checks` on the tag (`52455346563`, 6m20s) passed. Local verification: checksums 22 files OK, `cosign verify-blob` returned `Verified OK`, `gh attestation verify` passed, catalog `2026.12.29`/serial `20261229` (payload `dc39afdb...`) passed `verify` with engine `0.4.3`, and `0.4.3` SBOMs passed schema validation.
+- The scheduled daily `Aprensec catalog refresh` workflow ran and published the new `2026.12.29` catalog.
+- Release announcement: Discussions #48 (`https://github.com/herayafpm/heemalscan/discussions/48`). Git integration stage 2 and new external hash sources remain not implemented.

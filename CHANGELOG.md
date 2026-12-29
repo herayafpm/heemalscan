@@ -2,6 +2,18 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.4.3] - 2026-12-29
+
+### English
+
+- Fixed the worker sandbox deadlock on Linux ABI 6 kernels such as Rocky Linux 10 (`6.12`): `Enter` now pins the inspecting goroutine to a Landlock-restricted thread instead of broadcasting `landlock_restrict_self` through `AllThreadsSyscall`, which made `LANDLOCK_SCOPE_SIGNAL` block Go runtime thread signals (`tgkill`/`EPERM` and `sched_yield` spin). Seccomp filtering still applies to every thread through `TSYNC`.
+- Verified the fix with a manual worker inspection on Rocky Linux 10 and the full RPM VM lifecycle; added a CHANGELOG entry and updated the release version references.
+
+### Bahasa Indonesia
+
+- Memperbaiki deadlock sandbox worker pada kernel Linux ABI 6 seperti Rocky Linux 10 (`6.12`): `Enter` kini menyematkan goroutine pemeriksaan ke thread yang dibatasi Landlock alih-alih menyiarkan `landlock_restrict_self` lewat `AllThreadsSyscall`, yang membuat `LANDLOCK_SCOPE_SIGNAL` memblokir sinyal thread runtime Go (`tgkill`/`EPERM` dan putaran `sched_yield`). Filter seccomp tetap berlaku untuk semua thread melalui `TSYNC`.
+- Memverifikasi perbaikan dengan inspeksi worker manual di Rocky Linux 10 dan lifecycle VM RPM penuh; menambahkan entri CHANGELOG dan memperbarui referensi versi rilis.
+
 ## [0.4.2] - 2026-12-29
 
 ### English

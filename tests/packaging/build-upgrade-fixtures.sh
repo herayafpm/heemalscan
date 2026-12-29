@@ -10,7 +10,7 @@ cd -- "$(dirname -- "$0")/../.."
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 input=$(realpath dist/deb)
-baseline=0.4.2
+baseline=0.4.3
 baseline_patch=${baseline##*.}
 fixture_version() {
     printf '%s.%d' "${baseline%.*}" "$((baseline_patch + $1))"

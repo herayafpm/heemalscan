@@ -70,7 +70,7 @@ heemalscan-update-package catalog build --version 2026.12.28 --out catalog.txt \
 
 #### Additional hash source evaluation and false-positive feedback
 
-Evaluation on 29 December 2026: no additional free hash source was selected for bundling yet. The required criteria match Aprensec: an open license permitting commercial use and redistribution, a stable HTTPS feed without secret credentials, a documented file SHA-256 format, clear provenance, and an update mechanism. Candidates reviewed but not integrated:
+Evaluation on 29 December 2026 (re-checked the same day after the 0.4.1 release): no additional free hash source was selected for bundling yet; no new parser was added without a source that meets the criteria. The required criteria match Aprensec: an open license permitting commercial use and redistribution, a stable HTTPS feed without secret credentials, a documented file SHA-256 format, clear provenance, and an update mechanism. Candidates reviewed but not integrated:
 
 - **abuse.ch (MalwareBazaar/URLhaus/ThreatFox)**: public terms do not grant an open license for commercial redistribution and were already decided against without an agreement.
 - **AlienVault OTX and VirusTotal**: community/API feeds do not provide a clear bulk-redistribution license for a derived catalog; separate agreement verification is required.
@@ -89,7 +89,7 @@ The `Aprensec catalog refresh` workflow runs daily at 05:15 UTC (after the feed 
 
 ```sh
 heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.4.1
+  --trust update-1=heemalscan-update-1.pem --engine 0.4.2
 ```
 
 Install the `heemalscan-update-1.pem` public key as `/etc/heemalscan-server/update-trust/update-1.pem` and on agents through `--update-trust update-1=...`, ensure the license has the `paid_rules` feature, then import the `.hsupdate` on the **Updates** page. The central server checks increasing serial and catalog version; daily artifacts use a time-based version `YYYY.MMDD.<minute>` and Unix-second serial so they keep increasing when run repeatedly on the same day.
@@ -208,4 +208,4 @@ Key maintenance checklist:
 
 ## Publishing
 
-Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.4.1`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.
+Raise the JSON `version` and release `serial` on every new package. Packaging and verification examples are listed in the update package guide. The `baseline` 1.2.0 package was tested by packaging and verifying it with a temporary key. Release builds report engine version `0.4.2`; packages with `--minimum-engine 0.1.0-dev` remain compatible with those builds.

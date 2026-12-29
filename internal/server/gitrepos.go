@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"net"
 	"net/http"
 
 	"github.com/herayafpm/heemalscan/internal/auth"
@@ -23,7 +24,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 	}
 	mux.HandleFunc("POST /api/v1/git/credentials", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
-		if !ok {
+		if !ok || !limitGitMutation(w, r, service, "credential.create", 20) {
 			return
 		}
 		var input gitrepos.CreateCredentialRequest
@@ -53,7 +54,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 	})
 	a.register(mux, "/api/v1/git/credentials/{id}/rotate", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
-		if !ok {
+		if !ok || !limitGitMutation(w, r, service, "credential.rotate", 20) {
 			return
 		}
 		var input gitrepos.RotateCredentialRequest
@@ -71,7 +72,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 	})
 	a.register(mux, "/api/v1/git/credentials/{id}/revoke", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
-		if !ok {
+		if !ok || !limitGitMutation(w, r, service, "credential.revoke", 20) {
 			return
 		}
 		correlation := newCorrelationID()
@@ -84,7 +85,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 	})
 	mux.HandleFunc("POST /api/v1/git/repositories", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
-		if !ok {
+		if !ok || !limitGitMutation(w, r, service, "repository.create", 20) {
 			return
 		}
 		var input gitrepos.CreateRepositoryRequest
@@ -126,7 +127,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 	})
 	a.register(mux, "/api/v1/git/repositories/{id}/disable", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
-		if !ok {
+		if !ok || !limitGitMutation(w, r, service, "repository.disable", 20) {
 			return
 		}
 		correlation := newCorrelationID()
@@ -151,7 +152,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 	}))
 	mux.HandleFunc("PUT /api/v1/git/agents/{agentId}/allowlist", a.protect(http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
-		if !ok {
+		if !ok || !limitGitMutation(w, r, service, "allowlist.update", 20) {
 			return
 		}
 		var input gitrepos.UpdateAllowlistRequest
@@ -167,6 +168,18 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.Header().Set("X-Correlation-ID", correlation)
 		writeJSON(w, http.StatusOK, result)
 	}))
+}
+
+func limitGitMutation(w http.ResponseWriter, r *http.Request, service *auth.Service, scope string, limit int) bool {
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		ip = "unknown"
+	}
+	if err := service.Limit(r.Context(), "git:"+scope+":"+ip, limit); err != nil {
+		writeAuthError(w, err)
+		return false
+	}
+	return true
 }
 
 func writeGitError(w http.ResponseWriter, err error) {

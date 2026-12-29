@@ -2,6 +2,20 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.4.2] - 2026-12-29
+
+### English
+
+- Added per-IP rate limiting (20 requests per 5 minutes per action) to Git credential, repository, and allowlist mutations, with HTTP integration coverage for the 429 response.
+- Corrected the upgrade fixture version layout so the bad-health candidate is version `0.4.4-dev` while normal candidates remain `0.4.3-dev`.
+- Clarified the additional hash-source evaluation and Git mutation limits in documentation.
+
+### Bahasa Indonesia
+
+- Menambahkan rate limit per IP (20 permintaan per 5 menit per aksi) untuk mutasi kredensial, repositori, dan allowlist Git, lengkap dengan cakupan uji integrasi HTTP untuk respons 429.
+- Memperbaiki susunan versi fixture upgrade sehingga kandidat bad-health berversi `0.4.4-dev` sementara kandidat normal tetap `0.4.3-dev`.
+- Memperjelas dokumentasi evaluasi sumber hash tambahan dan batas mutasi Git.
+
 ## [0.4.1] - 2026-12-29
 
 ### English

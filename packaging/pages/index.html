@@ -190,7 +190,7 @@
             <span class="eyebrow">
               <span class="dot" aria-hidden="true"></span>
               <span data-i18n="hero.badge"
-                >Open source · Apache-2.0 · v0.4.3</span
+                >Open source · Apache-2.0 · v0.4.4</span
               >
             </span>
             <h1>
@@ -564,6 +564,37 @@
                 </div>
               </figcaption>
             </figure>
+
+            <figure class="shot-card shot-wide shot-git reveal">
+              <button
+                class="shot-button"
+                type="button"
+                data-lightbox="assets/git.png"
+                data-caption-key="shot4.title"
+                data-alt-key="alt.git"
+              >
+                <img
+                  src="assets/git.png"
+                  alt="Halaman repositori Git HeemalScan"
+                  data-i18n-alt="alt.git"
+                  loading="lazy"
+                  width="1440"
+                  height="1000"
+                />
+              </button>
+              <figcaption>
+                <span class="shot-num">04</span>
+                <div>
+                  <strong data-i18n="shot4.title"
+                    >Manajemen repositori Git</strong
+                  >
+                  <span data-i18n="shot4.text"
+                    >Kredensial terenkripsi, allowlist host agent, dan metadata
+                    repositori dalam satu halaman.</span
+                  >
+                </div>
+              </figcaption>
+            </figure>
           </div>
           <p class="shot-note" data-i18n="screens.note">
             Klik gambar untuk memperbesar. Semua tangkapan layar berasal dari
@@ -712,11 +743,11 @@ sudo apt install heemalscan-server heemalscan-agent</code></pre>
                     Salin
                   </button>
                 </div>
-                <pre><code id="code-deb">gh release download v0.4.3 --repo herayafpm/heemalscan \
+                <pre><code id="code-deb">gh release download v0.4.4 --repo herayafpm/heemalscan \
   --pattern 'SHA256SUMS' --pattern '*.deb'
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.4.3_amd64.deb \
-  ./heemalscan-agent_0.4.3_amd64.deb</code></pre>
+sudo apt install ./heemalscan-server_0.4.4_amd64.deb \
+  ./heemalscan-agent_0.4.4_amd64.deb</code></pre>
               </div>
               <div class="install-links">
                 <a
@@ -852,7 +883,7 @@ done
 sha256sum -c --strict SHA256SUMS
 heemalscan-update-package verify \
   --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.4.3</code></pre>
+  --trust update-1=heemalscan-update-1.pem --engine 0.4.4</code></pre>
             </div>
             <p class="catalog-footnote">
               <span data-i18n="catalog.footnote"
@@ -951,7 +982,7 @@ heemalscan-update-package verify \
               rel="noopener"
             >
               <svg aria-hidden="true"><use href="#i-download"></use></svg>
-              <span data-i18n="cta.release">Unduh v0.4.3</span>
+              <span data-i18n="cta.release">Unduh v0.4.4</span>
             </a>
             <a
               class="btn btn-outline-light"

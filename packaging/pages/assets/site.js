@@ -14,7 +14,7 @@ const translations = {
     'nav.github': 'GitHub',
     'nav.menu': 'Buka menu',
     'lang.aria': 'Ganti ke Bahasa Inggris',
-    'hero.badge': 'Open source · Apache-2.0 · v0.4.3',
+    'hero.badge': 'Open source · Apache-2.0 · v0.4.4',
     'hero.titleA': 'Keamanan file dan server',
     'hero.titleB': 'yang tetap di bawah kendali Anda.',
     'hero.lead':
@@ -74,9 +74,13 @@ const translations = {
       'MFA TOTP, kode pemulihan sekali pakai, dan alur penyiapan awal.',
     'shot3.title': 'Responsif di ponsel',
     'shot3.text': 'Dasbor tetap nyaman dibaca dari perangkat mobile.',
+    'shot4.title': 'Manajemen repositori Git',
+    'shot4.text':
+      'Kredensial terenkripsi, allowlist host agent, dan metadata repositori dalam satu halaman.',
     'alt.dashboard': 'Dasbor HeemalScan menampilkan ringkasan pusat keamanan',
     'alt.login': 'Halaman masuk HeemalScan dengan MFA',
     'alt.mobile': 'Dasbor HeemalScan pada layar ponsel',
+    'alt.git': 'Halaman Manajemen Repositori Git HeemalScan',
     'arch.kicker': 'Arsitektur',
     'arch.title': 'Terpisah, terisolasi, dan tetap sederhana',
     'arch.lead':
@@ -153,7 +157,7 @@ const translations = {
     'cta.title': 'Siap mengamankan server dan proyek Anda?',
     'cta.text':
       'Coba HeemalScan di lingkungan sendiri, mulai dari satu proyek atau satu server Ubuntu/Debian.',
-    'cta.release': 'Unduh v0.4.3',
+    'cta.release': 'Unduh v0.4.4',
     'cta.docs': 'Baca dokumentasi',
     'footer.tagline':
       'Keamanan file, server, dan rantai pasok yang tetap di bawah kendali Anda.',
@@ -192,7 +196,7 @@ const translations = {
     'nav.github': 'GitHub',
     'nav.menu': 'Open menu',
     'lang.aria': 'Switch to Indonesian',
-    'hero.badge': 'Open source · Apache-2.0 · v0.4.3',
+    'hero.badge': 'Open source · Apache-2.0 · v0.4.4',
     'hero.titleA': 'File and server security',
     'hero.titleB': 'that stays under your control.',
     'hero.lead':
@@ -251,10 +255,14 @@ const translations = {
       'TOTP MFA, one-time recovery codes, and the initial setup flow.',
     'shot3.title': 'Responsive on mobile',
     'shot3.text': 'The dashboard stays comfortable to read on mobile devices.',
+    'shot4.title': 'Git repository management',
+    'shot4.text':
+      'Encrypted credentials, agent host allowlists, and repository metadata in one page.',
     'alt.dashboard':
       'HeemalScan dashboard showing the security center overview',
     'alt.login': 'HeemalScan sign-in page with MFA',
     'alt.mobile': 'HeemalScan dashboard on a mobile screen',
+    'alt.git': 'HeemalScan Git Repositories management page',
     'arch.kicker': 'Architecture',
     'arch.title': 'Separated, isolated, and still simple',
     'arch.lead':
@@ -330,7 +338,7 @@ const translations = {
     'cta.title': 'Ready to secure your servers and projects?',
     'cta.text':
       'Try HeemalScan in your own environment, starting with one project or one Ubuntu/Debian server.',
-    'cta.release': 'Download v0.4.3',
+    'cta.release': 'Download v0.4.4',
     'cta.docs': 'Read the documentation',
     'footer.tagline':
       'File, server, and supply-chain security that stays under your control.',

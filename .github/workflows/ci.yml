@@ -83,6 +83,7 @@ jobs:
       - name: Verify ARM64 .deb and RPM installation
         run: |
           bash tests/packaging/deb-container.sh arm64
+          HEEMALSCAN_DEB_TEST_IMAGE=debian:13 bash tests/packaging/deb-container.sh arm64
           bash tests/packaging/rpm-container.sh aarch64
       - name: Run native ARM64 package lifecycle
         run: |

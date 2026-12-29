@@ -2,6 +2,20 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.4.4] - 2026-12-29
+
+### English
+
+- Added an automated frontend test requiring placeholders on all text-like `<input>` and `<textarea>` form fields.
+- Extended native ARM64 CI to verify `.deb` installation and purge in both Ubuntu 26.04 and Debian 13 containers, in addition to `.rpm` aarch64 and the full native Ubuntu lifecycle.
+- Added the Git repositories page screenshot to the project landing page and refreshed the social preview with the current dashboard and release branding.
+
+### Bahasa Indonesia
+
+- Menambahkan uji frontend otomatis yang mewajibkan placeholder pada semua field formulir `<input>` dan `<textarea>` berbasis teks.
+- Memperluas CI ARM64 native untuk memverifikasi instalasi dan purge `.deb` di container Ubuntu 26.04 dan Debian 13, selain `.rpm` aarch64 dan lifecycle native Ubuntu penuh.
+- Menambahkan screenshot halaman repositori Git ke halaman proyek dan memperbarui social preview dengan dasbor serta branding rilis terbaru.
+
 ## [0.4.3] - 2026-12-29
 
 ### English

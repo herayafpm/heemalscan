@@ -2,7 +2,7 @@
 
 > [Bahasa Indonesia](../GIT-INTEGRATION.md) | **English**
 
-Status: **design (RFC), not implemented**. The current build has no Git endpoints, migrations, UI, or feature claims. This document defines the security boundaries and implementation stages before code is written, as required by the follow-up backlog.
+Status: **stage 1 implemented; stages 2-4 not yet**. Migration `0022_git_repositories.sql`, AES-256-GCM encrypted credentials (subkey derived from `HEEMALSCAN_AUTH_KEY`), HTTPS/SSH URL validation, per-agent host allowlists, credential/repository/allowlist APIs, audit, and the `/git` page are available. Clone, current-tree scanning, and commit history are not implemented; releases make no claims for those features.
 
 ## Goals
 
@@ -24,7 +24,7 @@ Status: **design (RFC), not implemented**. The current build has no Git endpoint
 | Threat | Required control |
 | --- | --- |
 | Malicious URL/SSRF to cloud metadata or internal network | Allow only `https://` and `ssh://`; reject `file://`, local paths, `ext::`, and URLs with embedded credentials. Block loopback/link-local/metadata addresses by default; private hosts only through an explicit admin allowlist per agent. Re-check DNS resolution before clone (rebinding mitigation). |
-| Credential leak through API, logs, audit, or URL | Store tokens/private keys encrypted with AES-256-GCM in the central server using a master key `/etc/heemalscan-server/git-credentials.key` (0600, `root:heemalscan-server`). The API returns only metadata (`kind`, `username`, `last4`, `fingerprint`). Audit and logs never contain `Authorization` headers, URLs with credentials, or key material. |
+| Credential leak through API, logs, audit, or URL | Store tokens/private keys encrypted with AES-256-GCM in the central server using a subkey derived with HMAC-SHA256 from `HEEMALSCAN_AUTH_KEY` (domain `heemalscan/git-credentials/v1`); plaintext exists only during the operation. The API returns only metadata (`kind`, `username`, `last4`, `fingerprint`). Audit and logs never contain `Authorization` headers, URLs with credentials, or key material. |
 | Code execution from a repository | Clone and object reads run in a separate agent/helper without executing hooks, LFS filters, submodules, or builds. `core.hooksPath=/dev/null`, `protocol.file.allow=never`, `submodule.recurse=false`, `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_TERMINAL_PROMPT=0`. |
 | Filesystem escape (symlinks, traversal, odd names) | Clone into a private `0700` directory owned by a dedicated `heemalscan-git` user under a root-owned parent; no `setuid`; files are read as regular files without following symlinks outside the root. Submodules and symlinks are not checked out; Git objects are read through `git cat-file`/`git ls-tree` with relative path validation. |
 | Agent Git credential reused for another repository | One clone process per job with temporary configuration and a temporary `0600` `GIT_ASKPASS`/SSH key removed after the job. SSH uses pinned `known_hosts` or configured host-key verification; `StrictHostKeyChecking=yes`. No credential in the global agent environment. |
@@ -41,14 +41,15 @@ Proposed tables (next migration, not created yet):
 - `git_repository_scans`: `id`, `repository_id`, `job_id`, `requested_ref`, `resolved_commit`, `from_commit`, `status`, `coverage`, `started_at`, `finished_at`.
 - `git_commit_findings` (or an extension to `finding_occurrences`): `scan_id`, `commit_sha`, `path`, `blob_oid`, `blob_sha256`, `finding_id`, `occurred_at`.
 
-Planned initial endpoints (session auth + CSRF; admin capability for mutations; operators may trigger scans when permitted):
+Stage 1 endpoints now available (session auth, CSRF for mutations, admin for all Git operations):
 
-- `POST/GET/DELETE /api/v1/git/credentials` and `POST /api/v1/git/credentials/{id}/rotate` — secrets are never returned.
-- `POST/GET/PATCH/DELETE /api/v1/git/repositories`, `POST /api/v1/git/repositories/{id}/test` — test connectivity without a full clone.
-- `POST /api/v1/git/repositories/{id}/scans` with `ref`, `depth`, `include_history`, and `GET /api/v1/git/repositories/{id}/scans/{scan_id}` for status/coverage.
-- `GET /api/v1/git/repositories/{id}/commits/{sha}/findings` for the finding timeline.
+- `POST/GET /api/v1/git/credentials`, `POST /api/v1/git/credentials/{id}/rotate`, `POST /api/v1/git/credentials/{id}/revoke` — secrets are never returned.
+- `POST/GET /api/v1/git/repositories`, `GET /api/v1/git/repositories/{id}`, `POST /api/v1/git/repositories/{id}/disable`.
+- `GET/PUT /api/v1/git/agents/{agentId}/allowlist` — per-agent local/private host allowlist.
 
-The UI adds a **Git Repositories** page with connection status, latest commit, coverage, scan trigger, and findings per commit. All text is bilingual and uses no CDN.
+Planned next-stage endpoints: `POST /api/v1/git/repositories/{id}/test`, `POST /api/v1/git/repositories/{id}/scans` with `ref`, `depth`, `include_history`, `GET /api/v1/git/repositories/{id}/scans/{scan_id}`, and `GET /api/v1/git/repositories/{id}/commits/{sha}/findings`.
+
+The stage 1 UI adds a **Git Repositories** page (`/git`) for credentials, repositories, and allowlists with bilingual text and no CDN. The per-commit finding timeline UI follows in stage 3.
 
 ## Clone and scan flow
 
@@ -62,7 +63,7 @@ The UI adds a **Git Repositories** page with connection status, latest commit, c
 
 ## Implementation stages
 
-1. **Stage 1 — secure foundation**: credential migration + master-key encryption, URL/allowlist validation, credential/repository API without clone, audit, and security unit tests.
+1. **Stage 1 — secure foundation (complete)**: migration `0022_git_repositories.sql`, credential encryption, URL/allowlist validation, credential/repository API without clone, `/git` UI, audit, unit tests, and PostgreSQL integration tests.
 2. **Stage 2 — isolated clone**: agent clone helper with resource limits and object reads; current-tree scan through the worker pipeline; VM tests against local HTTPS/SSH Git servers and a synthetic malicious repository.
 3. **Stage 3 — commit history**: commit/unique-blob iteration, depth limits, content-addressed cache, per-commit findings, partial status, and timeline UI.
 4. **Stage 4 — operations**: credential rotation, scan history retention, clone failure metrics/notifications, optional PR webhook support, and operator documentation.
@@ -72,4 +73,4 @@ The UI adds a **Git Repositories** page with connection status, latest commit, c
 - Unit tests: credential encryption/rotation, no secrets in API/log/audit, URL and allowlist validation, rejection of `file://`/`ext::`/symlinks/submodules.
 - VM integration tests: HTTPS and SSH clones from a local Git server, scanning a selected commit and multi-commit history, identical blobs scanned only once, size/commit limits producing visible partial status.
 - Security tests: a malicious repository with hooks, `file://` submodules, symlinks escaping the root, traversal filenames, and a large history does not execute code or escape the sandbox.
-- Validation recorded in [VALIDATION.md](VALIDATION.md) and [Bahasa Indonesia](../VALIDATION.md) before the feature is advertised in the README or a release.
+- Stage 1 validation is recorded in [VALIDATION.md](VALIDATION.md); the stage 2-4 acceptance criteria above remain required and must be recorded before clone/history features are advertised in the README or a release.

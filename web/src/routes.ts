@@ -6,6 +6,7 @@ export type Page =
   | 'agents'
   | 'jobs'
   | 'targets'
+  | 'git'
   | 'uploads'
   | 'quarantine'
   | 'findings'
@@ -32,6 +33,7 @@ export const routes: readonly RouteEntry[] = [
   { path: '/server', page: 'agents' },
   { path: '/pekerjaan', page: 'jobs' },
   { path: '/target', page: 'targets' },
+  { path: '/git', page: 'git' },
   { path: '/unggah', page: 'uploads' },
   { path: '/karantina', page: 'quarantine' },
   { path: '/temuan', page: 'findings' },

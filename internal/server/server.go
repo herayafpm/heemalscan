@@ -23,6 +23,7 @@ import (
 	"github.com/herayafpm/heemalscan/internal/config"
 	"github.com/herayafpm/heemalscan/internal/containment"
 	"github.com/herayafpm/heemalscan/internal/contract"
+	"github.com/herayafpm/heemalscan/internal/gitrepos"
 	"github.com/herayafpm/heemalscan/internal/jobs"
 	"github.com/herayafpm/heemalscan/internal/licensing"
 	"github.com/herayafpm/heemalscan/internal/notify"
@@ -59,6 +60,7 @@ type Dependencies struct {
 	Licenses        *licensing.Customer
 	Packages        *updatepkg.Service
 	Notifications   *notify.Service
+	GitRepositories *gitrepos.Service
 }
 
 func NewHandler(assets fs.FS) http.Handler {
@@ -78,6 +80,7 @@ func New(assets fs.FS, deps Dependencies) http.Handler {
 	licenses := deps.Licenses
 	packages := deps.Packages
 	notifications := deps.Notifications
+	gitRepositories := deps.GitRepositories
 	mux := http.NewServeMux()
 	if service != nil {
 		registerAuth(mux, service)
@@ -113,6 +116,9 @@ func New(assets fs.FS, deps Dependencies) http.Handler {
 		}
 		if notifications != nil {
 			registerNotifications(mux, service, notifications)
+		}
+		if gitRepositories != nil {
+			registerDashboardGitRepos(mux, service, gitRepositories)
 		}
 	}
 	mux.HandleFunc("/health/live", readOnly(func(w http.ResponseWriter, r *http.Request) {
@@ -214,7 +220,7 @@ func New(assets fs.FS, deps Dependencies) http.Handler {
 
 var dashboardPages = map[string]bool{
 	"/": true, "/setup": true, "/masuk": true, "/siapkan": true,
-	"/pengaturan": true, "/server": true, "/pekerjaan": true, "/target": true,
+	"/pengaturan": true, "/server": true, "/pekerjaan": true, "/target": true, "/git": true,
 	"/unggah": true, "/karantina": true, "/temuan": true, "/inventaris": true,
 	"/advisori": true, "/kerentanan": true, "/perbaikan": true, "/lisensi": true,
 	"/pembaruan": true, "/notifikasi": true,

@@ -330,7 +330,7 @@ Status complete. Admins configure HMAC-SHA256-signed HTTPS webhook channels and 
 
 ## Outside the MVP gate
 
-In-depth AST/data-flow analysis, additional language parsers, all lockfile formats, general combined-filesystem analysis, image OS package advisories for other distributions, running-container scanning, full OS audit, active websites, multi-tenant SaaS, Linux distributions beyond Ubuntu 26.04/Debian 13, Git repository and commit-history integration, SSO, billing, and automatic remediation are follow-up backlog. The security design for Git repository integration is available in [GIT-INTEGRATION.md](GIT-INTEGRATION.md); implementation has not started.
+In-depth AST/data-flow analysis, additional language parsers, all lockfile formats, general combined-filesystem analysis, image OS package advisories for other distributions, running-container scanning, full OS audit, active websites, multi-tenant SaaS, Linux distributions beyond Ubuntu 26.04/Debian 13, Git repository and commit-history integration, SSO, billing, and automatic remediation are follow-up backlog. The security design and stage 1 of Git repository integration (encrypted credentials, URL validation, host allowlists, API, and `/git` UI) are available in [GIT-INTEGRATION.md](GIT-INTEGRATION.md); clone and commit-history scanning are not implemented yet.
 
 ## Checklist before the first feature code
 

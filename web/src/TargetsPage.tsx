@@ -242,7 +242,12 @@ export default function TargetsPage() {
             >
               <label>
                 {tr('Nama target', 'Target name')}
-                <input name="name" required maxLength={128} />
+                <input
+                  name="name"
+                  required
+                  maxLength={128}
+                  placeholder={tr('contoh: Proyek utama', 'e.g. Main project')}
+                />
               </label>
               <label>
                 {tr('Server', 'Server')}

@@ -174,6 +174,7 @@ function PlanForm({
           <input
             name="due_at"
             type="datetime-local"
+            placeholder={tr('YYYY-MM-DD HH:MM', 'YYYY-MM-DD HH:MM')}
             defaultValue={dateInput(plan?.due_at)}
           />
         </label>
@@ -187,6 +188,7 @@ function PlanForm({
               required
               name="risk_expires_at"
               type="datetime-local"
+              placeholder={tr('YYYY-MM-DD HH:MM', 'YYYY-MM-DD HH:MM')}
               defaultValue={dateInput(plan?.risk_expires_at)}
             />
           </label>
@@ -197,6 +199,10 @@ function PlanForm({
             name="reason"
             rows={4}
             maxLength={2048}
+            placeholder={tr(
+              'Jelaskan tindakan manual atau alasan penerimaan risiko',
+              'Describe the manual action or reason for accepting risk',
+            )}
             required={status === 'risk_accepted' || status === 'mitigated'}
             defaultValue={plan?.reason}
           />

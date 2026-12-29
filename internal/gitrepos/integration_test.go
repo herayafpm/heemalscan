@@ -1,0 +1,147 @@
+package gitrepos
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func TestGitReposWithPostgres(t *testing.T) {
+	dsn := os.Getenv("HEEMALSCAN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("requires a disposable migrated PostgreSQL database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	service, err := New(pool, bytes.Repeat([]byte{42}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.RequireSchema(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var adminID, agentID string
+	if err := pool.QueryRow(ctx, `WITH user_row AS (
+		INSERT INTO heemalscan.users(login,password_hash,role_code)
+		VALUES('git.admin','fixture','admin') RETURNING id
+	), installation AS (
+		INSERT INTO heemalscan.installations(public_key) VALUES(decode(repeat('cd',32),'hex')) RETURNING id
+	) INSERT INTO heemalscan.agents(installation_id,name,version)
+		SELECT id,'git agent','test' FROM installation
+		RETURNING (SELECT id::text FROM user_row), id::text`).Scan(&adminID, &agentID); err != nil {
+		t.Fatal(err)
+	}
+	actor := auth.Principal{UserID: adminID, Role: auth.Admin}
+	secret := "ghp_fixture_1234567890"
+	credential, err := service.CreateCredential(ctx, actor, CreateCredentialRequest{
+		Name: "GitHub token", Kind: "token", Username: "x-access-token", Secret: secret,
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if credential.Kind != "token" || credential.Last4 != "7890" || len(credential.Fingerprint) != 64 {
+		t.Fatalf("unexpected credential metadata: %+v", credential)
+	}
+	if _, err := service.CreateCredential(ctx, actor, CreateCredentialRequest{
+		Name: "github TOKEN", Kind: "token", Secret: secret,
+	}, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("duplicate credential name error = %v, want ErrConflict", err)
+	}
+	var ciphertext []byte
+	var auditText string
+	if err := pool.QueryRow(ctx, `SELECT secret_ciphertext FROM heemalscan.git_credentials WHERE id=$1`, credential.ID).Scan(&ciphertext); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(ciphertext), secret) {
+		t.Fatal("stored ciphertext contains plaintext secret")
+	}
+	if err := pool.QueryRow(ctx, `SELECT redacted_details::text FROM heemalscan.audit_events
+		WHERE object_id=$1 AND action='git.credential.created'`, credential.ID).Scan(&auditText); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(auditText, secret) || strings.Contains(auditText, "ghp_fixture") {
+		t.Fatalf("audit details contain secret: %s", auditText)
+	}
+	listed, err := service.ListCredentials(ctx, actor)
+	if err != nil || len(listed.Items) != 1 {
+		t.Fatalf("ListCredentials = %+v, %v", listed, err)
+	}
+	rotated, err := service.RotateCredential(ctx, actor, credential.ID, RotateCredentialRequest{Secret: "ghp_rotated_9876543210"}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || rotated.Last4 != "3210" || rotated.RotatedAt == nil {
+		t.Fatalf("RotateCredential = %+v, %v", rotated, err)
+	}
+	publicRepo, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "public", URL: "https://GitHub.com/owner/repo.git/", DefaultBranch: "main",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if publicRepo.URL != "https://GitHub.com/owner/repo.git/" || publicRepo.CredentialID != "" {
+		t.Fatalf("unexpected repository: %+v", publicRepo)
+	}
+	if _, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "private", URL: "https://192.168.1.10/team/repo.git", CredentialID: credential.ID,
+	}, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrHostNotAllowed) {
+		t.Fatalf("private host without allowlist error = %v, want ErrHostNotAllowed", err)
+	}
+	allowlist, err := service.SetAllowlist(ctx, actor, agentID, UpdateAllowlistRequest{
+		Hosts: []string{"192.168.1.10", "192.168.1.10", "Git.Example.com"},
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || len(allowlist.Hosts) != 2 {
+		t.Fatalf("SetAllowlist = %+v, %v", allowlist, err)
+	}
+	loaded, err := service.GetAllowlist(ctx, actor, agentID)
+	if err != nil || len(loaded.Hosts) != 2 || loaded.Hosts[0] != "192.168.1.10" {
+		t.Fatalf("GetAllowlist = %+v, %v", loaded, err)
+	}
+	privateRepo, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "private", URL: "https://192.168.1.10/team/repo.git", CredentialID: credential.ID,
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "compat", URL: "ssh://git@192.168.1.10/team/repo.git", CredentialID: credential.ID,
+	}, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("token credential on ssh URL error = %v, want ErrInvalid", err)
+	}
+	if err := service.RevokeCredential(ctx, actor, credential.ID, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("revoke in-use credential error = %v, want ErrConflict", err)
+	}
+	got, err := service.GetRepository(ctx, actor, privateRepo.ID)
+	if err != nil || got.ID != privateRepo.ID {
+		t.Fatalf("GetRepository = %+v, %v", got, err)
+	}
+	repos, err := service.ListRepositories(ctx, actor)
+	if err != nil || len(repos.Items) != 2 {
+		t.Fatalf("ListRepositories = %+v, %v", repos, err)
+	}
+	if err := service.DisableRepository(ctx, actor, privateRepo.ID, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.DisableRepository(ctx, actor, privateRepo.ID, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("disable already disabled repository error = %v, want ErrConflict", err)
+	}
+	if err := service.RevokeCredential(ctx, actor, credential.ID, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	if listed, err = service.ListCredentials(ctx, actor); err != nil || len(listed.Items) != 0 {
+		t.Fatalf("ListCredentials after revoke = %+v, %v", listed, err)
+	}
+	updated, err := service.SetAllowlist(ctx, actor, agentID, UpdateAllowlistRequest{Hosts: []string{}}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || len(updated.Hosts) != 0 {
+		t.Fatalf("clear allowlist = %+v, %v", updated, err)
+	}
+}

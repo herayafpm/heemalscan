@@ -260,6 +260,10 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       <input
                         name="login"
                         autoComplete="username"
+                        placeholder={tr(
+                          'Masukkan nama akun',
+                          'Enter account name',
+                        )}
                         required
                         maxLength={64}
                       />
@@ -270,6 +274,10 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                         name="password"
                         type="password"
                         autoComplete="current-password"
+                        placeholder={tr(
+                          'Masukkan kata sandi',
+                          'Enter password',
+                        )}
                         required
                         maxLength={1024}
                       />
@@ -320,6 +328,14 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                         name="code"
                         inputMode={method === 'totp' ? 'numeric' : 'text'}
                         autoComplete="one-time-code"
+                        placeholder={
+                          method === 'totp'
+                            ? '000000'
+                            : tr(
+                                'Kode pemulihan 26 karakter',
+                                '26-character recovery code',
+                              )
+                        }
                         required
                         pattern={
                           method === 'totp' ? '[0-9]{6}' : '[A-Za-z2-7]{26}'
@@ -358,6 +374,10 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                         name="token"
                         type="password"
                         autoComplete="off"
+                        placeholder={tr(
+                          'Tempel token penyiapan',
+                          'Paste setup token',
+                        )}
                         required
                         minLength={43}
                         maxLength={43}
@@ -387,6 +407,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                       <input
                         name="login"
                         autoComplete="username"
+                        placeholder={tr('contoh: admin', 'e.g. admin')}
                         required
                         minLength={3}
                         maxLength={64}
@@ -399,6 +420,10 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                         name="password"
                         type="password"
                         autoComplete="new-password"
+                        placeholder={tr(
+                          'Minimal 12 karakter',
+                          'At least 12 characters',
+                        )}
                         required
                         minLength={12}
                         maxLength={1024}
@@ -410,6 +435,7 @@ export default function AccountPage({ setup }: { setup: boolean }) {
                         name="code"
                         inputMode="numeric"
                         autoComplete="one-time-code"
+                        placeholder="000000"
                         required
                         pattern="[0-9]{6}"
                       />

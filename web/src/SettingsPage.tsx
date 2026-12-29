@@ -413,6 +413,7 @@ export default function SettingsPage() {
                 ID {tr(scopeLabels[scope][0], scopeLabels[scope][1])}
                 <input
                   value={id}
+                  placeholder={tr('UUID agent/target', 'Agent/target UUID')}
                   disabled={busy}
                   required
                   onChange={(event) => {
@@ -546,7 +547,9 @@ export default function SettingsPage() {
                           placeholder={
                             selected.kind === 'percent_pair'
                               ? '80, 95'
-                              : undefined
+                              : selected.kind === 'integer'
+                                ? '0'
+                                : tr('Masukkan nilai', 'Enter value')
                           }
                         />
                       )}

@@ -505,7 +505,16 @@ export default function UploadsPage() {
             >
               <label>
                 {tr('File untuk diperiksa', 'File to check')}
-                <input name="file" type="file" required disabled={uploading} />
+                <input
+                  name="file"
+                  type="file"
+                  placeholder={tr(
+                    'Pilih berkas untuk diperiksa',
+                    'Choose a file to inspect',
+                  )}
+                  required
+                  disabled={uploading}
+                />
               </label>
               <p>
                 {tr('Maksimum', 'Maximum')}{' '}

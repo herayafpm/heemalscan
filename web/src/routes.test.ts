@@ -31,6 +31,7 @@ test('resolvePage memetakan setiap rute ke halaman yang benar', () => {
   assert.equal(resolvePage('/server'), 'agents')
   assert.equal(resolvePage('/pekerjaan'), 'jobs')
   assert.equal(resolvePage('/target'), 'targets')
+  assert.equal(resolvePage('/git'), 'git')
   assert.equal(resolvePage('/unggah'), 'uploads')
   assert.equal(resolvePage('/karantina'), 'quarantine')
   assert.equal(resolvePage('/temuan'), 'findings')

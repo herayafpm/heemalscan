@@ -196,6 +196,10 @@ export default function UpdatesPage() {
                   name="package"
                   type="file"
                   accept=".hsupdate,application/octet-stream"
+                  placeholder={tr(
+                    'Pilih berkas .hsupdate',
+                    'Choose .hsupdate file',
+                  )}
                   required
                 />
               </label>

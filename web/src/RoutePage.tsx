@@ -8,6 +8,7 @@ const SettingsPage = lazy(() => import('./SettingsPage'))
 const AgentsPage = lazy(() => import('./AgentsPage'))
 const JobsPage = lazy(() => import('./JobsPage'))
 const TargetsPage = lazy(() => import('./TargetsPage'))
+const GitReposPage = lazy(() => import('./GitReposPage'))
 const UploadsPage = lazy(() => import('./UploadsPage'))
 const QuarantinePage = lazy(() => import('./QuarantinePage'))
 const FindingsPage = lazy(() => import('./FindingsPage'))
@@ -35,6 +36,8 @@ function RouteContent({ page }: { page: Page }) {
       return <JobsPage />
     case 'targets':
       return <TargetsPage />
+    case 'git':
+      return <GitReposPage />
     case 'uploads':
       return <UploadsPage />
     case 'quarantine':

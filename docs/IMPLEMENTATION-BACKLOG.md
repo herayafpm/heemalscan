@@ -330,7 +330,7 @@ Status selesai. Admin mengatur saluran webhook HTTPS bertanda tangan HMAC-SHA256
 
 ## Di luar gate MVP
 
-Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, distribusi Linux di luar Ubuntu 26.04/Debian 13, integrasi repositori Git dan riwayat commit, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan. Rancangan keamanan integrasi repositori Git tersedia di [GIT-INTEGRATION.md](GIT-INTEGRATION.md); implementasinya belum dimulai.
+Analisis AST/aliran data mendalam, parser bahasa tambahan, semua format lockfile, analisis umum filesystem gabungan, advisori paket OS image untuk distro lain, scan container yang sedang berjalan, audit OS penuh, website aktif, multi-tenant SaaS, distribusi Linux di luar Ubuntu 26.04/Debian 13, integrasi repositori Git dan riwayat commit, SSO, billing, dan remediasi otomatis menjadi backlog lanjutan. Rancangan keamanan dan tahap 1 integrasi repositori Git (kredensial terenkripsi, validasi URL, allowlist host, API, dan UI `/git`) tersedia di [GIT-INTEGRATION.md](GIT-INTEGRATION.md); clone dan pemindaian riwayat commit belum diimplementasikan.
 
 ## Checklist sebelum kode fitur pertama
 

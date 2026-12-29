@@ -2,23 +2,25 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-29
 
 ### English
 
 - Added SBOM validation against upstream CycloneDX 1.5 and SPDX 2.3 JSON schemas (`npm run sbom:validate`) and Go module license detection from local module caches.
-- Added reproducible test scripts for RPM container install/uninstall, Fedora VM RPM lifecycle, fresh-VM APT upgrade, and ARM64 QEMU smoke; added a native ARM64 CI job on `ubuntu-26.04-arm` and an RPM container check in the release gate.
-- Added an encrypted signing-key backup script and a key backup/rotation/emergency runbook.
-- Added a security RFC for Git repository and commit-history integration (not implemented yet).
-- Documented the Fedora 43 VM lifecycle validation under SELinux enforcing.
+- Added reproducible test scripts for `.deb` and RPM container install/verify/purge, Fedora VM RPM lifecycle, fresh-VM APT upgrade, and ARM64 QEMU smoke; added a native ARM64 CI job on `ubuntu-26.04-arm` running ARM64 `.deb`/`.rpm` container checks and the HS026 security suite, plus an RPM container check in the release gate.
+- Added stage 1 of Git repository integration: migration `0022_git_repositories.sql`, AES-256-GCM encrypted credentials derived from the installation key, HTTPS/SSH URL validation with per-agent host allowlists, admin credential/repository/allowlist APIs, audit events, and a bilingual `/git` dashboard page. Clone and commit-history scanning remain planned.
+- Added an encrypted signing-key backup script, a backup verification script, and a key backup/rotation/emergency runbook.
+- Documented the Fedora 43 VM lifecycle validation under SELinux enforcing and the additional hash-source/false-positive evaluation.
+- Recaptured dashboard, HTTPS login, and mobile screenshots for the project page and added placeholders to all text-like form inputs, with a larger login card.
 
 ### Bahasa Indonesia
 
 - Menambahkan validasi SBOM terhadap skema JSON resmi CycloneDX 1.5 dan SPDX 2.3 (`npm run sbom:validate`) serta deteksi lisensi modul Go dari cache modul lokal.
-- Menambahkan skrip uji reproducible untuk instalasi/uninstall RPM di container, lifecycle RPM VM Fedora, upgrade APT VM baru, dan smoke ARM64 QEMU; menambahkan job CI ARM64 native pada `ubuntu-26.04-arm` serta pemeriksaan container RPM di release gate.
-- Menambahkan skrip backup kunci penandatanganan terenkripsi serta runbook backup/rotasi/darurat kunci.
-- Menambahkan RFC keamanan untuk integrasi repositori Git dan riwayat commit (belum diimplementasikan).
-- Mendokumentasikan validasi lifecycle VM Fedora 43 dengan SELinux enforcing.
+- Menambahkan skrip uji reproducible untuk instalasi/verifikasi/purge `.deb` dan RPM di container, lifecycle RPM VM Fedora, upgrade APT VM baru, dan smoke ARM64 QEMU; menambahkan job CI ARM64 native pada `ubuntu-26.04-arm` yang menjalankan pemeriksaan container `.deb`/`.rpm` ARM64 dan suite keamanan HS026, serta pemeriksaan container RPM di release gate.
+- Menambahkan tahap 1 integrasi repositori Git: migrasi `0022_git_repositories.sql`, kredensial terenkripsi AES-256-GCM dengan subkey turunan kunci instalasi, validasi URL HTTPS/SSH dengan allowlist host per agent, API kredensial/repositori/allowlist khusus admin, audit, dan halaman dasbor `/git` dwibahasa. Clone dan pemindaian riwayat commit tetap direncanakan.
+- Menambahkan skrip backup kunci penandatanganan terenkripsi, skrip verifikasi backup, dan runbook backup/rotasi/darurat kunci.
+- Mendokumentasikan validasi lifecycle VM Fedora 43 dengan SELinux enforcing serta evaluasi sumber hash tambahan/umpan balik false positive.
+- Mengambil ulang screenshot dasbor, login HTTPS, dan mobile untuk halaman proyek serta menambahkan placeholder pada semua input formulir berbasis teks dengan kartu login yang lebih besar.
 
 ## [0.3.2] - 2026-12-28
 

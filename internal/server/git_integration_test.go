@@ -80,6 +80,12 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 	if rotated.Last4 != "3210" || rotated.RotatedAt == nil {
 		t.Fatalf("rotated credential = %+v", rotated)
 	}
+	for range 19 {
+		admin.call("POST", "/api/v1/git/credentials/"+credential.ID+"/rotate",
+			map[string]string{"secret": "bad"}, csrf, 400)
+	}
+	admin.call("POST", "/api/v1/git/credentials/"+credential.ID+"/rotate",
+		map[string]string{"secret": "ghp_rotated_9876543210"}, csrf, 429)
 	admin.call("POST", "/api/v1/git/repositories", map[string]any{
 		"agent_id": agentID, "name": "invalid", "url": "http://github.com/owner/repo.git",
 	}, "", 403)

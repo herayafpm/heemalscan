@@ -5,7 +5,7 @@ import { createValidators, validateDocument } from './validate-sbom.mjs'
 
 test('built CycloneDX and SPDX documents match upstream JSON schemas', () => {
   const { cdx, spdx } = buildDocuments({
-    version: '0.4.1',
+    version: '0.4.2',
     timestamp: '2026-12-28T00:00:00Z',
     commit: 'deadbeef',
     goModules: [
@@ -20,8 +20,8 @@ test('built CycloneDX and SPDX documents match upstream JSON schemas', () => {
     npmPackages: [
       {
         name: '@heemalscan/web',
-        version: '0.4.1',
-        resolved: 'https://registry.npmjs.org/@heemalscan/web/-/web-0.4.1.tgz',
+        version: '0.4.2',
+        resolved: 'https://registry.npmjs.org/@heemalscan/web/-/web-0.4.2.tgz',
         hashes: [
           {
             alg: 'SHA-512',

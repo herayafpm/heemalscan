@@ -180,7 +180,8 @@ bash tests/packaging/arm64-qemu-smoke.sh
 
 CI runs `arm64-qemu-smoke.sh` inside the `build-and-test` job and also has a native
 `arm64` job on `ubuntu-26.04-arm` that runs `npm run check`, Go race tests, arm64
-packaging, and the HS026 security suite. `rpm-container.sh`, `rpm-vm-run.sh`, and
+packaging, ARM64 `.deb`/`.rpm` container checks, the native `lifecycle.sh` package
+lifecycle, and the HS026 security suite. `rpm-container.sh`, `rpm-vm-run.sh`, and
 `apt-upgrade-vm.sh` remain manual release checks because they need Docker or KVM and
 a published target version; the Fedora 43 VM lifecycle was used for the recorded
 post-0.4.1 validation.
@@ -195,7 +196,8 @@ upgrade steps are in [INSTALLATION.md](../docs/en/INSTALLATION.md#run-package-te
 Helper di atas mencakup `deb-container.sh`, `rpm-container.sh`,
 `rpm-vm-run.sh`, `apt-upgrade-vm.sh`, dan `arm64-qemu-smoke.sh`. CI menjalankan smoke test ARM64
 QEMU di job `build-and-test` dan job native `arm64` pada `ubuntu-26.04-arm` untuk
-`npm run check`, uji race Go, packaging arm64, dan suite keamanan HS026. Tiga
+`npm run check`, uji race Go, packaging arm64, verifikasi container `.deb`/`.rpm`
+ARM64, lifecycle paket native `lifecycle.sh`, dan suite keamanan HS026. Tiga
 skrip pertama tetap menjadi pemeriksaan rilis manual karena membutuhkan Docker
 atau KVM serta versi target yang sudah dipublikasikan; lifecycle VM Fedora 43
 dipakai pada validasi pasca-0.4.1.

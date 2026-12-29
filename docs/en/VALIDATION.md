@@ -638,3 +638,11 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - Release `v0.4.3` (commit `2a82dce`): `Release assets` (`52455346183`, 9m29s) attached 24 assets; `Release gate Ubuntu 26.04` (`52455346542`, 7m0s), `Foundation checks` on `main` (`52455334837`) and `Foundation checks` on the tag (`52455346563`, 6m20s) passed. Local verification: checksums 22 files OK, `cosign verify-blob` returned `Verified OK`, `gh attestation verify` passed, catalog `2026.12.29`/serial `20261229` (payload `dc39afdb...`) passed `verify` with engine `0.4.3`, and `0.4.3` SBOMs passed schema validation.
 - The scheduled daily `Aprensec catalog refresh` workflow ran and published the new `2026.12.29` catalog.
 - Release announcement: Discussions #48 (`https://github.com/herayafpm/heemalscan/discussions/48`). Git integration stage 2 and new external hash sources remain not implemented.
+
+## Release 0.4.4 validation 29 December 2026
+
+- The new frontend test `web/src/forms.test.ts` verifies that every non-checkbox `<input>` and `<textarea>` has a placeholder; `npm run test --workspace @heemalscan/web` passed 14 tests.
+- Native ARM64 CI now installs and purges `.deb` packages in both Ubuntu 26.04 and Debian 13 containers (in addition to `.rpm` aarch64 and native `lifecycle.sh`); PR #50 passed `Foundation checks` (push `52471827155`: build-and-test 6m7s, database 1m25s, arm64 7m14s; PR `52471835401`: 4m52s, 1m21s, 6m37s) and CodeQL (Go 2m10s, JS 1m1s).
+- The landing page now includes the `/git` screenshot; the 1280x640 social preview was refreshed with the current dashboard, Fedora 43/Rocky 10 badges, and `0.4.4` branding.
+- Release `v0.4.4` (commit `02b6793`): `Release assets` (`52472957357`, 4m41s) attached 24 assets; `Release gate Ubuntu 26.04` (`52472957999`, 7m0s), `Foundation checks` on the tag (`52472958000`, 6m39s), and CodeQL on `main` (`52472942177`, 2m9s) passed. Local verification: checksums 22 files OK, `cosign verify-blob` returned `Verified OK`, `gh attestation verify` passed, catalog `2026.12.29`/serial `20261229` passed `verify` with engine `0.4.4`, and `0.4.4` SBOMs passed CycloneDX 1.5/SPDX 2.3 schema validation.
+- Release announcement: Discussions #51 (`https://github.com/herayafpm/heemalscan/discussions/51`). Git integration stage 2 and new external hash sources remain not implemented.

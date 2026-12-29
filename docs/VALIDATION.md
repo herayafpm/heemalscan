@@ -638,3 +638,11 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Rilis `v0.4.3` (commit `2a82dce`): `Release assets` (`52455346183`, 9m29s) melampirkan 24 aset; `Release gate Ubuntu 26.04` (`52455346542`, 7m0s), `Foundation checks` `main` (`52455334837`) dan `Foundation checks` tag (`52455346563`, 6m20s) lulus. Verifikasi lokal: checksum 22 berkas OK, `cosign verify-blob` `Verified OK`, `gh attestation verify` lulus, katalog `2026.12.29`/serial `20261229` (payload `dc39afdb...`) lulus `verify` dengan engine `0.4.3`, SBOM `0.4.3` lolos validasi skema.
 - Workflow harian `Aprensec catalog refresh` terjadwal berjalan dan menerbitkan katalog baru `2026.12.29`.
 - Pengumuman rilis: Discussions #48 (`https://github.com/herayafpm/heemalscan/discussions/48`). Tahap 2 integrasi Git dan sumber hash eksternal baru masih belum diimplementasikan.
+
+## Validasi rilis 0.4.4 29 Desember 2026
+
+- Uji frontend baru `web/src/forms.test.ts` memverifikasi semua `<input>` dan `<textarea>` non-checkbox memiliki placeholder; `npm run test --workspace @heemalscan/web` lulus 14 uji.
+- CI ARM64 native kini memasang dan purge `.deb` di container Ubuntu 26.04 dan Debian 13 (selain `.rpm` aarch64 dan `lifecycle.sh` native); PR #50 lulus `Foundation checks` (push `52471827155`: build-and-test 6m7s, database 1m25s, arm64 7m14s; PR `52471835401`: 4m52s, 1m21s, 6m37s) dan CodeQL (Go 2m10s, JS 1m1s).
+- Landing page menambahkan screenshot `/git`; social preview 1280×640 diperbarui dengan dasbor terbaru, badge Fedora 43/Rocky 10, dan versi `0.4.4`.
+- Rilis `v0.4.4` (commit `02b6793`): `Release assets` (`52472957357`, 4m41s) melampirkan 24 aset; `Release gate Ubuntu 26.04` (`52472957999`, 7m0s), `Foundation checks` tag (`52472958000`, 6m39s), dan CodeQL `main` (`52472942177`, 2m9s) lulus. Verifikasi lokal: checksum 22 berkas OK, `cosign verify-blob` `Verified OK`, `gh attestation verify` lulus, katalog `2026.12.29`/serial `20261229` lulus `verify` dengan engine `0.4.4`, dan SBOM `0.4.4` lolos validasi skema CycloneDX 1.5/SPDX 2.3.
+- Pengumuman rilis: Discussions #51 (`https://github.com/herayafpm/heemalscan/discussions/51`). Tahap 2 integrasi Git dan sumber hash eksternal baru tetap belum diimplementasikan.

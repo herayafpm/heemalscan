@@ -620,3 +620,12 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - A Rocky Linux 10 VM (kernel `6.12.0-264.16.1.el10_3`, SELinux `Enforcing`) passed RPM installation, preflight, local TLS, and service startup, but the upload worker remained active beyond the test timeout (120 seconds) and the job returned to the queue after its lease expired; the Rocky VM lifecycle is not yet marked passed. Installation/verification/uninstallation of `0.4.1` RPMs in a Rocky Linux 10 container passed. The Fedora Cloud 43 VM remains the full RPM VM lifecycle evidence.
 - A `/git` page screenshot was added at `docs/images/git.png` and linked from `docs/GIT-INTEGRATION.md` and the English version. Git integration stage 2 (isolated clone and tree/history scanning) is not implemented yet.
 - Release announcement created in Discussions #42: `https://github.com/herayafpm/heemalscan/discussions/42`.
+
+## Release 0.4.2 validation 29 December 2026
+
+- Per-IP rate limiting of 20 requests per 5 minutes per action was added to Git credential, repository, and allowlist mutations; HTTP integration test `TestGitReposOverHTTPSWithPostgres` now also verifies the `429` response.
+- PR #44 passed `Foundation checks` (push `52445903243`: build-and-test 5m59s, database 1m32s, arm64 4m45s; PR `52445910302`: 4m1s, 1m27s, 5m54s) and CodeQL (Go 1m51s, JS 1m5s).
+- Release `v0.4.2` (commit `e9ae03a`): `Release assets` (`52446746314`, 5m8s) attached 24 assets; `Release gate Ubuntu 26.04` (`52446746569`, 5m48s) and `Foundation checks` on `main` (`52446734493`, 6m16s) passed. Local verification: checksums 22 files OK, `cosign verify-blob` returned `Verified OK`, `gh attestation verify` passed, catalog `2026.12.28` passed `verify` with engine `0.4.2`, and `0.4.2` SBOMs passed CycloneDX 1.5/SPDX 2.3 schema validation.
+- Rocky Linux 10 VM diagnosis: manual `/usr/libexec/heemalscan-server/worker --inspect-upload` hung until a 10-second timeout with high system time on kernel `6.12.0-264.16.1.el10_3`, although `--check-host` passed; the Rocky VM lifecycle remains not passed. RPM install/uninstall in the Rocky Linux 10 container still passed.
+- Additional hash-source evaluation was re-checked: no new feed met the license/redistribution criteria, so no new parser was added. Git integration stage 2 (isolated clone/commit history) is not implemented yet.
+- Release announcement: Discussions #45 (`https://github.com/herayafpm/heemalscan/discussions/45`).

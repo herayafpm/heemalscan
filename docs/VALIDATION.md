@@ -620,3 +620,12 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - VM Rocky Linux 10 (kernel `6.12.0-264.16.1.el10_3`, SELinux `Enforcing`) berhasil melewati instalasi RPM, preflight, TLS lokal, dan startup service, tetapi upload worker tetap berjalan melewati batas waktu uji (120 detik) dan job dikembalikan ke antrean setelah lease habis; lifecycle VM Rocky belum dinyatakan lulus. Instalasi/verifikasi/uninstall RPM rilis `0.4.1` di container Rocky Linux 10 tetap lulus. VM Fedora Cloud 43 tetap menjadi bukti lifecycle RPM VM penuh.
 - Screenshot halaman `/git` ditambahkan di `docs/images/git.png` dan ditautkan dari `docs/GIT-INTEGRATION.md` serta versi Inggris. Tahap 2 integrasi Git (clone terisolasi dan pemindaian pohon/riwayat commit) belum diimplementasikan.
 - Pengumuman rilis dibuat di Discussions #42: `https://github.com/herayafpm/heemalscan/discussions/42`.
+
+## Validasi rilis 0.4.2 29 Desember 2026
+
+- Rate limit 20 permintaan per 5 menit per IP per aksi ditambahkan pada mutasi kredensial, repositori, dan allowlist Git; uji integrasi HTTP `TestGitReposOverHTTPSWithPostgres` kini juga memverifikasi respons `429`.
+- PR #44 lulus `Foundation checks` (push `52445903243`: build-and-test 5m59s, database 1m32s, arm64 4m45s; PR `52445910302`: 4m1s, 1m27s, 5m54s) dan CodeQL (Go 1m51s, JS 1m5s).
+- Rilis `v0.4.2` (commit `e9ae03a`): `Release assets` (`52446746314`, 5m8s) melampirkan 24 aset; `Release gate Ubuntu 26.04` (`52446746569`, 5m48s) dan `Foundation checks` `main` (`52446734493`, 6m16s) lulus. Verifikasi lokal: checksum 22 berkas OK, `cosign verify-blob` `Verified OK`, `gh attestation verify` lulus, katalog `2026.12.28` lulus `verify` dengan engine `0.4.2`, dan SBOM `0.4.2` lolos validasi skema CycloneDX 1.5/SPDX 2.3.
+- Diagnosis VM Rocky Linux 10: worker manual `/usr/libexec/heemalscan-server/worker --inspect-upload` menggantung hingga timeout 10 detik dengan waktu sistem tinggi pada kernel `6.12.0-264.16.1.el10_3`, meskipun `--check-host` lulus; lifecycle VM Rocky tetap belum lulus. Instalasi/uninstall RPM di container Rocky 10 tetap lulus.
+- Evaluasi sumber hash tambahan ditinjau ulang: tidak ada feed baru yang lolos kriteria lisensi/redistribusi, sehingga tidak ada parser baru. Tahap 2 integrasi Git (clone terisolasi/riwayat commit) belum diimplementasikan.
+- Pengumuman rilis: Discussions #45 (`https://github.com/herayafpm/heemalscan/discussions/45`).

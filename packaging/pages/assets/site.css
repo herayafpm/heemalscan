@@ -905,6 +905,12 @@ svg {
   object-position: top center;
 }
 
+.shot-git .shot-button img {
+  height: 360px;
+  max-height: 360px;
+  object-position: top;
+}
+
 .shot-crop img {
   height: 320px;
   object-fit: cover;

@@ -4,7 +4,6 @@ package workerbox
 
 import (
 	"runtime"
-	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -29,8 +28,12 @@ func CheckHost() error {
 	return nil
 }
 
-// Enter applies restrictions to every OS thread before accepting target input.
+// Enter applies restrictions to every OS thread through seccomp TSYNC and pins
+// the inspecting goroutine to a Landlock-restricted thread. Landlock domains are
+// per-thread; broadcasting landlock_restrict_self through AllThreadsSyscall makes
+// SCOPED_SIGNAL block the runtime's own thread signals on older ABI 6 kernels.
 func Enter(root int) error {
+	runtime.LockOSThread()
 	if err := CheckHost(); err != nil {
 		return err
 	}
@@ -59,10 +62,10 @@ func Enter(root int) error {
 			return ErrUnavailable
 		}
 	}
-	if _, _, errno := syscall.AllThreadsSyscall6(unix.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0, 0); errno != 0 {
+	if _, _, errno := unix.Syscall6(unix.SYS_PRCTL, unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0, 0); errno != 0 {
 		return ErrUnavailable
 	}
-	if _, _, errno := syscall.AllThreadsSyscall(unix.SYS_LANDLOCK_RESTRICT_SELF, fd, 0, 0); errno != 0 {
+	if _, _, errno := unix.Syscall(unix.SYS_LANDLOCK_RESTRICT_SELF, fd, 0, 0); errno != 0 {
 		return ErrUnavailable
 	}
 	return blockOutsideOperations()

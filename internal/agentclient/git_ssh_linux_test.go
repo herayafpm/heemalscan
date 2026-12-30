@@ -21,7 +21,7 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-func startGitSSHFixture(t *testing.T, fixture gitTestRepo) (string, string) {
+func startGitSSHFixture(t *testing.T, fixture gitTestRepo) (string, string, string) {
 	t.Helper()
 	_, hostPrivate, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
@@ -135,7 +135,7 @@ func startGitSSHFixture(t *testing.T, fixture gitTestRepo) (string, string) {
 		t.Fatal(err)
 	}
 	t.Setenv("HEEMALSCAN_GIT_KNOWN_HOSTS", knownHosts)
-	return fmt.Sprintf("ssh://git@%s:%d/repo.git", host, address.Port), clientSecret
+	return fmt.Sprintf("ssh://git@%s:%d/repo.git", host, address.Port), clientSecret, line + "\n"
 }
 
 func TestCloneGitRepositorySSH(t *testing.T) {
@@ -143,10 +143,12 @@ func TestCloneGitRepositorySSH(t *testing.T) {
 		t.Skip("OpenSSH client unavailable")
 	}
 	fixture := buildGitTestRepo(t)
-	url, secret := startGitSSHFixture(t, fixture)
+	url, secret, knownHosts := startGitSSHFixture(t, fixture)
+	t.Setenv("HEEMALSCAN_GIT_KNOWN_HOSTS", "")
 	scanner := &Scanner{}
 	checkout, commit, cleanup, err := scanner.cloneGitRepository(context.Background(), agentlink.GitScanLease{
-		URL: url, Ref: "main", CredentialKind: "ssh_key", Secret: secret, AllowPrivate: true,
+		URL: url, Ref: "main", CredentialKind: "ssh_key", Secret: secret,
+		KnownHosts: knownHosts, AllowPrivate: true,
 	})
 	if err != nil {
 		t.Fatal(err)

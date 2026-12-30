@@ -61,6 +61,12 @@ func runGitScan(ctx context.Context, spool *Spool, state State, scanner *Scanner
 	status, err = exchange(reportCtx, state.Server, http.MethodPost,
 		"/agent/v1/git/scans/"+lease.ScanID+"/result", client, report, nil)
 	if err != nil {
+		var response HTTPError
+		if errors.As(err, &response) && response.Status == http.StatusConflict {
+			// The scan was canceled or the lease was superseded; there is
+			// nothing further to report for this attempt.
+			return nil
+		}
 		return err
 	}
 	if status != http.StatusNoContent {
@@ -209,16 +215,25 @@ func (s *Scanner) cloneGitRepository(ctx context.Context, lease agentlink.GitSca
 			cleanup()
 			return "", "", nil, errors.New("kunci SSH Git tidak tersedia")
 		}
-		knownHosts := os.Getenv("HEEMALSCAN_GIT_KNOWN_HOSTS")
-		info, statErr := os.Stat(knownHosts)
-		if knownHosts == "" || statErr != nil || !info.Mode().IsRegular() {
-			cleanup()
-			return "", "", nil, errors.New("known_hosts SSH agent belum dikonfigurasi")
-		}
 		keyPath := filepath.Join(secretDir, "id_key")
 		if err := writePrivateFile(keyPath, lease.Secret, 0600); err != nil {
 			cleanup()
 			return "", "", nil, err
+		}
+		knownHosts := ""
+		if lease.KnownHosts != "" {
+			knownHosts = filepath.Join(secretDir, "known_hosts")
+			if err := writePrivateFile(knownHosts, lease.KnownHosts, 0600); err != nil {
+				cleanup()
+				return "", "", nil, err
+			}
+		} else {
+			knownHosts = os.Getenv("HEEMALSCAN_GIT_KNOWN_HOSTS")
+			info, statErr := os.Stat(knownHosts)
+			if knownHosts == "" || statErr != nil || !info.Mode().IsRegular() {
+				cleanup()
+				return "", "", nil, errors.New("known_hosts SSH agent belum dikonfigurasi")
+			}
 		}
 		command := "ssh -i " + shellQuote(keyPath) +
 			" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes" +

@@ -2,6 +2,28 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.7.0] - 2026-12-30
+
+### English
+
+- Git operations: added `POST .../scans/{scanId}/cancel` (queued/running, cancel-safe agent report handling), `POST .../scans/{scanId}/retry` (terminal scans re-queued with the same ref/history mode), paginated/filtered scan lists (`limit`, `offset`, `status`, `include_history`) and finding queries (`limit`, `offset`, `severity`, `category`, `commit_sha`), with UI status/severity filters, pagination, and cancel/retry controls.
+- Notifications: completed/partial Git scans with medium+ findings emit a `finding.detected` summary to `finding` channels (aggregated per scan); failed/partial scans continue to emit `git.scan_failed`. Migration `0025_git_operations_2.sql`.
+- SSH host verification: admins can store per-agent `known_hosts` through `GET/PUT /api/v1/git/agents/{agentId}/known-hosts` and the `/git` UI; the server delivers it inside the mTLS scan lease (env `HEEMALSCAN_GIT_KNOWN_HOSTS` remains the fallback).
+- Cross-scan cache: agent SQLite schema v10 adds `git_blob_cache` keyed by Git blob OID, extension, rules hash, signature catalog version/count, and build version (capped at 10,000 entries, invalidated on rule/signature/build changes).
+- Webhooks: GitHub, GitLab (`X-Gitlab-Token`), Bitbucket (`X-Hub-Signature`), and generic providers are supported; delivery IDs (`X-GitHub-Delivery`, `X-Gitlab-Event-UUID`, `X-Request-UUID`, `X-HeemalScan-Delivery`) provide replay protection (`replay: true`), optional `X-HeemalScan-Timestamp` is checked within ±5 minutes, and webhook delivery IDs are pruned by retention.
+- Packaged VM validation: `tests/packaging/runtime.py` with `HEEMALSCAN_TEST_GIT=1` starts local HTTPS and SSH Git servers in a disposable VM, creates a synthetic malicious multi-commit repository, configures allowlist/known_hosts through the dashboard, scans history and a commit SHA, tests a signed GitHub webhook plus replay, and verifies hooks/submodules/symlink escapes are not executed. `vm-run.sh` forwards `HEEMALSCAN_TEST_GIT=1`.
+- Refreshed the `/git` dashboard screenshot in docs and the landing page.
+
+### Bahasa Indonesia
+
+- Operasional Git: menambahkan `POST .../scans/{scanId}/cancel` (queued/running, laporan agent setelah cancel ditangani aman), `POST .../scans/{scanId}/retry` (scan terminal diantrikan ulang dengan ref/mode sama), daftar scan berpaginasi/filter (`limit`, `offset`, `status`, `include_history`) dan query temuan (`limit`, `offset`, `severity`, `category`, `commit_sha`), lengkap dengan filter status/severity, paginasi, serta tombol batal/ulangi di UI.
+- Notifikasi: scan Git selesai/parsial dengan temuan medium+ mengirim ringkasan `finding.detected` ke saluran `finding` (digabung per scan); scan gagal/parsial tetap mengirim `git.scan_failed`. Migrasi `0025_git_operations_2.sql`.
+- Verifikasi host SSH: admin dapat menyimpan `known_hosts` per agent lewat `GET/PUT /api/v1/git/agents/{agentId}/known-hosts` dan UI `/git`; pusat mengirimkannya di lease scan mTLS (env `HEEMALSCAN_GIT_KNOWN_HOSTS` tetap menjadi fallback).
+- Cache lintas scan: skema SQLite agent v10 menambah `git_blob_cache` dengan kunci OID blob Git, ekstensi, hash aturan, versi/jumlah katalog signature, dan versi build (maksimal 10.000 entri, tidak berlaku saat aturan/signature/build berubah).
+- Webhook: mendukung GitHub, GitLab (`X-Gitlab-Token`), Bitbucket (`X-Hub-Signature`), dan generik; ID pengiriman (`X-GitHub-Delivery`, `X-Gitlab-Event-UUID`, `X-Request-UUID`, `X-HeemalScan-Delivery`) memberi perlindungan replay (`replay: true`), `X-HeemalScan-Timestamp` opsional divalidasi ±5 menit, dan ID delivery dibersihkan retensi.
+- Validasi VM paket penuh: `tests/packaging/runtime.py` dengan `HEEMALSCAN_TEST_GIT=1` menjalankan server Git HTTPS dan SSH lokal di VM disposable, membuat repositori jahat multi-commit sintetis, mengatur allowlist/known_hosts lewat dasbor, memindai riwayat dan commit SHA, menguji webhook GitHub bertanda tangan beserta replay, serta memverifikasi hook/submodule/symlink tidak dieksekusi. `vm-run.sh` meneruskan `HEEMALSCAN_TEST_GIT=1`.
+- Screenshot dasbor `/git` di dokumentasi dan landing page diperbarui.
+
 ## [0.6.0] - 2026-12-30
 
 ### English

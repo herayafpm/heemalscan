@@ -178,6 +178,11 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 		($1,'queued','queued',NULL,clock_timestamp()-interval '60 days')`, retentionRepo); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := db.Exec(ctx, `INSERT INTO heemalscan.git_webhook_deliveries(repository_id,delivery_id,received_at) VALUES
+		($1,'old-delivery',clock_timestamp()-interval '60 days'),
+		($1,'recent-delivery',clock_timestamp())`, retentionRepo); err != nil {
+		t.Fatal(err)
+	}
 	if err := retention.New(db, &backend).Prune(ctx); err != nil {
 		t.Fatalf("second retention prune failed: %v", err)
 	}
@@ -212,6 +217,17 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	}
 	if oldGit != 0 || recentGit != 1 || queuedGit != 1 {
 		t.Fatalf("git scan retention = %d old, %d recent, %d queued; want 0, 1, 1", oldGit, recentGit, queuedGit)
+	}
+	var oldDelivery, recentDelivery int
+	if err := db.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE delivery_id='old-delivery'),
+		count(*) FILTER (WHERE delivery_id='recent-delivery')
+		FROM heemalscan.git_webhook_deliveries WHERE repository_id=$1`, retentionRepo).
+		Scan(&oldDelivery, &recentDelivery); err != nil {
+		t.Fatal(err)
+	}
+	if oldDelivery != 0 || recentDelivery != 1 {
+		t.Fatalf("git webhook delivery retention = %d old, %d recent; want 0, 1", oldDelivery, recentDelivery)
 	}
 	agentPath := "agent?id=" + agentID
 	targetPath := "target?id=" + targetID

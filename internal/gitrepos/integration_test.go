@@ -234,25 +234,52 @@ func TestGitReposWithPostgres(t *testing.T) {
 	mac := hmac.New(sha256.New, []byte(webhook.Secret))
 	mac.Write(body)
 	signature := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-	if _, err := service.HandleWebhook(ctx, publicRepo.ID, "sha256="+strings.Repeat("0", 64), body, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrUnauthorized) {
+	webhookRequest := WebhookRequest{Event: "push", Body: body, GitHubSignature: signature, DeliveryID: "delivery-1"}
+	wrongRequest := webhookRequest
+	wrongRequest.GitHubSignature = "sha256=" + strings.Repeat("0", 64)
+	if _, err := service.HandleWebhook(ctx, publicRepo.ID, wrongRequest, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrUnauthorized) {
 		t.Fatalf("HandleWebhook(wrong signature) error = %v, want ErrUnauthorized", err)
 	}
-	first, err := service.HandleWebhook(ctx, publicRepo.ID, signature, body, "00000000-0000-4000-8000-000000000001")
+	first, err := service.HandleWebhook(ctx, publicRepo.ID, webhookRequest, "00000000-0000-4000-8000-000000000001")
 	if err != nil || !first.Queued || first.Duplicate || first.Ref != "main" || first.ScanID == "" {
 		t.Fatalf("HandleWebhook = %+v, %v", first, err)
 	}
-	duplicate, err := service.HandleWebhook(ctx, publicRepo.ID, signature, body, "00000000-0000-4000-8000-000000000001")
+	replay, err := service.HandleWebhook(ctx, publicRepo.ID, webhookRequest, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !replay.Replay || replay.Queued || replay.ScanID != "" {
+		t.Fatalf("HandleWebhook(replay) = %+v, %v", replay, err)
+	}
+	duplicateRequest := webhookRequest
+	duplicateRequest.DeliveryID = "delivery-2"
+	duplicate, err := service.HandleWebhook(ctx, publicRepo.ID, duplicateRequest, "00000000-0000-4000-8000-000000000001")
 	if err != nil || !duplicate.Duplicate || duplicate.Queued || duplicate.ScanID != first.ScanID {
 		t.Fatalf("HandleWebhook(duplicate) = %+v, %v", duplicate, err)
 	}
 	ignoredBody := []byte(`{"action":"closed","pull_request":{"head":{"ref":"feature/x"}}}`)
 	mac = hmac.New(sha256.New, []byte(webhook.Secret))
 	mac.Write(ignoredBody)
-	ignored, err := service.HandleWebhook(ctx, publicRepo.ID,
-		"sha256="+hex.EncodeToString(mac.Sum(nil)), ignoredBody, "00000000-0000-4000-8000-000000000001")
+	ignoredRequest := WebhookRequest{Event: "pull_request", Body: ignoredBody,
+		DeliveryID: "delivery-3", GitHubSignature: "sha256=" + hex.EncodeToString(mac.Sum(nil))}
+	ignored, err := service.HandleWebhook(ctx, publicRepo.ID, ignoredRequest, "00000000-0000-4000-8000-000000000001")
 	if err != nil || !ignored.Ignored || ignored.Queued {
 		t.Fatalf("HandleWebhook(ignored action) = %+v, %v", ignored, err)
 	}
+	// GitLab token and Bitbucket signature formats, including replay protection.
+	gitlabRequest := WebhookRequest{Event: "Merge Request Hook", GitLabToken: webhook.Secret,
+		DeliveryID: "delivery-gitlab-1", Body: []byte(`{"object_kind":"merge_request","object_attributes":{"source_branch":"feature/gl","action":"open"}}`)}
+	gitlabResult, err := service.HandleWebhook(ctx, publicRepo.ID, gitlabRequest, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !gitlabResult.Queued || gitlabResult.Ref != "feature/gl" {
+		t.Fatalf("HandleWebhook(gitlab) = %+v, %v", gitlabResult, err)
+	}
+	bitbucketBody := []byte(`{"push":{"changes":[{"new":{"name":"feature/bb","type":"branch"}}]}}`)
+	mac = hmac.New(sha256.New, []byte(webhook.Secret))
+	mac.Write(bitbucketBody)
+	bitbucketRequest := WebhookRequest{Event: "repo:push", BitbucketSignature: "sha256=" + hex.EncodeToString(mac.Sum(nil)),
+		DeliveryID: "delivery-bb-1", Body: bitbucketBody}
+	bitbucketResult, err := service.HandleWebhook(ctx, publicRepo.ID, bitbucketRequest, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !bitbucketResult.Queued || bitbucketResult.Ref != "feature/bb" {
+		t.Fatalf("HandleWebhook(bitbucket) = %+v, %v", bitbucketResult, err)
+	}
+	// Claim and complete the GitHub webhook scan, then retry it.
 	webhookLease, err := service.ClaimScan(ctx, agentID)
 	if err != nil || webhookLease.ScanID != first.ScanID || webhookLease.IncludeHistory || webhookLease.Ref != "main" {
 		t.Fatalf("ClaimScan(webhook) = %+v, %v", webhookLease, err)
@@ -263,10 +290,52 @@ func TestGitReposWithPostgres(t *testing.T) {
 	}, "00000000-0000-4000-8000-000000000001"); err != nil {
 		t.Fatal(err)
 	}
+	retried, err := service.RetryScan(ctx, actor, publicRepo.ID, first.ScanID, "00000000-0000-4000-8000-000000000001")
+	if err != nil || retried.Status != "queued" || retried.Ref != "main" || retried.ID == first.ScanID {
+		t.Fatalf("RetryScan = %+v, %v", retried, err)
+	}
+	canceled, err := service.CancelScan(ctx, actor, publicRepo.ID, retried.ID, "00000000-0000-4000-8000-000000000001")
+	if err != nil || canceled.Status != "canceled" || canceled.FinishedAt == nil {
+		t.Fatalf("CancelScan = %+v, %v", canceled, err)
+	}
+	if _, err := service.CancelScan(ctx, actor, publicRepo.ID, retried.ID, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("CancelScan(canceled) error = %v, want ErrConflict", err)
+	}
+	filtered, err := service.ListScansQuery(ctx, actor, publicRepo.ID, ScanListQuery{Status: "canceled", Limit: 1})
+	if err != nil || filtered.Total != 1 || len(filtered.Items) != 1 || filtered.Items[0].ID != retried.ID {
+		t.Fatalf("ListScansQuery(canceled) = %+v, %v", filtered, err)
+	}
+	historyOnly := true
+	historyList, err := service.ListScansQuery(ctx, actor, publicRepo.ID, ScanListQuery{IncludeHistory: &historyOnly})
+	if err != nil || historyList.Total != 1 || len(historyList.Items) != 1 || historyList.Items[0].ID != historyScan.ID {
+		t.Fatalf("ListScansQuery(history) = %+v, %v", historyList, err)
+	}
+	filteredDetail, err := service.GetScanQuery(ctx, actor, publicRepo.ID, scan.ID, FindingQuery{Severity: "high", Limit: 1})
+	if err != nil || filteredDetail.TotalFindings != 1 || len(filteredDetail.Findings) != 1 || filteredDetail.Limit != 1 {
+		t.Fatalf("GetScanQuery(severity) = %+v, %v", filteredDetail, err)
+	}
+	emptyDetail, err := service.GetScanQuery(ctx, actor, publicRepo.ID, scan.ID, FindingQuery{Severity: "critical"})
+	if err != nil || emptyDetail.TotalFindings != 0 || len(emptyDetail.Findings) != 0 {
+		t.Fatalf("GetScanQuery(critical) = %+v, %v", emptyDetail, err)
+	}
+	knownHosts, err := service.SetKnownHosts(ctx, actor, agentID, UpdateKnownHostsRequest{
+		KnownHosts: "[git.example.com]:22 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA\n",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || knownHosts.KnownHosts == "" {
+		t.Fatalf("SetKnownHosts = %+v, %v", knownHosts, err)
+	}
+	loadedKnownHosts, err := service.GetKnownHosts(ctx, actor, agentID)
+	if err != nil || loadedKnownHosts.KnownHosts != knownHosts.KnownHosts {
+		t.Fatalf("GetKnownHosts = %+v, %v", loadedKnownHosts, err)
+	}
+	hostLease, err := service.ClaimScan(ctx, agentID)
+	if err != nil || hostLease.KnownHosts != knownHosts.KnownHosts {
+		t.Fatalf("ClaimScan(known hosts) = %+v, %v", hostLease, err)
+	}
 	if err := service.DisableWebhook(ctx, actor, publicRepo.ID, "00000000-0000-4000-8000-000000000001"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.HandleWebhook(ctx, publicRepo.ID, signature, body, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
+	if _, err := service.HandleWebhook(ctx, publicRepo.ID, webhookRequest, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("HandleWebhook(disabled) error = %v, want ErrNotFound", err)
 	}
 }

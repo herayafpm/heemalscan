@@ -6,11 +6,11 @@ The central and agent packages are intended for Ubuntu Server 26.04 LTS and Debi
 
 ## Prepare packages
 
-Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include `.deb` packages for amd64 and arm64, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, CycloneDX and SPDX SBOMs, the signed Aprensec hash catalog (`heemalscan-malware-hashes.hsupdate`), feed metadata, the public key `heemalscan-update-1.pem`, the APT keyring, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`; for arm64 run `npm run build:linux:arm64` and `npm run package:deb:arm64`. The outputs are in `dist/deb` (amd64) and `dist/deb-arm64` (arm64). The application version `0.6.0` becomes Debian version `0.6.0`. Release SBOMs are generated with `npm run sbom` and written to `dist/sbom/`.
+Use artifacts from a trusted distribution channel. Match the `SHA256SUMS` received through that channel. GitHub releases for `v*` tags include `.deb` packages for amd64 and arm64, Linux amd64 issuer binaries, `LICENSE`, `NOTICE`, CycloneDX and SPDX SBOMs, the signed Aprensec hash catalog (`heemalscan-malware-hashes.hsupdate`), feed metadata, the public key `heemalscan-update-1.pem`, the APT keyring, `SHA256SUMS`, the Sigstore signature `SHA256SUMS.sigstore.json`, and GitHub provenance attestations as release assets built by the [`release.yml`](../../.github/workflows/release.yml) workflow. For internal builds, run `npm run build:linux` then `npm run package:deb` on Linux with Node.js and `dpkg-deb`; for arm64 run `npm run build:linux:arm64` and `npm run package:deb:arm64`. The outputs are in `dist/deb` (amd64) and `dist/deb-arm64` (arm64). The application version `0.7.0` becomes Debian version `0.7.0`. Release SBOMs are generated with `npm run sbom` and written to `dist/sbom/`.
 
 ```sh
 sha256sum -c --strict SHA256SUMS
-sudo apt install ./heemalscan-server_0.6.0_amd64.deb
+sudo apt install ./heemalscan-server_0.7.0_amd64.deb
 ```
 
 Verify the Sigstore signature and provenance attestation (requires `cosign` and the GitHub CLI):
@@ -20,10 +20,10 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
   --certificate-identity-regexp '^https://github\.com/herayafpm/heemalscan/\.github/workflows/release\.yml@refs/tags/v.*$' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
-gh attestation verify heemalscan-server_0.6.0_amd64.deb --repo herayafpm/heemalscan
+gh attestation verify heemalscan-server_0.7.0_amd64.deb --repo herayafpm/heemalscan
 ```
 
-Release SBOMs are available as `heemalscan-0.6.0.cdx.json` (CycloneDX 1.5) and `heemalscan-0.6.0.spdx.json` (SPDX 2.3). They list the Go modules linked into the release binaries and the npm packages locked in `package-lock.json`, including declared licenses for npm packages and licenses read from the local Go module cache where the module ships a `LICENSE` file. `npm run sbom:validate` checks generated documents against the upstream CycloneDX 1.5 and SPDX 2.3 JSON schemas stored under `scripts/schemas/`; `npm run check` also runs the schema tests.
+Release SBOMs are available as `heemalscan-0.7.0.cdx.json` (CycloneDX 1.5) and `heemalscan-0.7.0.spdx.json` (SPDX 2.3). They list the Go modules linked into the release binaries and the npm packages locked in `package-lock.json`, including declared licenses for npm packages and licenses read from the local Go module cache where the module ships a `LICENSE` file. `npm run sbom:validate` checks generated documents against the upstream CycloneDX 1.5 and SPDX 2.3 JSON schemas stored under `scripts/schemas/`; `npm run check` also runs the schema tests.
 
 ### APT repository
 
@@ -46,8 +46,8 @@ The repository contains the latest release only and can be verified with that ke
 Release assets also include `heemalscan-server` and `heemalscan-agent` RPM packages for `x86_64` and `aarch64`:
 
 ```sh
-sudo dnf install ./heemalscan-server-0.6.0-1.x86_64.rpm \
-  ./heemalscan-agent-0.6.0-1.x86_64.rpm
+sudo dnf install ./heemalscan-server-0.7.0-1.x86_64.rpm \
+  ./heemalscan-agent-0.7.0-1.x86_64.rpm
 ```
 
 Service names, system accounts, configuration directories, and binary paths match the Debian packages. Prepare PostgreSQL and TLS with the same steps above using the appropriate Fedora package locations. Package installation, account/directory creation, and binaries were tested in a Fedora 43 container. The full lifecycle (preflight, local TLS, PostgreSQL, systemd, signed catalog E2E, dashboard upload, agent heartbeat, parallel scans, reinstall, and remove) passed on disposable Fedora Cloud 43 and Rocky Linux 10 x86_64 KVM VMs with SELinux enforcing; aarch64 RPMs are built, container-tested, and smoke-tested, while a full aarch64 RPM VM lifecycle and other RHEL-compatible distributions have not been validated yet.
@@ -94,7 +94,7 @@ Open `https://127.0.0.1:8080/siapkan`, enter the one-time token, create a passwo
 Prepare the packages as for a standalone central host. In multi-VPS mode, run the following steps on each VPS.
 
 ```sh
-sudo apt install ./heemalscan-agent_0.6.0_amd64.deb
+sudo apt install ./heemalscan-agent_0.7.0_amd64.deb
 sudo install -m 0644 /path/kunci-penerbit.pem /etc/heemalscan-agent/penerbit.pem
 sudo install -m 0644 /path/ca-https-pusat.crt /etc/heemalscan-agent/ca-https-pusat.crt
 ```
@@ -129,12 +129,12 @@ If scheduled backup is already active, restart the timer after reinstalling. The
 
 ## Run package tests
 
-Prepare a fresh Ubuntu 26.04 or Debian 13 amd64 VM with PostgreSQL, Python 3, and curl. Copy both `.deb` files, the `heemalscan-license-issuer` and `heemalscan-update-package` Linux binaries, and the contents of `tests/packaging/` to the VM. The test creates a fixture database, issues a temporary trial license, imports a signed synthetic signature catalog, exercises systemd, and tests the remove and purge operations. Use a VM that is genuinely prepared to be discarded.
+Prepare a fresh Ubuntu 26.04 or Debian 13 amd64 VM with PostgreSQL, Python 3, curl, git, and OpenSSH client/server. Copy both `.deb` files, the `heemalscan-license-issuer` and `heemalscan-update-package` Linux binaries, and the contents of `tests/packaging/` to the VM. The test creates a fixture database, issues a temporary trial license, imports a signed synthetic signature catalog, exercises systemd, and tests the remove and purge operations. With `HEEMALSCAN_TEST_GIT=1` it also runs local HTTPS and SSH Git servers, history and commit SHA scans, a synthetic malicious repository, known_hosts through the UI lease, and a signed GitHub webhook with replay protection. Use a VM that is genuinely prepared to be discarded.
 
 ```sh
 sudo bash lifecycle.sh --disposable-vm \
-  heemalscan-server_0.6.0_amd64.deb \
-  heemalscan-agent_0.6.0_amd64.deb \
+  heemalscan-server_0.7.0_amd64.deb \
+  heemalscan-agent_0.7.0_amd64.deb \
   heemalscan-license-issuer \
   heemalscan-update-package
 ```

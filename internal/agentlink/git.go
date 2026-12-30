@@ -13,6 +13,7 @@ type GitScanLease struct {
 	CredentialKind string    `json:"credential_kind,omitempty"`
 	Username       string    `json:"username,omitempty"`
 	Secret         string    `json:"secret,omitempty"`
+	KnownHosts     string    `json:"known_hosts,omitempty"`
 	AllowPrivate   bool      `json:"allow_private"`
 	Attempt        int       `json:"attempt"`
 	Token          string    `json:"token"`

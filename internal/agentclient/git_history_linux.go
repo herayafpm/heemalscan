@@ -6,6 +6,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/buildinfo"
 	"github.com/herayafpm/heemalscan/internal/detect"
 	"github.com/herayafpm/heemalscan/internal/filepipe"
 	"github.com/herayafpm/heemalscan/internal/targetpath"
@@ -305,8 +308,24 @@ func (s *Scanner) scanGitHistory(ctx context.Context, checkout, resolvedCommit s
 	return report
 }
 
+func gitBlobCacheKey(oid, ext string, rules []byte, signatures *detect.SignatureSet) string {
+	digest := sha256.Sum256(rules)
+	signatureVersion, signatureCount := "none", 0
+	if signatures != nil {
+		signatureVersion, signatureCount = signatures.Version(), signatures.Len()
+	}
+	return oid + "|" + ext + "|" + hex.EncodeToString(digest[:]) + "|" + signatureVersion + "|" +
+		strconv.Itoa(signatureCount) + "|" + buildinfo.Current().Version
+}
+
 func (s *Scanner) materializeGitBlob(ctx context.Context, checkout, blobsDir string, blobRoot *os.File,
 	blob gitTreeBlob, ext string, rules []byte, signatures *detect.SignatureSet, limits agentlink.WorkerLimits) gitBlobScan {
+	cacheKey := gitBlobCacheKey(blob.oid, ext, rules, signatures)
+	if s.spool != nil {
+		if entry, ok := s.spool.cachedGitBlob(ctx, cacheKey); ok {
+			return gitBlobScan{sha: entry.SHA256, findings: entry.Findings, ok: true}
+		}
+	}
 	name := blob.oid + ext
 	dest := filepath.Join(blobsDir, name)
 	file, err := os.OpenFile(dest, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0644)
@@ -349,6 +368,9 @@ func (s *Scanner) materializeGitBlob(ctx context.Context, checkout, blobsDir str
 				Confidence: finding.Confidence, Line: finding.Evidence.Line,
 			})
 		}
+	}
+	if scanned.ok && s.spool != nil {
+		s.spool.storeGitBlob(ctx, cacheKey, cachedGitBlob{SHA256: scanned.sha, Findings: scanned.findings})
 	}
 	return scanned
 }

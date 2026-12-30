@@ -145,6 +145,18 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 		SELECT id,'main','failed','git_clone_failed',now() FROM heemalscan.git_repositories WHERE name='Notify git'`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(ctx, `WITH repo AS (
+			SELECT id FROM heemalscan.git_repositories WHERE name='Notify git'
+		), scan AS (
+			INSERT INTO heemalscan.git_repository_scans
+				(repository_id,ref,status,resolved_commit,coverage,files_processed,findings_count,finished_at)
+			SELECT id,'feature/finding','completed',repeat('a',40),'complete',1,1,now() FROM repo RETURNING id,repository_id
+		) INSERT INTO heemalscan.git_scan_findings
+			(scan_id,repository_id,commit_sha,path,blob_sha256,rule_id,rule_version,category,severity,confidence,line)
+		SELECT scan.id,scan.repository_id,repeat('a',40),'fixture.php',repeat('b',64),
+			'php.dynamic-request','1.2.0','backdoor','high','medium',2 FROM scan`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.notifications(user_id,dedup_key,kind) VALUES ($1,'license|7|fixture','license.expiry.7')`,
 		session.UserID); err != nil {
 		t.Fatal(err)
@@ -155,11 +167,12 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	if err := service.Collect(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if sent, err := service.Dispatch(ctx); err != nil || sent != 6 {
+	if sent, err := service.Dispatch(ctx); err != nil || sent != 7 {
 		t.Fatalf("pengiriman awal = %d, %v", sent, err)
 	}
 	mu.Lock()
 	events := map[string]map[string]any{}
+	var gitFinding map[string]any
 	for _, hook := range hooks {
 		timestamp := hook.header.Get("X-HeemalScan-Timestamp")
 		if !verifyHook(created.Secret, timestamp, hook.body, hook.header.Get("X-HeemalScan-Signature")) {
@@ -169,6 +182,12 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 		if err := json.Unmarshal(hook.body, &payload); err != nil {
 			t.Fatal(err)
 		}
+		if payload["event"] == "finding.detected" {
+			if _, ok := payload["repository"].(map[string]any); ok {
+				gitFinding = payload
+				continue
+			}
+		}
 		events[payload["event"].(string)] = payload
 	}
 	hooks = nil
@@ -177,6 +196,13 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 		if events[event] == nil {
 			t.Fatalf("peristiwa %s tidak terkirim: %v", event, events)
 		}
+	}
+	if gitFinding == nil || gitFinding["link"] != "https://dash.example.test/git" ||
+		gitFinding["details"].(map[string]any)["count"] != float64(1) {
+		t.Fatalf("payload temuan Git salah: %v", gitFinding)
+	}
+	if gitDetails := gitFinding["details"].(map[string]any); gitDetails["paths"] != nil {
+		t.Fatalf("jalur temuan Git bocor tanpa include_paths: %v", gitFinding)
 	}
 	if failed := events["git.scan_failed"]; failed["link"] != "https://dash.example.test/git" ||
 		failed["details"].(map[string]any)["error_code"] != "git_clone_failed" {

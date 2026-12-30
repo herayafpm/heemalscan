@@ -45,6 +45,12 @@ export default function GitReposPage() {
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [agents, setAgents] = useState<Agent[]>([])
   const [scans, setScans] = useState<Record<string, GitScan[]>>({})
+  const [scanTotals, setScanTotals] = useState<Record<string, number>>({})
+  const [scanFilters, setScanFilters] = useState<Record<string, string>>({})
+  const [scanVisible, setScanVisible] = useState<Record<string, number>>({})
+  const [findingFilters, setFindingFilters] = useState<Record<string, string>>(
+    {},
+  )
   const [scanDetails, setScanDetails] = useState<Record<string, GitScanDetail>>(
     {},
   )
@@ -56,6 +62,8 @@ export default function GitReposPage() {
   }>()
   const [allowlistAgent, setAllowlistAgent] = useState('')
   const [allowlist, setAllowlist] = useState('')
+  const [knownHostsAgent, setKnownHostsAgent] = useState('')
+  const [knownHosts, setKnownHosts] = useState('')
   const [rotating, setRotating] = useState('')
   const [confirmRevoke, setConfirmRevoke] = useState('')
   const [confirmDisable, setConfirmDisable] = useState('')
@@ -83,13 +91,36 @@ export default function GitReposPage() {
     const entries = await Promise.all(
       repositoryPage.items.map(async (repository) => {
         const page = await apiRequest<Schema['GitScanList']>(
-          `git/repositories/${repository.id}/scans`,
+          `git/repositories/${repository.id}/scans?limit=50`,
           { signal },
         )
-        return [repository.id, page.items] as const
+        return [repository.id, page] as const
       }),
     )
-    setScans(Object.fromEntries(entries))
+    setScans(Object.fromEntries(entries.map(([id, page]) => [id, page.items])))
+    setScanTotals(
+      Object.fromEntries(entries.map(([id, page]) => [id, page.total])),
+    )
+  }
+
+  async function loadScans(
+    repositoryID: string,
+    options: { append?: boolean; status?: string } = {},
+  ) {
+    const status = options.status ?? scanFilters[repositoryID] ?? ''
+    const offset = options.append ? (scans[repositoryID]?.length ?? 0) : 0
+    const params = new URLSearchParams({ limit: '50', offset: String(offset) })
+    if (status) params.set('status', status)
+    const page = await apiRequest<Schema['GitScanList']>(
+      `git/repositories/${repositoryID}/scans?${params.toString()}`,
+    )
+    setScans((current) => ({
+      ...current,
+      [repositoryID]: options.append
+        ? [...(current[repositoryID] ?? []), ...page.items]
+        : page.items,
+    }))
+    setScanTotals((current) => ({ ...current, [repositoryID]: page.total }))
   }
 
   useEffect(() => {
@@ -281,13 +312,78 @@ export default function GitReposPage() {
     }
   }
 
-  async function showScan(repositoryID: string, scanID: string) {
+  async function showScan(
+    repositoryID: string,
+    scanID: string,
+    severity?: string,
+  ) {
     setError('')
     try {
+      const selected =
+        severity === undefined ? (findingFilters[scanID] ?? '') : severity
+      setFindingFilters((current) => ({
+        ...current,
+        [scanID]: selected,
+      }))
+      const query = selected ? `?severity=${encodeURIComponent(selected)}` : ''
       const detail = await apiRequest<GitScanDetail>(
-        `git/repositories/${repositoryID}/scans/${scanID}`,
+        `git/repositories/${repositoryID}/scans/${scanID}${query}`,
       )
       setScanDetails((current) => ({ ...current, [scanID]: detail }))
+    } catch (cause) {
+      setError(message(cause, tr))
+    }
+  }
+
+  async function cancelScan(repositoryID: string, scanID: string) {
+    if (session?.role !== 'admin') return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiRequest<GitScan>(
+        `git/repositories/${repositoryID}/scans/${scanID}/cancel`,
+        { method: 'POST', csrf: session.csrf_token },
+      )
+      setNotice(tr('Scan dibatalkan.', 'Scan canceled.'))
+      await load()
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function retryScan(repositoryID: string, scanID: string) {
+    if (session?.role !== 'admin') return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const scan = await apiRequest<GitScan>(
+        `git/repositories/${repositoryID}/scans/${scanID}/retry`,
+        { method: 'POST', csrf: session.csrf_token },
+      )
+      setNotice(
+        tr(
+          `Scan ulang ${scan.id} diantrikan.`,
+          `Retry scan ${scan.id} queued.`,
+        ),
+      )
+      await load()
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function filterScans(repositoryID: string, status: string) {
+    setError('')
+    setScanFilters((current) => ({ ...current, [repositoryID]: status }))
+    setScanVisible((current) => ({ ...current, [repositoryID]: 5 }))
+    try {
+      await loadScans(repositoryID, { status })
     } catch (cause) {
       setError(message(cause, tr))
     }
@@ -353,6 +449,54 @@ export default function GitReposPage() {
         },
       )
       setNotice(tr('Allowlist host diperbarui.', 'Host allowlist updated.'))
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function selectKnownHostsAgent(agentId: string) {
+    setKnownHostsAgent(agentId)
+    setError('')
+    if (!agentId) {
+      setKnownHosts('')
+      return
+    }
+    setBusy(true)
+    try {
+      const result = await apiRequest<Schema['GitKnownHosts']>(
+        `git/agents/${agentId}/known-hosts`,
+      )
+      setKnownHosts(result.known_hosts)
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveKnownHosts(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (session?.role !== 'admin' || !knownHostsAgent) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await apiRequest<Schema['GitKnownHosts']>(
+        `git/agents/${knownHostsAgent}/known-hosts`,
+        {
+          method: 'PUT',
+          csrf: session.csrf_token,
+          body: { known_hosts: knownHosts },
+        },
+      )
+      setNotice(
+        tr(
+          'known_hosts SSH agent diperbarui dan akan dikirim lewat lease mTLS.',
+          'Agent SSH known_hosts updated and will be delivered in the mTLS lease.',
+        ),
+      )
     } catch (cause) {
       setError(message(cause, tr))
     } finally {
@@ -461,8 +605,8 @@ export default function GitReposPage() {
           <h2>{tr('Secret webhook PR', 'PR webhook secret')}</h2>
           <p className="settings-description">
             {tr(
-              'Kirim event push atau pull_request GitHub ke URL berikut dengan header X-HeemalScan-Signature: sha256=<HMAC-SHA256(body, secret)>. Secret hanya ditampilkan sekali.',
-              'Send GitHub push or pull_request events to the URL below with header X-HeemalScan-Signature: sha256=<HMAC-SHA256(body, secret)>. The secret is shown only once.',
+              'Kirim event GitHub, GitLab, atau Bitbucket ke URL berikut. GitHub/Bitbucket memakai tanda tangan HMAC (X-Hub-Signature-256/X-Hub-Signature), GitLab memakai X-Gitlab-Token, dan header ID pengiriman provider wajib untuk perlindungan replay. Secret hanya ditampilkan sekali.',
+              'Send GitHub, GitLab, or Bitbucket events to the URL below. GitHub/Bitbucket use HMAC signatures (X-Hub-Signature-256/X-Hub-Signature), GitLab uses X-Gitlab-Token, and a provider delivery ID header is required for replay protection. The secret is shown only once.',
             )}
           </p>
           <p>
@@ -793,90 +937,213 @@ export default function GitReposPage() {
                     {tr('Mulai scan', 'Start scan')}
                   </button>
                 </form>
+                <label>
+                  {tr('Filter status scan', 'Scan status filter')}
+                  <select
+                    value={scanFilters[repository.id] ?? ''}
+                    onChange={(event) =>
+                      void filterScans(repository.id, event.target.value)
+                    }
+                  >
+                    <option value="">
+                      {tr('Semua status', 'All statuses')}
+                    </option>
+                    {Object.entries(scanLabels).map(([value, label]) => (
+                      <option key={value} value={value}>
+                        {tr(label[0], label[1])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 {scans[repository.id]?.length ? (
                   <div>
-                    {scans[repository.id].slice(0, 5).map((scan) => (
-                      <div className="settings-audit" key={scan.id}>
-                        <p>
-                          {tr(...scanLabels[scan.status])} ·{' '}
-                          <code>
-                            {scan.ref || repository.default_branch || 'default'}
-                          </code>
-                          {` · ${
-                            scan.include_history
-                              ? tr('riwayat', 'history')
-                              : tr('pohon terkini', 'current tree')
-                          }`}
-                          {scan.resolved_commit &&
-                            ` · ${scan.resolved_commit.slice(0, 12)}`}
-                          {` · ${scan.files_processed} ${tr('file', 'files')}`}
-                          {` · ${scan.findings_count} ${tr('temuan', 'findings')}`}
-                          {scan.coverage && ` · ${scan.coverage}`}
-                          {scan.error_code && ` · ${scan.error_code}`}
-                        </p>
-                        {(scan.status === 'completed' ||
-                          scan.status === 'partial') &&
-                          scan.findings_count > 0 && (
-                            <button
-                              className="button button-secondary"
-                              type="button"
-                              onClick={() =>
-                                void showScan(repository.id, scan.id)
-                              }
-                            >
-                              {tr('Lihat temuan', 'View findings')}
-                            </button>
-                          )}
-                        {scanDetails[scan.id] && (
-                          <div>
-                            {(() => {
-                              const grouped = new Map<
-                                string,
-                                GitScanDetail['findings']
-                              >()
-                              for (const finding of scanDetails[scan.id]
-                                .findings) {
-                                const key =
-                                  finding.commit_sha ||
-                                  scan.resolved_commit ||
-                                  ''
-                                const list = grouped.get(key) ?? []
-                                list.push(finding)
-                                grouped.set(key, list)
-                              }
-                              return [...grouped.entries()].map(
-                                ([commit, findings]) => (
-                                  <div key={commit || 'current'}>
-                                    <p>
-                                      <strong>
-                                        {tr('Commit', 'Commit')}{' '}
-                                        <code>
-                                          {commit.slice(0, 12) || 'HEAD'}
-                                        </code>
-                                      </strong>
-                                    </p>
-                                    {findings.map((finding, index) => (
-                                      <p
-                                        key={`${commit}-${finding.path}-${finding.rule_id}-${finding.line}-${index}`}
-                                      >
-                                        <code>{finding.path}</code>
-                                        {finding.line > 0 &&
-                                          `:${finding.line}`}{' '}
-                                        - {finding.rule_id} ({finding.severity}/
-                                        {finding.confidence}){' '}
-                                        <code>
-                                          {finding.blob_sha256.slice(0, 12)}
-                                        </code>
-                                      </p>
-                                    ))}
-                                  </div>
-                                ),
-                              )
-                            })()}
+                    {scans[repository.id]
+                      .slice(0, scanVisible[repository.id] ?? 5)
+                      .map((scan) => (
+                        <div className="settings-audit" key={scan.id}>
+                          <p>
+                            {tr(...scanLabels[scan.status])} ·{' '}
+                            <code>
+                              {scan.ref ||
+                                repository.default_branch ||
+                                'default'}
+                            </code>
+                            {` · ${
+                              scan.include_history
+                                ? tr('riwayat', 'history')
+                                : tr('pohon terkini', 'current tree')
+                            }`}
+                            {scan.resolved_commit &&
+                              ` · ${scan.resolved_commit.slice(0, 12)}`}
+                            {` · ${scan.files_processed} ${tr('file', 'files')}`}
+                            {` · ${scan.findings_count} ${tr('temuan', 'findings')}`}
+                            {scan.coverage && ` · ${scan.coverage}`}
+                            {scan.error_code && ` · ${scan.error_code}`}
+                          </p>
+                          <div className="settings-actions">
+                            {(scan.status === 'completed' ||
+                              scan.status === 'partial') &&
+                              scan.findings_count > 0 && (
+                                <>
+                                  <select
+                                    value={findingFilters[scan.id] ?? ''}
+                                    onChange={(event) =>
+                                      void showScan(
+                                        repository.id,
+                                        scan.id,
+                                        event.target.value,
+                                      )
+                                    }
+                                  >
+                                    <option value="">
+                                      {tr('Semua tingkat', 'All severities')}
+                                    </option>
+                                    <option value="critical">
+                                      {tr('Kritis', 'Critical')}
+                                    </option>
+                                    <option value="high">
+                                      {tr('Tinggi', 'High')}
+                                    </option>
+                                    <option value="medium">
+                                      {tr('Sedang', 'Medium')}
+                                    </option>
+                                    <option value="low">
+                                      {tr('Rendah', 'Low')}
+                                    </option>
+                                    <option value="info">
+                                      {tr('Info', 'Info')}
+                                    </option>
+                                  </select>
+                                  <button
+                                    className="button button-secondary"
+                                    type="button"
+                                    onClick={() =>
+                                      void showScan(repository.id, scan.id)
+                                    }
+                                  >
+                                    {tr('Lihat temuan', 'View findings')}
+                                  </button>
+                                </>
+                              )}
+                            {(scan.status === 'queued' ||
+                              scan.status === 'running') && (
+                              <button
+                                className="button button-secondary"
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void cancelScan(repository.id, scan.id)
+                                }
+                              >
+                                {tr('Batalkan', 'Cancel')}
+                              </button>
+                            )}
+                            {scan.status !== 'queued' &&
+                              scan.status !== 'running' && (
+                                <button
+                                  className="button button-secondary"
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void retryScan(repository.id, scan.id)
+                                  }
+                                >
+                                  {tr('Ulangi', 'Retry')}
+                                </button>
+                              )}
                           </div>
+                          {scanDetails[scan.id] && (
+                            <div>
+                              <p>
+                                {tr('Menampilkan', 'Showing')}{' '}
+                                {scanDetails[scan.id].findings.length} /{' '}
+                                {scanDetails[scan.id].total_findings}{' '}
+                                {tr('temuan', 'findings')}
+                              </p>
+                              {(() => {
+                                const grouped = new Map<
+                                  string,
+                                  GitScanDetail['findings']
+                                >()
+                                for (const finding of scanDetails[scan.id]
+                                  .findings) {
+                                  const key =
+                                    finding.commit_sha ||
+                                    scan.resolved_commit ||
+                                    ''
+                                  const list = grouped.get(key) ?? []
+                                  list.push(finding)
+                                  grouped.set(key, list)
+                                }
+                                return [...grouped.entries()].map(
+                                  ([commit, findings]) => (
+                                    <div key={commit || 'current'}>
+                                      <p>
+                                        <strong>
+                                          {tr('Commit', 'Commit')}{' '}
+                                          <code>
+                                            {commit.slice(0, 12) || 'HEAD'}
+                                          </code>
+                                        </strong>
+                                      </p>
+                                      {findings.map((finding, index) => (
+                                        <p
+                                          key={`${commit}-${finding.path}-${finding.rule_id}-${finding.line}-${index}`}
+                                        >
+                                          <code>{finding.path}</code>
+                                          {finding.line > 0 &&
+                                            `:${finding.line}`}{' '}
+                                          - {finding.rule_id} (
+                                          {finding.severity}/
+                                          {finding.confidence}){' '}
+                                          <code>
+                                            {finding.blob_sha256.slice(0, 12)}
+                                          </code>
+                                        </p>
+                                      ))}
+                                    </div>
+                                  ),
+                                )
+                              })()}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    {(scanVisible[repository.id] ?? 5) <
+                      scans[repository.id].length && (
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        onClick={() =>
+                          setScanVisible((current) => ({
+                            ...current,
+                            [repository.id]: (current[repository.id] ?? 5) + 5,
+                          }))
+                        }
+                      >
+                        {tr('Tampilkan lebih banyak', 'Show more')}
+                      </button>
+                    )}
+                    {scans[repository.id].length <
+                      (scanTotals[repository.id] ??
+                        scans[repository.id].length) && (
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void loadScans(repository.id, {
+                            append: true,
+                            status: scanFilters[repository.id] ?? '',
+                          })
+                        }
+                      >
+                        {tr(
+                          'Muat lebih banyak dari server',
+                          'Load more from server',
                         )}
-                      </div>
-                    ))}
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <p>
@@ -950,6 +1217,55 @@ export default function GitReposPage() {
                 )}
               </article>
             ))}
+          </section>
+
+          <section className="settings-card">
+            <h2>{tr('Known hosts SSH agent', 'Agent SSH known hosts')}</h2>
+            <p className="settings-description">
+              {tr(
+                'Host key SSH yang dipin per agent; isi ini dikirim melalui lease mTLS dan menggantikan berkas HEEMALSCAN_GIT_KNOWN_HOSTS bila tidak kosong.',
+                'Pinned SSH host keys per agent; this content is delivered in the mTLS lease and takes precedence over the HEEMALSCAN_GIT_KNOWN_HOSTS file when non-empty.',
+              )}
+            </p>
+            <form
+              className="settings-editor"
+              onSubmit={(event) => void saveKnownHosts(event)}
+            >
+              <label>
+                {tr('Agent', 'Agent')}
+                <select
+                  value={knownHostsAgent}
+                  onChange={(event) =>
+                    void selectKnownHostsAgent(event.target.value)
+                  }
+                >
+                  <option value="">{tr('Pilih agent', 'Select agent')}</option>
+                  {agents.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.name} - {agent.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {tr('Baris known_hosts', 'known_hosts lines')}
+                <textarea
+                  value={knownHosts}
+                  onChange={(event) => setKnownHosts(event.target.value)}
+                  rows={5}
+                  placeholder={
+                    '[git.example.com]:22 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...'
+                  }
+                />
+              </label>
+              <button
+                className="button button-primary"
+                type="submit"
+                disabled={busy || !knownHostsAgent}
+              >
+                {tr('Simpan known hosts', 'Save known hosts')}
+              </button>
+            </form>
           </section>
 
           <section className="settings-card">

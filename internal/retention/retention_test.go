@@ -38,8 +38,8 @@ func TestPruneUsesConfiguredRetentionPolicies(t *testing.T) {
 	if err := service.Prune(context.Background()); err != nil {
 		t.Fatalf("Prune() error = %v", err)
 	}
-	if len(db.queries) != 4 {
-		t.Fatalf("Prune() executed %d queries, want 4", len(db.queries))
+	if len(db.queries) != 5 {
+		t.Fatalf("Prune() executed %d queries, want 5", len(db.queries))
 	}
 	wants := []struct {
 		table string
@@ -49,6 +49,7 @@ func TestPruneUsesConfiguredRetentionPolicies(t *testing.T) {
 		{"heemalscan.agent_scan_observations", 30},
 		{"heemalscan.notification_deliveries", 14},
 		{"heemalscan.git_repository_scans", 30},
+		{"heemalscan.git_webhook_deliveries", 30},
 	}
 	for i, want := range wants {
 		if !strings.Contains(db.queries[i], want.table) || len(db.args[i]) != 1 || db.args[i][0] != want.days {
@@ -63,6 +64,9 @@ func TestPruneUsesConfiguredRetentionPolicies(t *testing.T) {
 	}
 	if !strings.Contains(db.queries[3], "status IN ('completed','partial','failed','canceled')") {
 		t.Fatalf("git scan retention query would remove active scans: %s", db.queries[3])
+	}
+	if !strings.Contains(db.queries[4], "git_webhook_deliveries") {
+		t.Fatalf("webhook delivery retention query missing: %s", db.queries[4])
 	}
 }
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "HeemalScan API",
-    "version": "0.11.0",
+    "version": "0.12.0",
     "description": "Kontrak pusat, dashboard, dan agent. x-implementation menunjukkan operasi yang tersedia. Endpoint planned disediakan sebagai referensi pengembangan."
   },
   "paths": {
@@ -5721,7 +5721,7 @@
             "sessionCookie": []
           }
         ],
-        "x-required-access": "admin",
+        "x-required-access": "operator",
         "parameters": [
           {
             "name": "limit",
@@ -5806,7 +5806,7 @@
             "csrfToken": []
           }
         ],
-        "x-required-access": "admin",
+        "x-required-access": "operator",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -5871,7 +5871,7 @@
             "csrfToken": []
           }
         ],
-        "x-required-access": "admin",
+        "x-required-access": "operator",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -6043,7 +6043,7 @@
             "sessionCookie": []
           }
         ],
-        "x-required-access": "admin",
+        "x-required-access": "operator",
         "parameters": [
           {
             "name": "limit",
@@ -6098,7 +6098,7 @@
             "csrfToken": []
           }
         ],
-        "x-required-access": "admin",
+        "x-required-access": "operator",
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
@@ -6107,6 +6107,176 @@
         "responses": {
           "204": {
             "description": "Operasi berhasil."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/repositories/{id}/grants": {
+      "get": {
+        "operationId": "listGitGrants",
+        "summary": "Daftar hak akses operator repositori Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitGrantList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setGitGrants",
+        "summary": "Atur hak akses operator repositori Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGitGrantsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitGrantList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/findings/{id}/occurrences": {
+      "get": {
+        "operationId": "listGitFindingOccurrences",
+        "summary": "Riwayat occurrence temuan Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "operator",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitFindingOccurrenceList"
+                }
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/Error400"
@@ -10397,6 +10567,16 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3650
+          },
+          "pr_provider": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "github",
+              "gitlab",
+              "bitbucket_cloud",
+              "bitbucket_server"
+            ]
           }
         },
         "required": [
@@ -10411,7 +10591,8 @@
           "webhook_enabled",
           "scan_interval_minutes",
           "history_commit_limit",
-          "scan_retention_days"
+          "scan_retention_days",
+          "pr_provider"
         ]
       },
       "GitRepositoryCreate": {
@@ -10460,6 +10641,16 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3650
+          },
+          "pr_provider": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "github",
+              "gitlab",
+              "bitbucket_cloud",
+              "bitbucket_server"
+            ]
           }
         },
         "required": ["agent_id", "name", "url"]
@@ -11027,6 +11218,16 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3650
+          },
+          "pr_provider": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "github",
+              "gitlab",
+              "bitbucket_cloud",
+              "bitbucket_server"
+            ]
           }
         },
         "required": ["name", "url", "default_branch"]
@@ -11501,6 +11702,133 @@
           }
         },
         "required": ["items"]
+      },
+      "GitGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "login": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string",
+            "enum": ["", "read", "triage"]
+          }
+        },
+        "required": ["user_id", "login", "role", "capability"]
+      },
+      "GitGrantList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitGrant"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "GitGrantInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "capability": {
+            "type": "string",
+            "enum": ["", "read", "triage"]
+          }
+        },
+        "required": ["user_id", "capability"]
+      },
+      "UpdateGitGrantsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/GitGrantInput"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "GitFindingOccurrence": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scan_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "scan_ref": {
+            "type": "string"
+          },
+          "scan_status": {
+            "$ref": "#/components/schemas/GitScanStatus"
+          },
+          "commit_sha": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "occurred_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "id",
+          "scan_id",
+          "scan_ref",
+          "scan_status",
+          "path",
+          "line",
+          "occurred_at"
+        ]
+      },
+      "GitFindingOccurrenceList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitFindingOccurrence"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["items", "total", "limit", "offset"]
       }
     }
   }

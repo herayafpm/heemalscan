@@ -18,10 +18,21 @@ type GitPlanNotice struct {
 	ReadAt    *time.Time `json:"read_at,omitempty"`
 }
 
-const gitPlanRecipient = `u.disabled_at IS NULL AND u.role_code='admin' AND (
-	(p.owner_id IS NOT NULL AND u.id=p.owner_id) OR
-	(p.owner_id IS NULL OR NOT EXISTS(SELECT 1 FROM heemalscan.users o
-	 WHERE o.id=p.owner_id AND o.disabled_at IS NULL AND o.role_code='admin'))
+const gitPlanRecipient = `u.disabled_at IS NULL AND (
+	(p.owner_id IS NOT NULL AND u.id=p.owner_id AND (
+		u.role_code='admin' OR (u.role_code='operator' AND EXISTS(
+			SELECT 1 FROM heemalscan.git_repository_grants g
+			WHERE g.user_id=u.id AND g.repository_id=f.repository_id AND g.capability='triage')
+		)
+	)) OR
+	((p.owner_id IS NULL OR NOT EXISTS(
+		SELECT 1 FROM heemalscan.users o WHERE o.id=p.owner_id AND o.disabled_at IS NULL AND (
+			o.role_code='admin' OR (o.role_code='operator' AND EXISTS(
+				SELECT 1 FROM heemalscan.git_repository_grants g2
+				WHERE g2.user_id=o.id AND g2.repository_id=f.repository_id AND g2.capability='triage')
+			)
+		)
+	)) AND u.role_code='admin')
 )`
 
 func notifyGitPlan(ctx context.Context, tx pgx.Tx, findingID, kind, stamp string) error {
@@ -32,6 +43,7 @@ func notifyGitPlan(ctx context.Context, tx pgx.Tx, findingID, kind, stamp string
 	_, err := tx.Exec(ctx, `INSERT INTO heemalscan.notifications(user_id,dedup_key,kind,git_finding_id)
 		SELECT u.id,'gitplan:'||p.finding_id::text||'|'||$3||'|'||$2,$4,p.finding_id
 		FROM heemalscan.git_remediation_plans p
+		JOIN heemalscan.git_repository_findings f ON f.id=p.finding_id
 		JOIN heemalscan.users u ON true
 		WHERE p.finding_id=$1 AND `+gitPlanRecipient+`
 		ON CONFLICT(user_id,dedup_key) DO NOTHING`, findingID, stamp, event, event)
@@ -97,6 +109,7 @@ func (s *Service) RefreshGitPlanNotifications(ctx context.Context) error {
 		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.notifications(user_id,dedup_key,kind,git_finding_id)
 			SELECT u.id,notice.key,'remediation.deadline_reached',p.finding_id
 			FROM heemalscan.git_remediation_plans p
+			JOIN heemalscan.git_repository_findings f ON f.id=p.finding_id
 			JOIN heemalscan.users u ON true
 			CROSS JOIN LATERAL (
 				SELECT 'gitplan:'||p.finding_id::text||'|remediation.deadline_reached|'||
@@ -189,7 +202,10 @@ func refreshGitPlanVerification(ctx context.Context, tx pgx.Tx, scanID, reposito
 }
 
 func (s *Service) ListGitPlanNotices(ctx context.Context, actor auth.Principal, limit int) ([]GitPlanNotice, error) {
-	if err := requireAdmin(actor); err != nil {
+	if actor.Role != auth.Admin && actor.Role != auth.Operator {
+		return nil, ErrForbidden
+	}
+	if err := gitOperatorActive(ctx, s.db, actor.UserID); err != nil {
 		return nil, err
 	}
 	if limit == 0 {
@@ -218,7 +234,10 @@ func (s *Service) ListGitPlanNotices(ctx context.Context, actor auth.Principal, 
 }
 
 func (s *Service) ReadGitPlanNotice(ctx context.Context, actor auth.Principal, id string) error {
-	if err := requireAdmin(actor); err != nil {
+	if actor.Role != auth.Admin && actor.Role != auth.Operator {
+		return ErrForbidden
+	}
+	if err := gitOperatorActive(ctx, s.db, actor.UserID); err != nil {
 		return err
 	}
 	if !agentlink.IDPattern.MatchString(id) {

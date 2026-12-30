@@ -75,6 +75,20 @@ var collectors = []string{
 		AND s.finished_at>statement_timestamp()-interval '24 hours'
 	ON CONFLICT (channel_id,event_key) DO NOTHING`,
 
+	// Laporan PR yang gagal permanen setelah seluruh percobaan.
+	`INSERT INTO heemalscan.notification_deliveries(channel_id,event_key,event,severity,payload)
+	SELECT c.id,'git_pr|'||p.scan_id,'git.pr_report_failed','high',
+		jsonb_build_object('title','Laporan PR Git gagal untuk repositori '||r.name,'occurred_at',p.updated_at,
+			'link_path','/git','details',jsonb_build_object('repository_id',r.id::text,'repository',r.name,
+				'scan_id',p.scan_id::text,'pull_request',p.pull_request_number,'attempts',p.attempts,
+				'last_error',p.last_error))
+	FROM heemalscan.git_pr_reports p
+	JOIN heemalscan.git_repositories r ON r.id=p.repository_id
+	JOIN heemalscan.notification_channels c ON c.enabled AND 'git'=ANY(c.events) AND p.updated_at>c.created_at
+	WHERE p.status='failed' AND p.attempts>=5
+		AND p.updated_at>statement_timestamp()-interval '24 hours'
+	ON CONFLICT (channel_id,event_key) DO NOTHING`,
+
 	// Agent yang melewati batas heartbeat, memakai ambang yang sama dengan halaman Server & agent.
 	`INSERT INTO heemalscan.notification_deliveries(channel_id,event_key,event,severity,payload)
 	SELECT c.id,'agent|'||a.id||'|'||a.last_heartbeat_at,'agent.late','high',

@@ -74,6 +74,9 @@ export default function GitReposPage() {
     Record<string, Schema['GitWebhookDelivery'][]>
   >({})
   const [prReports, setPrReports] = useState<Record<string, GitPRReport[]>>({})
+  const [grants, setGrants] = useState<Record<string, Schema['GitGrantList']>>(
+    {},
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -260,6 +263,7 @@ export default function GitReposPage() {
           url: String(fields.get('url')),
           credential_id: String(fields.get('credential') ?? ''),
           default_branch: String(fields.get('branch') ?? ''),
+          pr_provider: String(fields.get('provider') ?? 'auto'),
           scan_interval_minutes: Number(fields.get('interval') ?? 0),
           history_commit_limit: Number(fields.get('history_limit') ?? 100),
           scan_retention_days: Number(fields.get('retention') ?? 0),
@@ -444,6 +448,7 @@ export default function GitReposPage() {
             url: String(fields.get('url')),
             credential_id: String(fields.get('credential') ?? ''),
             default_branch: String(fields.get('branch') ?? ''),
+            pr_provider: String(fields.get('provider') ?? 'auto'),
             scan_interval_minutes: Number(fields.get('interval') ?? 0),
             history_commit_limit: Number(fields.get('history_limit') ?? 100),
             scan_retention_days: Number(fields.get('retention') ?? 0),
@@ -492,6 +497,53 @@ export default function GitReposPage() {
       }))
     } catch (cause) {
       setError(message(cause, tr))
+    }
+  }
+
+  async function loadGrants(repositoryID: string) {
+    setError('')
+    try {
+      const result = await apiRequest<Schema['GitGrantList']>(
+        `git/repositories/${repositoryID}/grants`,
+      )
+      setGrants((current) => ({ ...current, [repositoryID]: result }))
+    } catch (cause) {
+      setError(message(cause, tr))
+    }
+  }
+
+  async function saveGrants(
+    event: FormEvent<HTMLFormElement>,
+    repositoryID: string,
+  ) {
+    event.preventDefault()
+    if (session?.role !== 'admin') return
+    const list = grants[repositoryID]
+    if (!list) return
+    const fields = new FormData(event.currentTarget)
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await apiRequest<Schema['GitGrantList']>(
+        `git/repositories/${repositoryID}/grants`,
+        {
+          method: 'PUT',
+          csrf: session.csrf_token,
+          body: {
+            items: list.items.map((item) => ({
+              user_id: item.user_id,
+              capability: String(fields.get(`grant-${item.user_id}`) ?? ''),
+            })),
+          },
+        },
+      )
+      setGrants((current) => ({ ...current, [repositoryID]: result }))
+      setNotice(tr('Hak akses operator disimpan.', 'Operator grants saved.'))
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -1022,6 +1074,16 @@ export default function GitReposPage() {
                   <input name="branch" maxLength={255} placeholder="main" />
                 </label>
                 <label>
+                  {tr('Provider PR', 'PR provider')}
+                  <select name="provider" defaultValue="auto">
+                    <option value="auto">{tr('Otomatis', 'Auto')}</option>
+                    <option value="github">GitHub</option>
+                    <option value="gitlab">GitLab</option>
+                    <option value="bitbucket_cloud">Bitbucket Cloud</option>
+                    <option value="bitbucket_server">Bitbucket Server</option>
+                  </select>
+                </label>
+                <label>
                   {tr(
                     'Interval scan otomatis (menit, 0=nonaktif)',
                     'Auto scan interval (minutes, 0=off)',
@@ -1177,6 +1239,14 @@ export default function GitReposPage() {
                   >
                     {tr('Laporan PR', 'PR reports')}
                   </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void loadGrants(repository.id)}
+                  >
+                    {tr('Hak akses', 'Access grants')}
+                  </button>
                 </form>
                 {editingRepository === repository.id && (
                   <form
@@ -1231,6 +1301,21 @@ export default function GitReposPage() {
                       />
                     </label>
                     <label>
+                      {tr('Provider PR', 'PR provider')}
+                      <select
+                        name="provider"
+                        defaultValue={repository.pr_provider}
+                      >
+                        <option value="auto">{tr('Otomatis', 'Auto')}</option>
+                        <option value="github">GitHub</option>
+                        <option value="gitlab">GitLab</option>
+                        <option value="bitbucket_cloud">Bitbucket Cloud</option>
+                        <option value="bitbucket_server">
+                          Bitbucket Server
+                        </option>
+                      </select>
+                    </label>
+                    <label>
                       {tr(
                         'Interval scan otomatis (menit, 0=nonaktif)',
                         'Auto scan interval (minutes, 0=off)',
@@ -1279,6 +1364,50 @@ export default function GitReposPage() {
                     >
                       {tr('Simpan perubahan', 'Save changes')}
                     </button>
+                  </form>
+                )}
+                {grants[repository.id] && (
+                  <form
+                    className="settings-audit"
+                    onSubmit={(event) => void saveGrants(event, repository.id)}
+                  >
+                    <h4>{tr('Hak akses operator', 'Operator grants')}</h4>
+                    {grants[repository.id].items.length === 0 && (
+                      <p>
+                        {tr(
+                          'Belum ada operator aktif untuk diberi akses.',
+                          'No active operators available to grant access.',
+                        )}
+                      </p>
+                    )}
+                    {grants[repository.id].items.map((item) => (
+                      <label key={item.user_id}>
+                        {item.login} ({item.role}){' '}
+                        <select
+                          name={`grant-${item.user_id}`}
+                          defaultValue={item.capability}
+                        >
+                          <option value="">
+                            {tr('Tidak ada akses', 'No access')}
+                          </option>
+                          <option value="read">
+                            {tr('Baca temuan', 'Read findings')}
+                          </option>
+                          <option value="triage">
+                            {tr('Triase dan rencana', 'Triage and plans')}
+                          </option>
+                        </select>
+                      </label>
+                    ))}
+                    {grants[repository.id].items.length > 0 && (
+                      <button
+                        className="button button-primary"
+                        type="submit"
+                        disabled={busy}
+                      >
+                        {tr('Simpan hak akses', 'Save grants')}
+                      </button>
+                    )}
                   </form>
                 )}
                 {prReports[repository.id] && (

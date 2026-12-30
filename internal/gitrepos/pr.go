@@ -3,6 +3,8 @@ package gitrepos
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,9 +27,10 @@ var providerNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}$`)
 type prProvider string
 
 const (
-	providerGitHub    prProvider = "github"
-	providerGitLab    prProvider = "gitlab"
-	providerBitbucket prProvider = "bitbucket"
+	providerGitHub          prProvider = "github"
+	providerGitLab          prProvider = "gitlab"
+	providerBitbucket       prProvider = "bitbucket_cloud"
+	providerBitbucketServer prProvider = "bitbucket_server"
 )
 
 type prTarget struct {
@@ -34,6 +38,13 @@ type prTarget struct {
 	Owner       string
 	Repo        string
 	ProjectPath string
+	Host        string
+	HostPort    string
+}
+
+func prFindingKey(finding gitPRFinding) string {
+	digest := sha256.Sum256([]byte(finding.RuleID + "|" + finding.Path + "|" + strconv.Itoa(finding.Line)))
+	return hex.EncodeToString(digest[:])
 }
 
 func validPathSegments(value string, min, max int) ([]string, bool) {
@@ -49,15 +60,34 @@ func validPathSegments(value string, min, max int) ([]string, bool) {
 	return parts, true
 }
 
-func prRepositoryTarget(raw string) (prTarget, bool) {
+func prRepositoryTarget(raw, configured string) (prTarget, bool) {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "https" || parsed.Port() != "" {
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil {
 		return prTarget{}, false
 	}
 	host := strings.ToLower(parsed.Hostname())
+	if host == "" {
+		return prTarget{}, false
+	}
+	provider := strings.ToLower(configured)
+	if provider == "" {
+		provider = "auto"
+	}
+	if provider == "auto" {
+		switch host {
+		case "github.com":
+			provider = "github"
+		case "gitlab.com":
+			provider = "gitlab"
+		case "bitbucket.org":
+			provider = "bitbucket_cloud"
+		default:
+			return prTarget{}, false
+		}
+	}
 	path := strings.Trim(parsed.Path, "/")
-	switch host {
-	case "github.com":
+	switch provider {
+	case "github":
 		parts, ok := validPathSegments(path, 2, 2)
 		if !ok {
 			return prTarget{}, false
@@ -66,8 +96,14 @@ func prRepositoryTarget(raw string) (prTarget, bool) {
 		if !providerNamePattern.MatchString(repository) {
 			return prTarget{}, false
 		}
-		return prTarget{providerGitHub, parts[0], repository, parts[0] + "/" + repository}, true
-	case "gitlab.com":
+		if host != "github.com" && !validProviderHost(host) {
+			return prTarget{}, false
+		}
+		return prTarget{providerGitHub, parts[0], repository, parts[0] + "/" + repository, host, parsed.Host}, true
+	case "gitlab":
+		if host != "gitlab.com" && !validProviderHost(host) {
+			return prTarget{}, false
+		}
 		parts, ok := validPathSegments(path, 2, 10)
 		if !ok {
 			return prTarget{}, false
@@ -77,8 +113,11 @@ func prRepositoryTarget(raw string) (prTarget, bool) {
 			return prTarget{}, false
 		}
 		projectPath := strings.Join(parts, "/")
-		return prTarget{providerGitLab, parts[0], strings.Join(parts[1:], "/"), projectPath}, true
-	case "bitbucket.org":
+		return prTarget{providerGitLab, parts[0], strings.Join(parts[1:], "/"), projectPath, host, parsed.Host}, true
+	case "bitbucket_cloud":
+		if host != "bitbucket.org" {
+			return prTarget{}, false
+		}
 		parts, ok := validPathSegments(path, 2, 2)
 		if !ok {
 			return prTarget{}, false
@@ -87,14 +126,41 @@ func prRepositoryTarget(raw string) (prTarget, bool) {
 		if !providerNamePattern.MatchString(repository) {
 			return prTarget{}, false
 		}
-		return prTarget{providerBitbucket, parts[0], repository, parts[0] + "/" + repository}, true
+		return prTarget{providerBitbucket, parts[0], repository, parts[0] + "/" + repository, host, parsed.Host}, true
+	case "bitbucket_server":
+		if !validProviderHost(host) {
+			return prTarget{}, false
+		}
+		parts := strings.Split(path, "/")
+		var project, repository string
+		switch {
+		case len(parts) >= 4 && parts[0] == "projects" && parts[2] == "repos":
+			project, repository = parts[1], strings.TrimSuffix(parts[3], ".git")
+		case len(parts) >= 3 && parts[0] == "scm":
+			project, repository = parts[1], strings.TrimSuffix(parts[2], ".git")
+		case len(parts) == 2:
+			project, repository = parts[0], strings.TrimSuffix(parts[1], ".git")
+		default:
+			return prTarget{}, false
+		}
+		if !providerNamePattern.MatchString(project) || !providerNamePattern.MatchString(repository) {
+			return prTarget{}, false
+		}
+		return prTarget{providerBitbucketServer, project, repository, project + "/" + repository, host, parsed.Host}, true
 	default:
 		return prTarget{}, false
 	}
 }
 
-func isSupportedPRRepositoryURL(raw string) bool {
-	_, ok := prRepositoryTarget(raw)
+func validProviderHost(host string) bool {
+	if host == "" || len(host) > 253 || strings.Contains(host, "%") {
+		return false
+	}
+	return hostnamePattern.MatchString(host)
+}
+
+func (s *Service) isSupportedPRRepositoryURL(raw, provider string) bool {
+	_, ok := prRepositoryTarget(raw, provider)
 	return ok
 }
 
@@ -147,13 +213,13 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 			WHERE status='processing' AND updated_at < clock_timestamp() - interval '5 minutes'`); err != nil {
 			return err
 		}
-		var credentialKind string
+		var credentialKind, provider string
 		var ciphertext []byte
 		var attempts int
 		var commentID *int64
 		err := tx.QueryRow(ctx, `SELECT p.scan_id::text,p.repository_id::text,p.pull_request_number,
 			p.attempts,p.comment_id,s.ref,s.resolved_commit,s.status,s.coverage,COALESCE(s.error_code,''),
-			s.base_ref,s.base_sha,s.head_sha,r.name,r.normalized_url,COALESCE(c.kind,''),c.secret_ciphertext
+			s.base_ref,s.base_sha,s.head_sha,r.name,r.normalized_url,r.pr_provider,COALESCE(c.kind,''),c.secret_ciphertext
 			FROM heemalscan.git_pr_reports p
 			JOIN heemalscan.git_repository_scans s ON s.id=p.scan_id
 			JOIN heemalscan.git_repositories r ON r.id=p.repository_id
@@ -163,7 +229,7 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 			Scan(&report.ScanID, &report.RepositoryID, &report.PullRequest, &attempts, &commentID,
 				&report.Ref, &report.Commit, &report.Status, &report.Coverage, &report.ErrorCode,
 				&report.BaseRef, &report.BaseSHA, &report.HeadSHA, &report.RepositoryName,
-				&report.RepositoryURL, &credentialKind, &ciphertext)
+				&report.RepositoryURL, &provider, &credentialKind, &ciphertext)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -177,7 +243,7 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 				WHERE scan_id=$1`, report.ScanID)
 			return err
 		}
-		target, ok := prRepositoryTarget(report.RepositoryURL)
+		target, ok := prRepositoryTarget(report.RepositoryURL, provider)
 		if !ok {
 			_, err = tx.Exec(ctx, `UPDATE heemalscan.git_pr_reports
 				SET status='failed',attempts=attempts+1,last_error='unsupported_repository_host',updated_at=clock_timestamp()
@@ -243,23 +309,38 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 			return err
 		}
 		report.InlineComments = map[int]int64{}
-		rows, err = tx.Query(ctx, `SELECT ordinal,comment_id FROM heemalscan.git_pr_comments WHERE scan_id=$1`, report.ScanID)
-		if err != nil {
-			return err
+		var findingKeys []string
+		keyToIndex := map[string]int{}
+		for index, finding := range report.Findings {
+			if finding.Line <= 0 || finding.Path == "" {
+				continue
+			}
+			key := prFindingKey(finding)
+			findingKeys = append(findingKeys, key)
+			keyToIndex[key] = index
 		}
-		for rows.Next() {
-			var ordinal int
-			var commentID int64
-			if err := rows.Scan(&ordinal, &commentID); err != nil {
-				rows.Close()
+		if len(findingKeys) > 0 {
+			rows, err = tx.Query(ctx, `SELECT finding_key,comment_id FROM heemalscan.git_pr_inline_comments
+				WHERE repository_id=$1 AND finding_key=ANY($2)`, report.RepositoryID, findingKeys)
+			if err != nil {
 				return err
 			}
-			report.InlineComments[ordinal] = commentID
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return err
+			for rows.Next() {
+				var key string
+				var commentID int64
+				if err := rows.Scan(&key, &commentID); err != nil {
+					rows.Close()
+					return err
+				}
+				if index, ok := keyToIndex[key]; ok {
+					report.InlineComments[index] = commentID
+				}
+			}
+			err = rows.Err()
+			rows.Close()
+			if err != nil {
+				return err
+			}
 		}
 		if _, err = tx.Exec(ctx, `UPDATE heemalscan.git_pr_reports
 			SET status='processing',attempts=attempts+1,updated_at=clock_timestamp()
@@ -298,7 +379,7 @@ func (s *Service) ProcessGitPRReports(ctx context.Context, limit int) (int, erro
 			}
 			continue
 		}
-		if err := s.saveGitPRComments(ctx, report.ScanID, inline); err != nil {
+		if err := s.saveGitPRComments(ctx, report, inline); err != nil {
 			return sent, err
 		}
 		if _, err := s.db.Exec(ctx, `UPDATE heemalscan.git_pr_reports
@@ -316,19 +397,24 @@ func (s *Service) ProcessGitPRReports(ctx context.Context, limit int) (int, erro
 	return sent, nil
 }
 
-func (s *Service) saveGitPRComments(ctx context.Context, scanID string, comments map[int]int64) error {
+func (s *Service) saveGitPRComments(ctx context.Context, report gitPRReport, comments map[int]int64) error {
 	if len(comments) == 0 {
 		return nil
 	}
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		for ordinal, commentID := range comments {
-			if commentID <= 0 {
+			if commentID <= 0 || ordinal < 0 || ordinal >= len(report.Findings) {
 				continue
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_pr_comments(scan_id,ordinal,comment_id)
-				VALUES($1,$2,$3)
-				ON CONFLICT(scan_id,ordinal) DO UPDATE SET comment_id=EXCLUDED.comment_id,
-					updated_at=clock_timestamp()`, scanID, ordinal, commentID); err != nil {
+			finding := report.Findings[ordinal]
+			if finding.Line <= 0 || finding.Path == "" {
+				continue
+			}
+			key := prFindingKey(finding)
+			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_pr_inline_comments
+				(repository_id,finding_key,comment_id) VALUES($1,$2,$3)
+				ON CONFLICT(repository_id,finding_key) DO UPDATE SET comment_id=EXCLUDED.comment_id,
+					updated_at=clock_timestamp()`, report.RepositoryID, key, commentID); err != nil {
 				return err
 			}
 		}
@@ -341,10 +427,13 @@ func (s *Service) sendGitPRReport(ctx context.Context, token string, report gitP
 	case providerGitHub:
 		return s.sendGitHubPRReport(ctx, token, report)
 	case providerGitLab:
-		commentID, err := s.sendGitLabPRReport(ctx, token, report)
-		return commentID, nil, err
+		commentID, inline, err := s.sendGitLabPRReport(ctx, token, report)
+		return commentID, inline, err
 	case providerBitbucket:
-		commentID, err := s.sendBitbucketPRReport(ctx, token, report)
+		commentID, inline, err := s.sendBitbucketPRReport(ctx, token, report)
+		return commentID, inline, err
+	case providerBitbucketServer:
+		commentID, err := s.sendBitbucketServerPRReport(ctx, token, report)
 		return commentID, nil, err
 	default:
 		return 0, nil, errors.New("unsupported_provider")
@@ -365,8 +454,39 @@ func prStatus(report gitPRReport) (string, string) {
 	return "success", "HeemalScan: no findings"
 }
 
+func (s *Service) providerAPIBase(target prTarget) string {
+	switch target.Provider {
+	case providerGitHub:
+		if target.Host == "github.com" || s.githubAPI != defaultGitHubAPI {
+			return strings.TrimRight(s.githubAPI, "/")
+		}
+		return "https://" + target.HostPort + "/api/v3"
+	case providerGitLab:
+		if target.Host == "gitlab.com" || s.gitlabAPI != defaultGitLabAPI {
+			return strings.TrimRight(s.gitlabAPI, "/")
+		}
+		return "https://" + target.HostPort + "/api/v4"
+	case providerBitbucket:
+		if target.Host == "bitbucket.org" || s.bitbucketAPI != defaultBitbucketAPI {
+			return strings.TrimRight(s.bitbucketAPI, "/")
+		}
+		return "https://" + target.HostPort + "/2.0"
+	case providerBitbucketServer:
+		return s.bitbucketServerRoot(target) + "/rest/api/1.0"
+	default:
+		return ""
+	}
+}
+
+func (s *Service) bitbucketServerRoot(target prTarget) string {
+	if s.bitbucketAPI != defaultBitbucketAPI {
+		return strings.TrimSuffix(strings.TrimRight(s.bitbucketAPI, "/"), "/rest/api/1.0")
+	}
+	return "https://" + target.HostPort
+}
+
 func (s *Service) sendGitHubPRReport(ctx context.Context, token string, report gitPRReport) (int64, map[int]int64, error) {
-	base := strings.TrimRight(s.githubAPI, "/")
+	base := s.providerAPIBase(report.Target)
 	client := s.prHTTPClient()
 	state, description := prStatus(report)
 	statusPayload := map[string]any{
@@ -439,8 +559,8 @@ func (s *Service) sendGitHubPRReport(ctx context.Context, token string, report g
 	return response.ID, inline, nil
 }
 
-func (s *Service) sendGitLabPRReport(ctx context.Context, token string, report gitPRReport) (int64, error) {
-	base := strings.TrimRight(s.gitlabAPI, "/")
+func (s *Service) sendGitLabPRReport(ctx context.Context, token string, report gitPRReport) (int64, map[int]int64, error) {
+	base := s.providerAPIBase(report.Target)
 	client := s.prHTTPClient()
 	state, description := prStatus(report)
 	gitlabState := "success"
@@ -455,7 +575,7 @@ func (s *Service) sendGitLabPRReport(ctx context.Context, token string, report g
 	if err := doJSONRequest(ctx, client, http.MethodPost,
 		fmt.Sprintf("%s/projects/%s/statuses/%s", base, project, report.Commit), headers,
 		map[string]any{"state": gitlabState, "name": "heemalscan/git-scan", "description": description}, nil); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	body := renderGitPRComment(report)
 	var response struct {
@@ -465,26 +585,68 @@ func (s *Service) sendGitLabPRReport(ctx context.Context, token string, report g
 		if err := doJSONRequest(ctx, client, http.MethodPut,
 			fmt.Sprintf("%s/projects/%s/merge_requests/%d/notes/%d", base, project, report.PullRequest, *report.CommentID),
 			headers, map[string]string{"body": body}, &response); err != nil {
-			return 0, err
+			return 0, nil, err
 		}
 		if response.ID == 0 {
 			response.ID = *report.CommentID
 		}
-		return response.ID, nil
+	} else {
+		if err := doJSONRequest(ctx, client, http.MethodPost,
+			fmt.Sprintf("%s/projects/%s/merge_requests/%d/notes", base, project, report.PullRequest),
+			headers, map[string]string{"body": body}, &response); err != nil {
+			return 0, nil, err
+		}
+		if response.ID <= 0 {
+			return 0, nil, errors.New("gitlab_note_response_invalid")
+		}
 	}
-	if err := doJSONRequest(ctx, client, http.MethodPost,
-		fmt.Sprintf("%s/projects/%s/merge_requests/%d/notes", base, project, report.PullRequest),
-		headers, map[string]string{"body": body}, &response); err != nil {
-		return 0, err
+	inline := map[int]int64{}
+	head := report.HeadSHA
+	if head == "" {
+		head = report.Commit
 	}
-	if response.ID <= 0 {
-		return 0, errors.New("gitlab_note_response_invalid")
+	for index, finding := range report.Findings {
+		if finding.Line <= 0 || finding.Path == "" || report.BaseSHA == "" || head == "" {
+			continue
+		}
+		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this merge request was flagged by rule `%s`.",
+			finding.Severity, finding.Line, finding.RuleID)
+		var inlineResponse struct {
+			ID    string `json:"id"`
+			Notes []struct {
+				ID int64 `json:"id"`
+			} `json:"notes"`
+		}
+		if existing := report.InlineComments[index]; existing > 0 {
+			if err := doJSONRequest(ctx, client, http.MethodPut,
+				fmt.Sprintf("%s/projects/%s/merge_requests/%d/notes/%d", base, project, report.PullRequest, existing),
+				headers, map[string]string{"body": inlineBody}, &inlineResponse); err == nil {
+				if inlineResponse.ID != "" {
+					inline[index] = existing
+				}
+			}
+			continue
+		}
+		payload := map[string]any{
+			"body": inlineBody,
+			"position": map[string]any{
+				"position_type": "text", "base_sha": report.BaseSHA, "start_sha": report.BaseSHA,
+				"head_sha": head, "new_path": finding.Path, "new_line": finding.Line,
+			},
+		}
+		if err := doJSONRequest(ctx, client, http.MethodPost,
+			fmt.Sprintf("%s/projects/%s/merge_requests/%d/discussions", base, project, report.PullRequest),
+			headers, payload, &inlineResponse); err == nil {
+			if len(inlineResponse.Notes) > 0 && inlineResponse.Notes[0].ID > 0 {
+				inline[index] = inlineResponse.Notes[0].ID
+			}
+		}
 	}
-	return response.ID, nil
+	return response.ID, inline, nil
 }
 
-func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, report gitPRReport) (int64, error) {
-	base := strings.TrimRight(s.bitbucketAPI, "/")
+func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, report gitPRReport) (int64, map[int]int64, error) {
+	base := s.providerAPIBase(report.Target)
 	client := s.prHTTPClient()
 	state, description := prStatus(report)
 	bitbucketState := "SUCCESSFUL"
@@ -500,7 +662,7 @@ func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, repor
 		fmt.Sprintf("%s/repositories/%s/commit/%s/statuses/build", base, repository, report.Commit), headers,
 		map[string]any{"key": "heemalscan/git-scan", "state": bitbucketState,
 			"name": "HeemalScan Git scan", "description": description}, nil); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	body := renderGitPRComment(report)
 	payload := map[string]any{"content": map[string]string{"raw": body}}
@@ -512,6 +674,86 @@ func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, repor
 			fmt.Sprintf("%s/repositories/%s/pullrequests/%d/comments/%d", base, repository,
 				report.PullRequest, *report.CommentID),
 			headers, payload, &response); err != nil {
+			return 0, nil, err
+		}
+		if response.ID == 0 {
+			response.ID = *report.CommentID
+		}
+	} else {
+		if err := doJSONRequest(ctx, client, http.MethodPost,
+			fmt.Sprintf("%s/repositories/%s/pullrequests/%d/comments", base, repository, report.PullRequest),
+			headers, payload, &response); err != nil {
+			return 0, nil, err
+		}
+		if response.ID <= 0 {
+			return 0, nil, errors.New("bitbucket_comment_response_invalid")
+		}
+	}
+	inline := map[int]int64{}
+	for index, finding := range report.Findings {
+		if finding.Line <= 0 || finding.Path == "" {
+			continue
+		}
+		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
+			finding.Severity, finding.Line, finding.RuleID)
+		var inlineResponse struct {
+			ID int64 `json:"id"`
+		}
+		if existing := report.InlineComments[index]; existing > 0 {
+			if err := doJSONRequest(ctx, client, http.MethodPut,
+				fmt.Sprintf("%s/repositories/%s/pullrequests/%d/comments/%d", base, repository,
+					report.PullRequest, existing),
+				headers, map[string]any{"content": map[string]string{"raw": inlineBody}}, &inlineResponse); err == nil {
+				if inlineResponse.ID == 0 {
+					inlineResponse.ID = existing
+				}
+				inline[index] = inlineResponse.ID
+			}
+			continue
+		}
+		inlinePayload := map[string]any{
+			"content": map[string]string{"raw": inlineBody},
+			"inline":  map[string]any{"path": finding.Path, "to": finding.Line},
+		}
+		if err := doJSONRequest(ctx, client, http.MethodPost,
+			fmt.Sprintf("%s/repositories/%s/pullrequests/%d/comments", base, repository, report.PullRequest),
+			headers, inlinePayload, &inlineResponse); err == nil && inlineResponse.ID > 0 {
+			inline[index] = inlineResponse.ID
+		}
+	}
+	return response.ID, inline, nil
+}
+
+func (s *Service) sendBitbucketServerPRReport(ctx context.Context, token string, report gitPRReport) (int64, error) {
+	client := s.prHTTPClient()
+	state, description := prStatus(report)
+	bitbucketState := "SUCCESSFUL"
+	if state == "failure" {
+		bitbucketState = "FAILED"
+	}
+	headers := map[string]string{
+		"Authorization": "Bearer " + token, "Accept": "application/json",
+		"User-Agent": "HeemalScan/" + buildinfo.Current().Version,
+	}
+	root := s.bitbucketServerRoot(report.Target)
+	if err := doJSONRequest(ctx, client, http.MethodPost,
+		fmt.Sprintf("%s/rest/build-status/1.0/commits/%s", root, report.Commit), headers,
+		map[string]any{"key": "heemalscan/git-scan", "state": bitbucketState,
+			"name": "HeemalScan Git scan", "description": description, "url": ""}, nil); err != nil {
+		return 0, err
+	}
+	base := s.providerAPIBase(report.Target)
+	project := url.PathEscape(strings.ToUpper(report.Target.Owner))
+	repository := url.PathEscape(report.Target.Repo)
+	body := renderGitPRComment(report)
+	var response struct {
+		ID int64 `json:"id"`
+	}
+	if report.CommentID != nil && *report.CommentID > 0 {
+		if err := doJSONRequest(ctx, client, http.MethodPut,
+			fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments/%d", base, project,
+				repository, report.PullRequest, *report.CommentID),
+			headers, map[string]string{"text": body}, &response); err != nil {
 			return 0, err
 		}
 		if response.ID == 0 {
@@ -520,12 +762,13 @@ func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, repor
 		return response.ID, nil
 	}
 	if err := doJSONRequest(ctx, client, http.MethodPost,
-		fmt.Sprintf("%s/repositories/%s/pullrequests/%d/comments", base, repository, report.PullRequest),
-		headers, payload, &response); err != nil {
+		fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments", base, project,
+			repository, report.PullRequest),
+		headers, map[string]string{"text": body}, &response); err != nil {
 		return 0, err
 	}
 	if response.ID <= 0 {
-		return 0, errors.New("bitbucket_comment_response_invalid")
+		return 0, errors.New("bitbucket_server_comment_response_invalid")
 	}
 	return response.ID, nil
 }

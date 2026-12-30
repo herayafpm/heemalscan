@@ -2336,6 +2336,9 @@ export interface components {
         /** @enum {string} */
         GitScanStatus: "queued" | "running" | "completed" | "partial" | "failed" | "canceled";
         GitScanSummary: {
+            cache_bytes: number;
+            cache_entries: number;
+            cache_stale_entries: number;
             canceled: number;
             completed: number;
             failed: number;

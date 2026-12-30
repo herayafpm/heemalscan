@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/pem"
+	"fmt"
 	"net/http/cgi"
 	"net/http/httptest"
 	"os"
@@ -72,6 +73,82 @@ type gitTestRepo struct {
 	commits    []string
 	head       string
 	markerPath string
+}
+
+func TestGitHistoryScaleWithWorker(t *testing.T) {
+	worker := os.Getenv("HEEMALSCAN_TEST_WORKER_BIN")
+	group := os.Getenv("HEEMALSCAN_TEST_CGROUP_PARENT")
+	if worker == "" || group == "" {
+		t.Skip("requires a Linux worker and disposable cgroup v2 subtree")
+	}
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git binary unavailable")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	root := t.TempDir()
+	run := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.invalid",
+			"GIT_COMMITTER_NAME=fixture", "GIT_COMMITTER_EMAIL=fixture@example.invalid")
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, output)
+		}
+		return strings.TrimSpace(string(output))
+	}
+	run("init", "-q", "-b", "main", "src")
+	for index := 1; index <= 105; index++ {
+		path := filepath.Join(root, "src", fmt.Sprintf("file-%03d.txt", index))
+		if err := os.WriteFile(path, []byte("benign history fixture\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		run("-C", "src", "add", ".")
+		run("-C", "src", "commit", "-q", "-m", fmt.Sprintf("commit %d", index))
+	}
+	head := run("-C", "src", "rev-parse", "HEAD")
+	run("clone", "-q", "--bare", "src", "repo.git")
+	run("--git-dir=repo.git", "config", "uploadpack.allowAnySHA1InWant", "true")
+	fixture := gitTestRepo{root: root, bare: filepath.Join(root, "repo.git"), commits: []string{head}, head: head}
+	server := startGitHTTPSFixture(t, fixture)
+	defer server.Close()
+	work := t.TempDir()
+	stateDir := filepath.Join(work, "state")
+	store, err := OpenStore(stateDir, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	spool, err := store.OpenSpool(ctx, agentlink.NewID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer spool.Close()
+	scanner := NewScanner(spool, workerbox.Options{
+		Binary: worker, Cgroup: group, UID: 65534, GID: 65534, DiskPath: stateDir,
+		CPUPercent: 50, MemoryMiB: 512, Timeout: 20 * time.Second, DiskGiB: 1, DiskPercent: 1,
+	})
+	if scanner == nil {
+		t.Fatal("scanner options were rejected")
+	}
+	started := time.Now()
+	report := scanner.scanGit(ctx, State{}, agentlink.GitScanLease{
+		ScanID: agentlink.NewID(), RepositoryID: agentlink.NewID(),
+		URL: server.URL + "/repo.git", IncludeHistory: true, HistoryLimit: 100, AllowPrivate: true,
+	}, nil)
+	if report.Status != "completed" && report.Status != "partial" {
+		t.Fatalf("history scale report = %+v", report)
+	}
+	if report.ResolvedCommit != head || report.FilesProcessed < 100 {
+		t.Fatalf("history scale resolved=%q files=%d", report.ResolvedCommit, report.FilesProcessed)
+	}
+	if len(report.Findings) != 0 {
+		t.Fatalf("benign history reported findings: %+v", report.Findings)
+	}
+	t.Logf("100-commit history scan processed %d files in %s", report.FilesProcessed, time.Since(started))
 }
 
 func buildGitTestRepo(t *testing.T) gitTestRepo {

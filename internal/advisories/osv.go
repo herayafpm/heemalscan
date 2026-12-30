@@ -49,6 +49,9 @@ var sources = []Source{
 	{Name: "osv-crates", Ecosystem: "crates.io", URL: "https://storage.googleapis.com/osv-vulnerabilities/crates.io/all.zip"},
 	{Name: "osv-maven", Ecosystem: "Maven", URL: "https://storage.googleapis.com/osv-vulnerabilities/Maven/all.zip"},
 	{Name: "osv-rubygems", Ecosystem: "RubyGems", URL: "https://storage.googleapis.com/osv-vulnerabilities/RubyGems/all.zip"},
+	{Name: "osv-swifturl", Ecosystem: "SwiftURL", URL: "https://storage.googleapis.com/osv-vulnerabilities/SwiftURL/all.zip"},
+	{Name: "osv-pub", Ecosystem: "Pub", URL: "https://storage.googleapis.com/osv-vulnerabilities/Pub/all.zip"},
+	{Name: "osv-hex", Ecosystem: "Hex", URL: "https://storage.googleapis.com/osv-vulnerabilities/Hex/all.zip"},
 	{Name: ubuntuSource, Ecosystem: inventory.Ubuntu2604, URL: "https://security-metadata.canonical.com/oval/oci.com.ubuntu.resolute.usn.oval.xml.bz2"},
 }
 
@@ -165,7 +168,7 @@ func normalize(raw []byte, ecosystem string, expectedID string) (Record, error) 
 		}
 		if packageEcosystem == "PyPI" {
 			affected.Package.Name = strings.ToLower(pypiSeparator.ReplaceAllString(affected.Package.Name, "-"))
-		} else if packageEcosystem == "NuGet" {
+		} else if packageEcosystem == "NuGet" || packageEcosystem == "SwiftURL" {
 			affected.Package.Name = strings.ToLower(affected.Package.Name)
 		}
 		r.Affected = append(r.Affected, affected)

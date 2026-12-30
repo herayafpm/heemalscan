@@ -57,3 +57,5 @@ bash tests/packaging/build-upgrade-fixtures.sh FIXTURE_DIR
 cp dist/issuer/linux-amd64/heemalscan-update-package FIXTURE_DIR/
 sudo bash tests/packaging/vm-run.sh ubuntu-26.04-minimal-cloudimg-amd64.img FIXTURE_DIR
 ```
+
+`tests/packaging/release-upgrade-vm.sh CLOUD_IMAGE DIREKTORI_LAMA DIREKTORI_BARU` menguji upgrade rilis nyata di VM terpisah, misalnya paket rilis `v0.13.0` ke `v0.14.0`. Setiap direktori harus berisi `.deb` server/agent amd64; direktori baru juga harus berisi `heemalscan-license-issuer` dan `heemalscan-update-package`. Skrip mengaktifkan lisensi `paid_software`, mendaftarkan agent, menandatangani paket dengan kunci uji sementara, menjalankan `upgrade apply` server dan agent, lalu memeriksa versi, migrasi, data yang dipertahankan, dan kesehatan layanan.

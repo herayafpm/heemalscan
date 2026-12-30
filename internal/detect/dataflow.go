@@ -25,6 +25,53 @@ var dataflowSources = map[string]*regexp.Regexp{
 	"python":     regexp.MustCompile(`\b(?:input\s*\(|sys\.argv\b|request\.(?:args|form|data|json|values|files)\b|os\.environ\b)`),
 }
 
+var dataflowSanitizers = map[string]*regexp.Regexp{
+	"php":        regexp.MustCompile(`^\s*(?:\(\s*(?:int|integer|float|double|bool|boolean)\s*\)|(?:intval|floatval|boolval)\s*\()`),
+	"javascript": regexp.MustCompile(`^\s*(?:Number|parseInt|parseFloat|Boolean)\s*\(`),
+	"typescript": regexp.MustCompile(`^\s*(?:Number|parseInt|parseFloat|Boolean)\s*\(`),
+	"python":     regexp.MustCompile(`^\s*(?:int|float|bool|str)\s*\(`),
+}
+
+func stripDataflowLine(text, language string) string {
+	var out strings.Builder
+	var quote byte
+	escaped := false
+	for i := 0; i < len(text); i++ {
+		value := text[i]
+		if quote != 0 {
+			if escaped {
+				escaped = false
+				continue
+			}
+			if value == '\\' {
+				escaped = true
+				continue
+			}
+			if value == quote {
+				quote = 0
+			}
+			continue
+		}
+		if value == '\'' || value == '"' || value == '`' {
+			quote = value
+			out.WriteString(`""`)
+			continue
+		}
+		if language == "python" && value == '#' {
+			break
+		}
+		if (language == "php" || language == "javascript" || language == "typescript") &&
+			value == '/' && i+1 < len(text) && text[i+1] == '/' {
+			break
+		}
+		if language == "php" && value == '#' {
+			break
+		}
+		out.WriteByte(value)
+	}
+	return out.String()
+}
+
 type dataflowTaint map[string]int
 
 func isIdentByte(value byte) bool {
@@ -69,13 +116,14 @@ func (r *Run) matchDataflow(rules []compiledRule, line []byte, language string, 
 	if language == "php" {
 		text = strings.TrimSpace(strings.TrimPrefix(text, "<?php"))
 	}
+	text = stripDataflowLine(text, language)
 	// Evaluate sinks against taint established on earlier lines before updating aliases on this line.
 	for i := range rules {
 		rule := rules[i]
 		if rule.Kind != "dataflow" || (rule.Languages[0] != "all" && !containsString(rule.Languages, language)) {
 			continue
 		}
-		if rule.patterns[0].Match(line) && lineUsesTainted(text, taint, number) {
+		if rule.patterns[0].MatchString(text) && lineUsesTainted(text, taint, number) {
 			r.record(rule.rule, member, number)
 		}
 	}
@@ -89,7 +137,9 @@ func (r *Run) matchDataflow(rules []compiledRule, line []byte, language string, 
 		return
 	}
 	variable, rhs := match[1], match[2]
-	if source.MatchString(rhs) || lineUsesTainted(rhs, taint, number) {
+	sanitizer := dataflowSanitizers[language]
+	if (source.MatchString(rhs) || lineUsesTainted(rhs, taint, number)) &&
+		(sanitizer == nil || !sanitizer.MatchString(rhs)) {
 		taint[variable] = number
 	} else {
 		delete(taint, variable)

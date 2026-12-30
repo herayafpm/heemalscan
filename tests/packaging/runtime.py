@@ -310,6 +310,9 @@ def exercise_git(agent, csrf):
                                '"node_modules/@fixture/demo":{"version":"1.0.0"}}}')
     write("Pipfile.lock", '{"default":{"Demo_Pip":{"version":"==1.2.4"}}}')
     write("Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n")
+    write("Package.resolved", '{"pins":[{"identity":"swift-nio","location":"https://github.com/apple/swift-nio.git","state":{"version":"2.65.0"}}],"version":2}')
+    write("pubspec.lock", "packages:\n  http:\n    dependency: \"direct main\"\n    source: hosted\n    version: \"1.2.2\"\nsdks:\n  dart: \">=3.0.0 <4.0.0\"\n")
+    write("mix.lock", "%{\n  \"castore\": {:hex, :castore, \"1.0.5\", \"sha256\", [:mix], [], \"hexpm\", \"hash\"}\n}\n")
     write("hook.sh", f"#!/bin/sh\ntouch {git_root}/hook-executed\n", executable=True)
     git("-C", str(source), "add", ".")
     git("-C", str(source), "commit", "-q", "-m", "one")
@@ -540,6 +543,15 @@ def exercise_git(agent, csrf):
                for c in pr_detail["components"]), pr_detail
     assert any(c["ecosystem"] == "RubyGems" and c["package_name"] == "rack"
                and c["version"] == "3.0.0" and c["location"] == "Gemfile.lock"
+               for c in pr_detail["components"]), pr_detail
+    assert any(c["ecosystem"] == "SwiftURL" and c["package_name"] == "github.com/apple/swift-nio"
+               and c["version"] == "2.65.0" and c["location"] == "Package.resolved"
+               for c in pr_detail["components"]), pr_detail
+    assert any(c["ecosystem"] == "Pub" and c["package_name"] == "http"
+               and c["version"] == "1.2.2" and c["location"] == "pubspec.lock"
+               for c in pr_detail["components"]), pr_detail
+    assert any(c["ecosystem"] == "Hex" and c["package_name"] == "castore"
+               and c["version"] == "1.0.5" and c["location"] == "mix.lock"
                for c in pr_detail["components"]), pr_detail
     print("PASS: webhook PR menganalisis diff base-head dan inventaris lockfile Git.", flush=True)
 

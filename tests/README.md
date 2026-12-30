@@ -172,7 +172,7 @@ sudo bash tests/packaging/rpm-vm-run.sh "$FEDORA_IMAGE"
 
 # Real APT upgrade on a fresh Ubuntu VM
 sudo bash tests/packaging/apt-upgrade-vm.sh "$UBUNTU_IMAGE" \
-  old-server.deb old-agent.deb 0.14.0
+  old-server.deb old-agent.deb 0.15.0
 
 # ARM64 artifact and QEMU user-mode smoke test (after arm64 builds)
 bash tests/packaging/arm64-qemu-smoke.sh

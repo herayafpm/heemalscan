@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "HeemalScan API",
-    "version": "0.14.0",
+    "version": "0.15.0",
     "description": "Kontrak pusat, dashboard, dan agent. x-implementation menunjukkan operasi yang tersedia. Endpoint planned disediakan sebagai referensi pengembangan."
   },
   "paths": {
@@ -11101,6 +11101,18 @@
           "failed_last_24h": {
             "type": "integer",
             "minimum": 0
+          },
+          "cache_entries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cache_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cache_stale_entries": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -11111,7 +11123,10 @@
           "failed",
           "canceled",
           "findings",
-          "failed_last_24h"
+          "failed_last_24h",
+          "cache_entries",
+          "cache_bytes",
+          "cache_stale_entries"
         ]
       },
       "GitWebhookConfig": {

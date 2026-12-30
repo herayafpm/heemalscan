@@ -57,3 +57,5 @@ bash tests/packaging/build-upgrade-fixtures.sh FIXTURE_DIR
 cp dist/issuer/linux-amd64/heemalscan-update-package FIXTURE_DIR/
 sudo bash tests/packaging/vm-run.sh ubuntu-26.04-minimal-cloudimg-amd64.img FIXTURE_DIR
 ```
+
+`tests/packaging/release-upgrade-vm.sh CLOUD_IMAGE OLD_DIR NEW_DIR` tests a real release upgrade in a separate VM, for example `v0.13.0` packages to `v0.14.0`. Each directory must contain amd64 server/agent `.deb` files; the new directory must also contain `heemalscan-license-issuer` and `heemalscan-update-package`. The script activates a `paid_software` license, enrolls an agent, signs packages with a temporary test key, runs server and agent `upgrade apply`, then verifies versions, migrations, preserved data, and service health.

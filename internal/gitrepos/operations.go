@@ -26,14 +26,17 @@ const (
 )
 
 type ScanSummary struct {
-	Queued        int `json:"queued"`
-	Running       int `json:"running"`
-	Completed     int `json:"completed"`
-	Partial       int `json:"partial"`
-	Failed        int `json:"failed"`
-	Canceled      int `json:"canceled"`
-	Findings      int `json:"findings"`
-	FailedLast24h int `json:"failed_last_24h"`
+	Queued            int   `json:"queued"`
+	Running           int   `json:"running"`
+	Completed         int   `json:"completed"`
+	Partial           int   `json:"partial"`
+	Failed            int   `json:"failed"`
+	Canceled          int   `json:"canceled"`
+	Findings          int   `json:"findings"`
+	FailedLast24h     int   `json:"failed_last_24h"`
+	CacheEntries      int   `json:"cache_entries"`
+	CacheBytes        int64 `json:"cache_bytes"`
+	CacheStaleEntries int   `json:"cache_stale_entries"`
 }
 
 type KnownHosts struct {
@@ -95,10 +98,14 @@ func (s *Service) ScanSummary(ctx context.Context, actor auth.Principal) (ScanSu
 		count(*) FILTER (WHERE status='failed'),
 		count(*) FILTER (WHERE status='canceled'),
 		COALESCE(sum(findings_count),0),
-		count(*) FILTER (WHERE status IN ('failed','partial') AND finished_at>clock_timestamp()-interval '24 hours')
+		count(*) FILTER (WHERE status IN ('failed','partial') AND finished_at>clock_timestamp()-interval '24 hours'),
+		(SELECT count(*) FROM heemalscan.git_blob_cache),
+		COALESCE((SELECT sum(octet_length(findings::text)) FROM heemalscan.git_blob_cache),0),
+		(SELECT count(*) FROM heemalscan.git_blob_cache WHERE updated_at < clock_timestamp()-interval '30 days')
 		FROM heemalscan.git_repository_scans`).Scan(
 		&summary.Queued, &summary.Running, &summary.Completed, &summary.Partial,
-		&summary.Failed, &summary.Canceled, &summary.Findings, &summary.FailedLast24h)
+		&summary.Failed, &summary.Canceled, &summary.Findings, &summary.FailedLast24h,
+		&summary.CacheEntries, &summary.CacheBytes, &summary.CacheStaleEntries)
 	return summary, err
 }
 

@@ -160,7 +160,7 @@ func New(db *pgxpool.Pool, installationKey []byte) (*Service, error) {
 func (s *Service) RequireSchema(ctx context.Context) error {
 	var version int
 	return s.db.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
-		WHERE version=26 AND name='0026_git_operations_3.sql'`).Scan(&version)
+		WHERE version=27 AND name='0027_git_remediation.sql'`).Scan(&version)
 }
 
 func activeAdmin(ctx context.Context, tx pgx.Tx, actor auth.Principal) error {

@@ -5859,6 +5859,65 @@
           }
         }
       }
+    },
+    "/api/v1/git/findings/{id}/plan": {
+      "put": {
+        "operationId": "saveGitFindingPlan",
+        "summary": "Simpan rencana perbaikan temuan Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitPlanInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -10829,6 +10888,9 @@
           },
           "last_seen_at": {
             "$ref": "#/components/schemas/DateTime"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/GitPlan"
           }
         },
         "required": [
@@ -10885,6 +10947,77 @@
           "version": {
             "type": "integer",
             "minimum": 1
+          }
+        },
+        "required": ["status", "version"]
+      },
+      "GitPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "finding_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "status": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "due_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "risk_expires_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "verified_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": ["finding_id", "status", "version", "updated_at"]
+      },
+      "GitPlanInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_review",
+              "planned",
+              "mitigated",
+              "risk_accepted",
+              "awaiting_verification"
+            ]
+          },
+          "owner_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "due_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "risk_expires_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": ["status", "version"]

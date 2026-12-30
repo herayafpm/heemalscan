@@ -697,3 +697,10 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - Debian 13 VM validation with 0.12.0 packages passed the full Git scenario including lockfile inventory, base-head PR diff, GitHub/GitLab/Bitbucket webhooks + replay, edit/connection test, webhook log/retry, triage, and remediation plan.
 - Cross-host Ubuntu 26.04 backup/restore validation with 0.12.0 passed with `HEEMALSCAN_TEST_GIT=1` and an exported bundle: the first VM ran the Git lifecycle + backup + internal restore verification, and the second VM restored into a new database role and verified Git rows plus `git_blob_cache` via direct SQL and `recovered.py`.
 - Remaining gaps: live provider account delivery has not been run (local mock API only), the `/git` screenshot has not been refreshed, deleted-file PR diff scanning and additional OSV ecosystems (NuGet/Cargo/Maven) are not implemented, and the `0.10.0 → 0.11.0` VM upgrade test has not been run.
+
+## Release 0.13.0 validation 30 December 2026
+
+- Release 0.13.0 adds deleted-file PR diff scanning (`--no-renames --diff-filter=D`), inline comments for dependency vulnerabilities, NuGet/crates.io/Maven advisories, `Cargo.lock`/`packages.lock.json`/`pom.xml`/`gradle.lockfile` parsers, NuGet/Maven version comparators, and an explicit PR report failure notification test. Local tests pass for lockfile/manifest parsers, version/advisory matching, `deletedGitPaths` + deleted diff scan units, mocked PR providers, outbound notifications, and migration `0031_advisory_ecosystems.sql` (concurrent/backup-restore/drift).
+- Debian 13 VM validation with 0.13.0 packages passed the Git scenario including a deleted-file PR diff and `Pipfile.lock`/`package-lock.json` inventory.
+- Cross-host Ubuntu 26.04 backup/restore validation with 0.13.0 passed, verifying Git rows and `git_blob_cache` in the restored database.
+- Remaining gaps: live provider account validation, refreshed `/git` screenshot, VM upgrade test, and full hunk/AST analysis.

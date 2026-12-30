@@ -697,3 +697,10 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Validasi VM Debian 13 paket 0.12.0 lulus skenario Git lengkap termasuk inventaris lockfile, PR diff base-head, webhook GitHub/GitLab/Bitbucket + replay, edit/uji koneksi, log/retry webhook, triase, dan rencana perbaikan.
 - Validasi backup/restore lintas host Ubuntu 26.04 `0.12.0` lulus dengan `HEEMALSCAN_TEST_GIT=1` dan ekspor bundle: VM pertama menjalankan lifecycle Git + backup + verifikasi restore internal, VM kedua memulihkan ke role database baru dan memverifikasi baris Git serta `git_blob_cache` lewat SQL langsung dan `recovered.py`.
 - Sisa celah: pengiriman ke akun provider live belum dijalankan (mock API lokal), screenshot `/git` belum diperbarui, scan file terhapus pada diff PR dan ekosistem OSV tambahan (NuGet/Cargo/Maven) belum ada, serta uji upgrade VM `0.10.0 → 0.11.0` belum dijalankan.
+
+## Validasi rilis 0.13.0 30 Desember 2026
+
+- Rilis 0.13.0 menambahkan scan file terhapus pada diff PR (`--no-renames --diff-filter=D`), komentar inline kerentanan dependency, advisori NuGet/crates.io/Maven, parser `Cargo.lock`/`packages.lock.json`/`pom.xml`/`gradle.lockfile`, komparator versi NuGet/Maven, serta uji eksplisit notifikasi kegagalan laporan PR. Uji lokal lulus untuk parser lockfile/manifest, pencocokan versi/advisori, `deletedGitPaths` + scan diff terhapus (unit), provider PR mock, notifikasi keluar, dan migrasi `0031_advisory_ecosystems.sql` (konkuren/backup-restore/drift).
+- VM Debian 13 paket 0.13.0 lulus skenario Git termasuk scan diff PR dengan file terhapus dan inventaris `Pipfile.lock`/`package-lock.json`.
+- Backup/restore lintas host Ubuntu 26.04 `0.13.0` lulus dengan verifikasi baris Git dan `git_blob_cache` pada database hasil restore.
+- Sisa celah: live provider account belum diuji, screenshot `/git` belum diperbarui, uji upgrade VM belum dijalankan, dan analisis hunk/AST penuh belum ada.

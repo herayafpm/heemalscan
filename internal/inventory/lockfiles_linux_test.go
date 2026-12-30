@@ -62,6 +62,9 @@ version = "0.1.0"
 </dependencies></project>`,
 		"gradle/gradle.lockfile": "# fixture\ncom.google.guava:guava:33.0.0-jre=compileClasspath\n",
 		"ruby/Gemfile.lock":      "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.0.0)\n    nokogiri (1.16.0-x86_64-linux)\n      racc (~> 1.4)\n\nPATH\n  remote: .\n  specs:\n    local_gem (0.1.0)\n\nPLATFORMS\n  ruby\n",
+		"swift/Package.resolved": `{"pins":[{"identity":"swift-nio","kind":"remoteSourceControl","location":"https://github.com/apple/swift-nio.git","state":{"revision":"abc","version":"2.65.0"}},{"identity":"local","kind":"localSourceControl","location":"file:///tmp/local","state":{"version":"1.0.0"}}],"version":2}`,
+		"dart/pubspec.lock":      "packages:\n  http:\n    dependency: \"direct main\"\n    description:\n      name: http\n      sha256: abc\n      url: \"https://pub.dev\"\n    source: hosted\n    version: \"1.2.2\"\n  meta:\n    dependency: transitive\n    description:\n      name: meta\n      url: \"https://pub.dev\"\n    source: hosted\n    version: \"1.11.0\"\n  local_pkg:\n    dependency: \"direct overridden\"\n    description:\n      path: \"../local\"\n    source: path\n    version: \"0.1.0\"\nsdks:\n  dart: \">=3.0.0 <4.0.0\"\n",
+		"elixir/mix.lock":        "%{\n  \"castore\": {:hex, :castore, \"1.0.5\", \"sha256\", [:mix], [], \"hexpm\", \"hash\"},\n  \"local_dep\": {:path, \"../local\"},\n  \"phoenix\": {:hex, :phoenix, \"1.7.10\", \"sha256\", [:mix], [], \"hexpm\", \"hash\"}\n}\n",
 	}
 	for file, data := range files {
 		target := filepath.Join(root, filepath.FromSlash(file))
@@ -94,6 +97,11 @@ version = "0.1.0"
 		{"Maven", "com.google.guava:guava", "33.0.0-jre", "gradle/gradle.lockfile", "unknown"},
 		{"RubyGems", "rack", "3.0.0", "ruby/Gemfile.lock", "unknown"},
 		{"RubyGems", "nokogiri", "1.16.0", "ruby/Gemfile.lock", "unknown"},
+		{"SwiftURL", "github.com/apple/swift-nio", "2.65.0", "swift/Package.resolved", "unknown"},
+		{"Pub", "http", "1.2.2", "dart/pubspec.lock", "direct"},
+		{"Pub", "meta", "1.11.0", "dart/pubspec.lock", "transitive"},
+		{"Hex", "castore", "1.0.5", "elixir/mix.lock", "unknown"},
+		{"Hex", "phoenix", "1.7.10", "elixir/mix.lock", "unknown"},
 	} {
 		if !slices.ContainsFunc(result.Components, func(c agentlink.Component) bool {
 			return c.Ecosystem == want.ecosystem && c.Name == want.name && c.Version == want.version &&
@@ -105,7 +113,8 @@ version = "0.1.0"
 	if !slices.Contains(result.Issues, "local_dependency") {
 		t.Errorf("editable poetry package did not report local_dependency: %+v", result.Issues)
 	}
-	for _, name := range []string{"editable-pkg", "local-crate", "local.project", "test-only", "unresolved", "local_gem", "racc"} {
+	for _, name := range []string{"editable-pkg", "local-crate", "local.project", "test-only", "unresolved", "local_gem", "racc",
+		"file:///tmp/local", "local_pkg", "local_dep"} {
 		if slices.ContainsFunc(result.Components, func(c agentlink.Component) bool {
 			return c.Name == name
 		}) {

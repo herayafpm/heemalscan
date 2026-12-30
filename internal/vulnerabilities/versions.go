@@ -386,6 +386,8 @@ func comparator(ecosystem string) compareVersion {
 		return maven
 	case "RubyGems":
 		return rubygems
+	case "SwiftURL", "Pub", "Hex":
+		return versioncmp.Semver
 	case inventory.Ubuntu2604:
 		return versioncmp.Debian
 	default:

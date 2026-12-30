@@ -16,6 +16,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -608,6 +609,15 @@ func TestGitReposWithPostgres(t *testing.T) {
 			_, _ = w.Write([]byte(`{"diffs":[{"source":{"toString":"feature.php"},"destination":{"toString":"feature.php"},` +
 				`"hunks":[{"segments":[{"type":"ADDED","lines":[{"destination":1}]}]}]}]}`))
 			return
+		case strings.HasSuffix(r.URL.Path, "/check-runs") && r.Method == http.MethodPost:
+			_, _ = w.Write([]byte(`{"id":321}`))
+			return
+		case strings.HasPrefix(r.URL.Path, "/repos/owner/pr-repo/pulls/comments/") && r.Method == http.MethodDelete:
+			w.WriteHeader(http.StatusNoContent)
+			return
+		case strings.Contains(r.URL.Path, "/check-runs/321") && r.Method == http.MethodPatch:
+			_, _ = w.Write([]byte(`{"id":321}`))
+			return
 		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/comments/"):
 			_, _ = w.Write([]byte(`{"id":88,"version":3}`))
 			return
@@ -743,7 +753,7 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	recorded := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(recorded) != 5 {
+	if len(recorded) != 6 {
 		t.Fatalf("GitHub API calls = %+v", recorded)
 	}
 	if recorded[0].Method != http.MethodPost || recorded[0].Path != "/repos/owner/pr-repo/statuses/"+headCommit ||
@@ -758,22 +768,31 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if recorded[2].Method != http.MethodGet || recorded[2].Path != "/repos/owner/pr-repo/pulls/42" {
 		t.Fatalf("GitHub diff call = %+v", recorded[2])
 	}
-	if recorded[3].Method != http.MethodPost || recorded[3].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
-		!strings.Contains(recorded[3].Body, `"commit_id":"`+headCommit+`"`) ||
+	if recorded[3].Method != http.MethodPost || recorded[3].Path != "/repos/owner/pr-repo/check-runs" ||
+		!strings.Contains(recorded[3].Body, `"name":"HeemalScan Git scan"`) ||
+		!strings.Contains(recorded[3].Body, `"head_sha":"`+headCommit+`"`) ||
+		!strings.Contains(recorded[3].Body, `"conclusion":"failure"`) ||
+		!strings.Contains(recorded[3].Body, `"annotations"`) ||
 		!strings.Contains(recorded[3].Body, `"path":"fixture.php"`) ||
-		!strings.Contains(recorded[3].Body, `"line":1`) || !strings.Contains(recorded[3].Body, `"side":"RIGHT"`) {
-		t.Fatalf("GitHub inline comment call = %+v", recorded[3])
+		!strings.Contains(recorded[3].Body, `"annotation_level":"failure"`) {
+		t.Fatalf("GitHub check run call = %+v", recorded[3])
 	}
 	if recorded[4].Method != http.MethodPost || recorded[4].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
-		!strings.Contains(recorded[4].Body, `"path":"package-lock.json"`) ||
-		!strings.Contains(recorded[4].Body, "vuln:TEST-IMAGE-1") {
-		t.Fatalf("GitHub vulnerability inline comment call = %+v", recorded[4])
+		!strings.Contains(recorded[4].Body, `"commit_id":"`+headCommit+`"`) ||
+		!strings.Contains(recorded[4].Body, `"path":"fixture.php"`) ||
+		!strings.Contains(recorded[4].Body, `"line":1`) || !strings.Contains(recorded[4].Body, `"side":"RIGHT"`) {
+		t.Fatalf("GitHub inline comment call = %+v", recorded[4])
+	}
+	if recorded[5].Method != http.MethodPost || recorded[5].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
+		!strings.Contains(recorded[5].Body, `"path":"package-lock.json"`) ||
+		!strings.Contains(recorded[5].Body, "vuln:TEST-IMAGE-1") {
+		t.Fatalf("GitHub vulnerability inline comment call = %+v", recorded[5])
 	}
 	var reportStatus string
-	var commentID int64
-	if err := pool.QueryRow(ctx, `SELECT status,comment_id FROM heemalscan.git_pr_reports WHERE scan_id=$1`,
-		prResult.ScanID).Scan(&reportStatus, &commentID); err != nil || reportStatus != "sent" || commentID != 55 {
-		t.Fatalf("PR report row = %q, %d, %v", reportStatus, commentID, err)
+	var commentID, checkRunID int64
+	if err := pool.QueryRow(ctx, `SELECT status,comment_id,check_run_id FROM heemalscan.git_pr_reports WHERE scan_id=$1`,
+		prResult.ScanID).Scan(&reportStatus, &commentID, &checkRunID); err != nil || reportStatus != "sent" || commentID != 55 || checkRunID != 321 {
+		t.Fatalf("PR report row = %q, %d, %d, %v", reportStatus, commentID, checkRunID, err)
 	}
 	var inlineID int64
 	if err := pool.QueryRow(ctx, `SELECT comment_id FROM heemalscan.git_pr_inline_comments WHERE repository_id=$1`,
@@ -783,6 +802,10 @@ func TestGitReposWithPostgres(t *testing.T) {
 	reportList, err := service.ListGitPRReports(ctx, actor, prRepo.ID, 20)
 	if err != nil || len(reportList) != 1 || reportList[0].ScanID != prResult.ScanID || reportList[0].Status != "sent" {
 		t.Fatalf("ListGitPRReports = %+v, %v", reportList, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_pr_inline_comments
+		(repository_id,pull_request_number,finding_key,comment_id) VALUES($1,42,'stale-key',777)`, prRepo.ID); err != nil {
+		t.Fatal(err)
 	}
 	retriedReport, err := service.RetryGitPRReport(ctx, actor, prRepo.ID, prResult.ScanID, "00000000-0000-4000-8000-000000000001")
 	if err != nil || retriedReport.Status != "pending" || retriedReport.Attempts != 0 {
@@ -797,13 +820,22 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	retriedCalls := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(retriedCalls) != 5 || retriedCalls[1].Method != http.MethodPatch ||
+	if len(retriedCalls) != 7 || retriedCalls[1].Method != http.MethodPatch ||
 		retriedCalls[1].Path != "/repos/owner/pr-repo/issues/comments/55" ||
-		retriedCalls[2].Method != http.MethodGet || retriedCalls[3].Method != http.MethodPatch ||
-		retriedCalls[3].Path != "/repos/owner/pr-repo/pulls/comments/91" ||
+		retriedCalls[2].Method != http.MethodGet ||
+		retriedCalls[3].Method != http.MethodPatch || retriedCalls[3].Path != "/repos/owner/pr-repo/check-runs/321" ||
 		retriedCalls[4].Method != http.MethodPatch ||
-		retriedCalls[4].Path != "/repos/owner/pr-repo/pulls/comments/91" {
+		retriedCalls[4].Path != "/repos/owner/pr-repo/pulls/comments/91" ||
+		retriedCalls[5].Method != http.MethodPatch ||
+		retriedCalls[5].Path != "/repos/owner/pr-repo/pulls/comments/91" ||
+		retriedCalls[6].Method != http.MethodDelete ||
+		retriedCalls[6].Path != "/repos/owner/pr-repo/pulls/comments/777" {
 		t.Fatalf("GitHub retry calls = %+v", retriedCalls)
+	}
+	var staleRows int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM heemalscan.git_pr_inline_comments
+		WHERE repository_id=$1 AND finding_key='stale-key'`, prRepo.ID).Scan(&staleRows); err != nil || staleRows != 0 {
+		t.Fatalf("stale inline comment rows = %d, %v", staleRows, err)
 	}
 
 	// GitLab and Bitbucket PR status/comment delivery uses the same report queue.
@@ -1083,6 +1115,10 @@ func TestGitReposWithPostgres(t *testing.T) {
 		Scan(&expiredCount, &freshCount); err != nil || expiredCount != 0 || freshCount != 1 {
 		t.Fatalf("cache retention expired=%d fresh=%d err=%v", expiredCount, freshCount, err)
 	}
+	cacheSummary, err := service.ScanSummary(ctx, actor)
+	if err != nil || cacheSummary.CacheEntries < 501 || cacheSummary.CacheBytes <= 0 || cacheSummary.CacheStaleEntries != 0 {
+		t.Fatalf("ScanSummary(cache) = %+v, %v", cacheSummary, err)
+	}
 
 	// Operator grants limit Git finding access and occurrence history.
 	var operatorID string
@@ -1147,6 +1183,74 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if _, err := service.HandleWebhook(ctx, publicRepo.ID, webhookRequest, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("HandleWebhook(disabled) error = %v, want ErrNotFound", err)
 	}
+
+	// Scale check: 1,000 findings queried through the API and 60 scans claimed concurrently.
+	scaleRepoID := "55555555-5555-4555-8555-555555555555"
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_repositories
+		(id,agent_id,name,url,normalized_url,default_branch) VALUES($1,$2,'scale-repo',
+		'https://github.com/example/scale.git','https://github.com/example/scale.git','main')`,
+		scaleRepoID, agentID); err != nil {
+		t.Fatal(err)
+	}
+	scaleCommit := strings.Repeat("e", 40)
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_repository_findings
+		(repository_id,fingerprint,path,rule_id,rule_version,category,severity,confidence,
+		 first_commit_sha,last_commit_sha,status,version)
+		SELECT $1, decode(md5(i::text)||md5((i+100000)::text),'hex'), 'scale/file-'||i||'.php',
+		       'scale.rule','1.3.0','malware','low','high',$2,$2,'new',1
+		FROM generate_series(1,1000) i`, scaleRepoID, scaleCommit); err != nil {
+		t.Fatal(err)
+	}
+	scaleStart := time.Now()
+	scalePage, err := service.ListGitFindings(ctx, actor, GitFindingQuery{
+		RepositoryID: scaleRepoID, Severity: "low", Limit: 100, Offset: 900,
+	})
+	if err != nil || scalePage.Total != 1000 || len(scalePage.Items) != 100 {
+		t.Fatalf("ListGitFindings(scale) total=%d items=%d err=%v", scalePage.Total, len(scalePage.Items), err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_repository_scans(repository_id,ref,status)
+		SELECT $1,'scale','queued' FROM generate_series(1,60)`, scaleRepoID); err != nil {
+		t.Fatal(err)
+	}
+	var workers sync.WaitGroup
+	var claimed atomic.Int64
+	claimErrors := make(chan error, 8)
+	for worker := 0; worker < 6; worker++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for {
+				lease, err := service.ClaimScan(ctx, agentID)
+				if errors.Is(err, ErrNotFound) {
+					return
+				}
+				if err != nil {
+					claimErrors <- err
+					return
+				}
+				claimed.Add(1)
+				if err := service.CompleteScan(ctx, agentID, lease.ScanID, ScanReport{
+					Attempt: lease.Attempt, Token: lease.Token, Status: "completed",
+					Coverage: "complete", ResolvedCommit: scaleCommit,
+				}, "00000000-0000-4000-8000-000000000001"); err != nil {
+					claimErrors <- err
+					return
+				}
+			}
+		}()
+	}
+	workers.Wait()
+	close(claimErrors)
+	for err := range claimErrors {
+		t.Fatalf("concurrent ClaimScan/CompleteScan: %v", err)
+	}
+	var completedScans int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM heemalscan.git_repository_scans
+		WHERE repository_id=$1 AND status='completed'`, scaleRepoID).Scan(&completedScans); err != nil || completedScans != 60 {
+		t.Fatalf("scale scans completed=%d err=%v", completedScans, err)
+	}
+	t.Logf("Git scale check: 1000 findings page + 60 concurrent scan leases (claimed %d) in %s",
+		claimed.Load(), time.Since(scaleStart))
 }
 
 func claimSpecificScan(t *testing.T, service *Service, ctx context.Context, agentID, scanID, commit string) ScanLease {

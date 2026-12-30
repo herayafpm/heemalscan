@@ -12,6 +12,8 @@ import (
 
 var lockVersionLine = regexp.MustCompile(`^\s*version(?:\s+|:\s*)["']?([^"'\s]+)["']?\s*$`)
 var tomlString = regexp.MustCompile(`^([A-Za-z0-9_-]+)\s*=\s*["']([^"']+)["']`)
+var hexPackageLine = regexp.MustCompile(`^\s*"([A-Za-z0-9_]+)"\s*:\s*\{:(hex|path|git)\b`)
+var hexHexLine = regexp.MustCompile(`^\s*"([A-Za-z0-9_]+)"\s*:\s*\{:hex,\s*:[A-Za-z0-9_]+,\s*"([^"]+)"`)
 
 func pythonPackageVersion(version string) string {
 	version = strings.TrimSpace(version)
@@ -472,6 +474,194 @@ func (c *collector) bundlerLock(data []byte, location string) {
 		}
 		found = true
 		c.add("RubyGems", name, version, "declared", location, "unknown")
+	}
+	if scanner.Err() != nil {
+		c.issue("invalid_metadata")
+	} else if !found {
+		c.issue("no_supported_metadata")
+	}
+}
+
+func normalizeSwiftLocation(raw string) string {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	if value == "" {
+		return ""
+	}
+	for _, prefix := range []string{"https://", "http://", "git://", "ssh://git@", "git@"} {
+		if strings.HasPrefix(value, prefix) {
+			value = strings.TrimPrefix(value, prefix)
+			break
+		}
+	}
+	if colon := strings.Index(value, ":"); colon > 0 && !strings.Contains(value[:colon], "/") {
+		value = value[:colon] + "/" + value[colon+1:]
+	}
+	value = strings.TrimRight(value, "/")
+	value = strings.TrimSuffix(value, ".git")
+	return value
+}
+
+type swiftPin struct {
+	Identity      string `json:"identity"`
+	Location      string `json:"location"`
+	Package       string `json:"package"`
+	RepositoryURL string `json:"repositoryURL"`
+	State         struct {
+		Version string `json:"version"`
+	} `json:"state"`
+}
+
+func (c *collector) swiftResolved(data []byte, location string) {
+	var lock struct {
+		Pins   []swiftPin `json:"pins"`
+		Object struct {
+			Pins []swiftPin `json:"pins"`
+		} `json:"object"`
+	}
+	if !c.decode(data, &lock) {
+		return
+	}
+	pins := lock.Pins
+	if len(pins) == 0 {
+		pins = lock.Object.Pins
+	}
+	if len(pins) == 0 {
+		c.issue("no_supported_metadata")
+		return
+	}
+	for _, pin := range pins {
+		raw := pin.Location
+		if raw == "" {
+			raw = pin.RepositoryURL
+		}
+		if strings.HasPrefix(raw, "file:") || strings.HasPrefix(raw, ".") || strings.HasPrefix(raw, "/") {
+			c.issue("local_dependency")
+			continue
+		}
+		name := normalizeSwiftLocation(raw)
+		version := strings.TrimSpace(pin.State.Version)
+		if name == "" || version == "" {
+			c.issue("unpinned_version")
+			continue
+		}
+		if !swiftName.MatchString(name) || !semver.MatchString(version) {
+			if swiftName.MatchString(name) {
+				c.issue("unpinned_version")
+			} else {
+				c.issue("invalid_metadata")
+			}
+			continue
+		}
+		c.add("SwiftURL", name, version, "declared", location, "unknown")
+	}
+}
+
+func (c *collector) pubLock(data []byte, location string) {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	inPackages, found := false, false
+	name, version, source, dependency := "", "", "", ""
+	flush := func() {
+		if name == "" {
+			return
+		}
+		switch source {
+		case "", "hosted":
+			if version == "" || !registryPackageName.MatchString(name) || !semver.MatchString(version) {
+				if registryPackageName.MatchString(name) && version != "" {
+					c.issue("unpinned_version")
+				} else {
+					c.issue("invalid_metadata")
+				}
+				break
+			}
+			kind := "unknown"
+			if strings.Contains(dependency, "direct") {
+				kind = "direct"
+			} else if dependency == "transitive" {
+				kind = "transitive"
+			}
+			found = true
+			c.add("Pub", name, version, "declared", location, kind)
+		case "path", "git":
+			c.issue("local_dependency")
+		case "sdk":
+		default:
+			c.issue("unsupported_format")
+		}
+		name, version, source, dependency = "", "", "", ""
+	}
+	for scanner.Scan() {
+		raw := strings.TrimRight(scanner.Text(), "\r")
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		indent := len(raw) - len(strings.TrimLeft(raw, " "))
+		if !inPackages {
+			if indent == 0 && trimmed == "packages:" {
+				inPackages = true
+			}
+			continue
+		}
+		if indent == 0 {
+			flush()
+			inPackages = false
+			continue
+		}
+		if indent == 2 && strings.HasSuffix(trimmed, ":") {
+			flush()
+			name = strings.TrimSuffix(trimmed, ":")
+			continue
+		}
+		if indent != 4 || name == "" {
+			continue
+		}
+		key, value, ok := strings.Cut(trimmed, ":")
+		if !ok {
+			continue
+		}
+		value = strings.Trim(strings.TrimSpace(value), `"'`)
+		switch strings.TrimSpace(key) {
+		case "version":
+			version = value
+		case "source":
+			source = strings.ToLower(value)
+		case "dependency":
+			dependency = strings.ToLower(value)
+		}
+	}
+	flush()
+	if scanner.Err() != nil {
+		c.issue("invalid_metadata")
+	} else if !found {
+		c.issue("no_supported_metadata")
+	}
+}
+
+func (c *collector) hexLock(data []byte, location string) {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	found := false
+	for scanner.Scan() {
+		line := strings.TrimRight(scanner.Text(), "\r")
+		if match := hexHexLine.FindStringSubmatch(line); match != nil {
+			name, version := match[1], match[2]
+			if !registryPackageName.MatchString(name) || !semver.MatchString(version) {
+				if registryPackageName.MatchString(name) {
+					c.issue("unpinned_version")
+				} else {
+					c.issue("invalid_metadata")
+				}
+				continue
+			}
+			found = true
+			c.add("Hex", name, version, "declared", location, "unknown")
+			continue
+		}
+		if match := hexPackageLine.FindStringSubmatch(line); match != nil && match[2] != "hex" {
+			c.issue("local_dependency")
+		}
 	}
 	if scanner.Err() != nil {
 		c.issue("invalid_metadata")

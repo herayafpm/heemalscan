@@ -62,13 +62,19 @@ func TestBaselineRuleSamples(t *testing.T) {
 		{"python.dynamic-input", "w.py", "code = input()\n{exec}(code)", nil},
 		{"php.tainted-sink", "taint.php", "<?php $a = {post}['c'];\n$b = $a;\n$c = $b;\n$x = 1;\n$y = 2;\n{system}($c);", []string{
 			"<?php $a = {post}['c'];\n$a = 'safe';\n{system}($a);",
-			"<?php $a = 'safe';\n$b = $a;\n{system}($b);"}},
+			"<?php $a = 'safe';\n$b = $a;\n{system}($b);",
+			"<?php $a = '$_POST[c]';\n$b = $a;\n$x = 1;\n$y = 2;\n{system}($b);",
+			"<?php $a = (int){post}['c'];\n$b = $a;\n$x = 1;\n$y = 2;\n{system}($b);"}},
 		{"javascript.tainted-sink", "taint.mjs", "const a = req.body.cmd;\nconst b = a;\nconst c = b;\nconst x = 1;\nconst y = 2;\n{exec}(c);", []string{
 			"const a = req.body.cmd;\na = 'safe';\n{exec}(a);",
-			"const a = 'safe';\nconst b = a;\n{exec}(b);"}},
+			"const a = 'safe';\nconst b = a;\n{exec}(b);",
+			"const a = 'req.body.cmd';\nconst b = a;\nconst x = 1;\nconst y = 2;\n{exec}(b);",
+			"const a = Number(req.body.id);\nconst b = a;\nconst x = 1;\nconst y = 2;\n{exec}(b);"}},
 		{"python.tainted-sink", "taint.py", "a = input()\nb = a\nc = b\nx = 1\ny = 2\n{exec}(c)", []string{
 			"a = input()\na = 'safe'\n{exec}(a)",
-			"a = 'safe'\nb = a\n{exec}(b)"}},
+			"a = 'safe'\nb = a\n{exec}(b)",
+			"a = 'input()'\nb = a\nx = 1\ny = 2\n{exec}(b)",
+			"a = int(input())\nb = a\nx = 1\ny = 2\n{exec}(b)"}},
 
 		{"php.system-request", "a.php", "<?php {system}({get}['c']);", []string{
 			"<?php $db->{exec}({post}['sql']);", "<?php {system}('uptime');"}},

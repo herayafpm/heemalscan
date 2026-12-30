@@ -1014,7 +1014,14 @@ export default function GitReposPage() {
                 {tr('parsial', 'partial')} · {summary.failed}{' '}
                 {tr('gagal', 'failed')} · {summary.findings}{' '}
                 {tr('temuan', 'findings')} · {summary.failed_last_24h}{' '}
-                {tr('gagal/parsial 24 jam', 'failed/partial in 24h')}
+                {tr('gagal/parsial 24 jam', 'failed/partial in 24h')} ·{' '}
+                {tr('cache blob', 'blob cache')} {summary.cache_entries}{' '}
+                {tr('entri', 'entries')} (
+                {Math.round(summary.cache_bytes / 1024)} KiB
+                {summary.cache_stale_entries > 0
+                  ? ` · ${summary.cache_stale_entries} ${tr('kedaluwarsa', 'expired')}`
+                  : ''}
+                )
               </p>
             )}
             {agents.length ? (

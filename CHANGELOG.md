@@ -2,6 +2,26 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.15.0] - 2026-12-30
+
+### English
+
+- Additional OSV ecosystems and lockfile parsers: SwiftURL (`Package.resolved`), Pub (`pubspec.lock`), and Hex (`mix.lock`), with SemVer comparators and migration `0033_additional_ecosystems.sql`.
+- PR reporting: GitHub Checks API check runs with hunk line annotations (best effort, stored `check_run_id`); stale inline comments are removed after a complete scan for the same PR using the new `pull_request_number` inline-comment key.
+- Bounded data-flow detection now strips string literals/inline comments and recognizes numeric casts/sanitizers.
+- Git summary reports central blob cache entries, bytes, and stale entries; scale test covers 1,000 findings and 60 concurrent scan leases, plus a 100-commit worker history test.
+- Real validation: published `v0.13.0` packages upgraded to `v0.14.0` through signed upgrade control in an Ubuntu 26.04 VM; browser E2E against a real server/PostgreSQL (admin grant → operator triage → Git remediation plan).
+- Live provider account delivery remains unvalidated because disposable credentials/repositories were unavailable; full AST parsing is still not implemented (bounded token/data-flow only).
+
+### Bahasa Indonesia
+
+- Ekosistem OSV dan parser lockfile tambahan: SwiftURL (`Package.resolved`), Pub (`pubspec.lock`), dan Hex (`mix.lock`), dengan komparator SemVer dan migrasi `0033_additional_ecosystems.sql`.
+- Pelaporan PR: check run GitHub Checks API dengan anotasi baris hunk (best effort, `check_run_id` disimpan); komentar inline usang dihapus setelah scan lengkap pada PR yang sama memakai kunci `pull_request_number` baru.
+- Analisis aliran data terbatas kini mengabaikan literal string/komentar inline dan mengenali cast/sanitizer numerik.
+- Ringkasan Git melaporkan entri, byte, dan entri kedaluwarsa cache blob pusat; uji skala mencakup 1.000 temuan dan 60 lease scan bersamaan, plus uji riwayat 100 commit dengan worker.
+- Validasi nyata: paket rilis `v0.13.0` di-upgrade ke `v0.14.0` lewat jalur upgrade bertanda tangan di VM Ubuntu 26.04; E2E browser terhadap server/PostgreSQL nyata (grant admin → triase operator → rencana perbaikan Git).
+- Pengiriman ke akun provider live masih belum tervalidasi karena kredensial/repo sekali pakai tidak tersedia; parser AST penuh belum ada (hanya token/aliran data terbatas).
+
 ## [0.14.0] - 2026-12-30
 
 ### English

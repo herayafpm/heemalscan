@@ -19,6 +19,7 @@ type GitScanDetail = Schema['GitScanDetail']
 type GitScanSummary = Schema['GitScanSummary']
 type GitWebhookConfig = Schema['GitWebhookConfig']
 type GitWebhookResult = Schema['GitWebhookResult']
+type GitPRReport = Schema['GitPRReport']
 type Agent = Schema['AgentPage']['items'][number]
 
 const scanLabels: Record<GitScan['status'], [string, string]> = {
@@ -72,6 +73,7 @@ export default function GitReposPage() {
   const [webhookDeliveries, setWebhookDeliveries] = useState<
     Record<string, Schema['GitWebhookDelivery'][]>
   >({})
+  const [prReports, setPrReports] = useState<Record<string, GitPRReport[]>>({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -475,6 +477,45 @@ export default function GitReposPage() {
       }))
     } catch (cause) {
       setError(message(cause, tr))
+    }
+  }
+
+  async function loadPRReports(repositoryID: string) {
+    setError('')
+    try {
+      const result = await apiRequest<Schema['GitPRReportList']>(
+        `git/repositories/${repositoryID}/pr-reports?limit=20`,
+      )
+      setPrReports((current) => ({
+        ...current,
+        [repositoryID]: result.items,
+      }))
+    } catch (cause) {
+      setError(message(cause, tr))
+    }
+  }
+
+  async function retryPRReport(repositoryID: string, scanID: string) {
+    if (session?.role !== 'admin') return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await apiRequest<GitPRReport>(
+        `git/repositories/${repositoryID}/pr-reports/${encodeURIComponent(scanID)}/retry`,
+        { method: 'POST', csrf: session.csrf_token },
+      )
+      setNotice(
+        tr(
+          `Laporan PR diantrikan ulang untuk scan ${result.scan_id}.`,
+          `PR report requeued for scan ${result.scan_id}.`,
+        ),
+      )
+      await loadPRReports(repositoryID)
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -1128,6 +1169,14 @@ export default function GitReposPage() {
                   >
                     {tr('Log webhook', 'Webhook log')}
                   </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void loadPRReports(repository.id)}
+                  >
+                    {tr('Laporan PR', 'PR reports')}
+                  </button>
                 </form>
                 {editingRepository === repository.id && (
                   <form
@@ -1231,6 +1280,35 @@ export default function GitReposPage() {
                       {tr('Simpan perubahan', 'Save changes')}
                     </button>
                   </form>
+                )}
+                {prReports[repository.id] && (
+                  <div className="settings-audit">
+                    <h4>{tr('Laporan PR terbaru', 'Recent PR reports')}</h4>
+                    {prReports[repository.id].length === 0 && (
+                      <p>{tr('Belum ada laporan PR.', 'No PR reports yet.')}</p>
+                    )}
+                    {prReports[repository.id].map((report) => (
+                      <p key={report.scan_id}>
+                        <code>{report.scan_id.slice(0, 8)}</code> · PR #
+                        {report.pull_request_number} · {report.ref} ·{' '}
+                        {report.status} ({report.attempts}{' '}
+                        {tr('percobaan', 'attempts')})
+                        {report.last_error && ` · ${report.last_error}`}{' '}
+                        {report.status !== 'processing' && (
+                          <button
+                            className="button button-secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void retryPRReport(repository.id, report.scan_id)
+                            }
+                          >
+                            {tr('Ulangi laporan', 'Retry report')}
+                          </button>
+                        )}
+                      </p>
+                    ))}
+                  </div>
                 )}
                 {webhookDeliveries[repository.id] && (
                   <div className="settings-audit">

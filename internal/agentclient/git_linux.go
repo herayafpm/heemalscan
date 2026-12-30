@@ -20,7 +20,6 @@ import (
 	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"github.com/herayafpm/heemalscan/internal/inventory"
 	"github.com/herayafpm/heemalscan/internal/targetpath"
-	"github.com/herayafpm/heemalscan/internal/targetwatch"
 	"github.com/herayafpm/heemalscan/internal/workerbox"
 )
 
@@ -409,77 +408,6 @@ func (s *Scanner) scanGit(ctx context.Context, state State, lease agentlink.GitS
 		}
 		return s.scanGitHistory(ctx, state, client, checkout, commit, rules, signatures, limits, report, historyLimit)
 	}
-	var files int64
-	partial := false
-	stopCode := ""
-	incomplete, walkErr := targetwatch.Walk(ctx, root, []string{".git"}, nil, func(relative string) error {
-		if files >= maxGitFiles {
-			return errGitRepoLimit
-		}
-		if !s.acquireWorker(ctx) {
-			stopCode = "scan_timeout"
-			return ctx.Err()
-		}
-		options := s.options
-		options.Rules = rules
-		result := inspectApprovedFile(ctx, root, options, limits, relative)
-		s.releaseWorker()
-		files++
-		if result.Status != "inspected" || result.Analysis == nil || result.Analysis.Status != "analyzed" {
-			partial = true
-		}
-		if signatures != nil {
-			applySignatures(signatures, &result)
-		}
-		if result.Analysis != nil {
-			for _, finding := range result.Analysis.Findings {
-				if len(report.Findings) >= maxGitFindings {
-					partial = true
-					return errGitFindingsFull
-				}
-				report.Findings = append(report.Findings, agentlink.GitScanFinding{
-					CommitSHA: commit, Path: relative, BlobSHA256: result.SHA256,
-					RuleID: finding.RuleID, RuleVersion: finding.RuleVersion,
-					Category: finding.Category, Severity: finding.Severity,
-					Confidence: finding.Confidence, Line: finding.Evidence.Line,
-				})
-			}
-		}
-		switch result.Reason {
-		case "disk_limit", "sandbox_unavailable":
-			stopCode = result.Reason
-			return errGitRepoLimit
-		}
-		return nil
-	})
-	report.FilesProcessed = files
-	if stopCode != "" {
-		if stopCode == "disk_limit" {
-			report.ErrorCode = "disk_limit"
-		} else if stopCode == "scan_timeout" {
-			report.ErrorCode = "scan_timeout"
-		} else {
-			report.ErrorCode = "sandbox_unavailable"
-		}
-		report.Status, report.Coverage = "failed", "failed"
-		return report
-	}
-	if errors.Is(walkErr, errGitRepoLimit) {
-		report.Status, report.ErrorCode, report.Coverage = "failed", "repo_limit", "partial"
-		return report
-	}
-	if errors.Is(walkErr, errGitFindingsFull) {
-		partial = true
-	} else if walkErr != nil && ctx.Err() == nil {
-		partial = true
-	}
-	if ctx.Err() != nil {
-		return fail("scan_timeout")
-	}
-	if incomplete || partial {
-		report.Status, report.ErrorCode, report.Coverage = "partial", "scan_incomplete", "partial"
-	} else {
-		report.Status, report.Coverage = "completed", "complete"
-	}
-	return report
+	return s.scanGitCommits(ctx, state, client, checkout, commit, rules, signatures, limits,
+		report, []string{commit}, false)
 }

@@ -401,6 +401,10 @@ func (s *Service) RetryWebhookDelivery(ctx context.Context, actor auth.Principal
 func itoaArg(value int) string            { return strconv.Itoa(value) }
 func joinFilters(filters []string) string { return strings.Join(filters, " AND ") }
 
+func samePlanTime(a, b *time.Time) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && a.Equal(*b))
+}
+
 const gitFindingColumns = `f.id::text,f.repository_id::text,r.name,f.path,f.rule_id,f.rule_version,f.category,f.severity,
 	f.confidence,f.first_commit_sha,f.last_commit_sha,f.status,f.version,
 	(SELECT count(*)::integer FROM heemalscan.git_finding_occurrences o WHERE o.finding_id=f.id),
@@ -476,7 +480,10 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 		}
 		var current int
 		var currentStatus string
-		err := tx.QueryRow(ctx, `SELECT version,status FROM heemalscan.git_remediation_plans WHERE finding_id=$1 FOR UPDATE`, findingID).Scan(&current, &currentStatus)
+		var oldDue, oldRisk, oldRequested *time.Time
+		err := tx.QueryRow(ctx, `SELECT version,status,due_at,risk_expires_at,verification_requested_at
+			FROM heemalscan.git_remediation_plans WHERE finding_id=$1 FOR UPDATE`, findingID).
+			Scan(&current, &currentStatus, &oldDue, &oldRisk, &oldRequested)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -504,30 +511,57 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 			}
 			owner = input.OwnerID
 		}
-		var verified any
+		var verified, requested any
 		if input.Status == "verified_fixed" {
 			verified = now
 		}
+		if input.Status == "awaiting_verification" {
+			if oldRequested != nil {
+				requested = *oldRequested
+			} else {
+				requested = now
+			}
+		}
 		err = tx.QueryRow(ctx, `INSERT INTO heemalscan.git_remediation_plans
-			(finding_id,owner_id,status,reason,due_at,risk_expires_at,verified_at)
-			VALUES($1,$2,$3,NULLIF($4,''),$5,$6,$7)
+			(finding_id,owner_id,status,reason,due_at,risk_expires_at,verified_at,verification_requested_at)
+			VALUES($1,$2,$3,NULLIF($4,''),$5,$6,$7,$8)
 			ON CONFLICT(finding_id) DO UPDATE SET owner_id=EXCLUDED.owner_id,status=EXCLUDED.status,
 				reason=EXCLUDED.reason,due_at=EXCLUDED.due_at,risk_expires_at=EXCLUDED.risk_expires_at,
-				verified_at=EXCLUDED.verified_at,version=git_remediation_plans.version+1,updated_at=clock_timestamp()
+				verified_at=EXCLUDED.verified_at,verification_requested_at=EXCLUDED.verification_requested_at,
+				version=git_remediation_plans.version+1,updated_at=clock_timestamp()
 			RETURNING finding_id::text,status,COALESCE(owner_id::text,''),
 				COALESCE((SELECT login FROM heemalscan.users WHERE id=git_remediation_plans.owner_id),''),
 				COALESCE(reason,''),due_at,risk_expires_at,verified_at,version,updated_at`,
-			findingID, owner, input.Status, input.Reason, input.DueAt, input.RiskExpiresAt, verified).
+			findingID, owner, input.Status, input.Reason, input.DueAt, input.RiskExpiresAt, verified, requested).
 			Scan(&result.FindingID, &result.Status, &result.OwnerID, &result.Owner, &result.Reason,
 				&result.DueAt, &result.RiskExpiresAt, &result.VerifiedAt, &result.Version, &result.UpdatedAt)
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.audit_events
-			(correlation_id,actor_id,action,object_type,object_id,outcome,redacted_details)
-			VALUES($1,$2,'git.remediation.saved','git_repository_finding',$3,'success',jsonb_build_object('status',$4::text))`,
-			correlation, actor.UserID, findingID, input.Status)
-		return err
+		if err = auditGitPlan(ctx, tx, findingID, actor.UserID, correlation,
+			"git.remediation.saved", input.Status); err != nil {
+			return err
+		}
+		if !samePlanTime(oldDue, result.DueAt) {
+			if err = notifyGitPlan(ctx, tx, findingID, "deadline_changed",
+				strconv.Itoa(result.Version)); err != nil {
+				return err
+			}
+		}
+		if (currentStatus == "risk_accepted") != (result.Status == "risk_accepted") ||
+			!samePlanTime(oldRisk, result.RiskExpiresAt) {
+			if err = notifyGitPlan(ctx, tx, findingID, "risk_changed",
+				strconv.Itoa(result.Version)); err != nil {
+				return err
+			}
+		}
+		if result.Status == "verified_fixed" {
+			if err = notifyGitPlan(ctx, tx, findingID, "verified",
+				strconv.Itoa(result.Version)); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return result, err
 }

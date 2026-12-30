@@ -234,6 +234,18 @@ func (s *Scanner) scanGitHistory(ctx context.Context, state State, client *http.
 	if len(commits) == 0 {
 		return fail("git_history_failed")
 	}
+	return s.scanGitCommits(ctx, state, client, checkout, resolvedCommit, rules, signatures, limits, report, commits, truncated)
+}
+
+func (s *Scanner) scanGitCommits(ctx context.Context, state State, client *http.Client, checkout, resolvedCommit string, rules []byte,
+	signatures *detect.SignatureSet, limits agentlink.WorkerLimits, report agentlink.GitScanReport, commits []string, truncated bool) agentlink.GitScanReport {
+	fail := func(code string) agentlink.GitScanReport {
+		report.Status, report.ErrorCode, report.Coverage = "failed", code, "failed"
+		return report
+	}
+	if len(commits) == 0 {
+		return fail("git_history_failed")
+	}
 	partial := truncated
 	blobsDir, err := os.MkdirTemp("", "heemalscan-git-blobs-")
 	if err != nil {

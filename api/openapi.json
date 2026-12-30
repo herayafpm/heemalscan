@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "HeemalScan API",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "Kontrak pusat, dashboard, dan agent. x-implementation menunjukkan operasi yang tersedia. Endpoint planned disediakan sebagai referensi pengembangan."
   },
   "paths": {
@@ -5918,6 +5918,216 @@
           }
         }
       }
+    },
+    "/api/v1/git/repositories/{id}/pr-reports": {
+      "get": {
+        "operationId": "listGitPRReports",
+        "summary": "Riwayat laporan PR GitHub/GitLab/Bitbucket",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitPRReportList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/repositories/{id}/pr-reports/{scanId}/retry": {
+      "post": {
+        "operationId": "retryGitPRReport",
+        "summary": "Antrikan ulang laporan PR",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "scanId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitPRReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/notifications": {
+      "get": {
+        "operationId": "listGitPlanNotices",
+        "summary": "Daftar notifikasi rencana perbaikan Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitPlanNoticeList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/notifications/{id}/read": {
+      "post": {
+        "operationId": "readGitPlanNotice",
+        "summary": "Tandai notifikasi rencana Git dibaca",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Operasi berhasil."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11198,6 +11408,99 @@
             "type": "string"
           }
         }
+      },
+      "GitPRReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scan_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "pull_request_number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "ref": {
+            "type": "string"
+          },
+          "resolved_commit": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "processing", "sent", "failed"]
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "scan_id",
+          "pull_request_number",
+          "ref",
+          "status",
+          "attempts",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "GitPRReportList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitPRReport"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "GitPlanNotice": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "finding_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "read_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": ["id", "kind", "finding_id", "created_at"]
+      },
+      "GitPlanNoticeList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitPlanNotice"
+            }
+          }
+        },
+        "required": ["items"]
       }
     }
   }

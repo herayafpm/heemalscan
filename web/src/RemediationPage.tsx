@@ -19,6 +19,7 @@ type Input = Omit<components['schemas']['RemediationPlanCreate'], 'finding_id'>
 type GitFinding = components['schemas']['GitFinding']
 type GitFindingList = components['schemas']['GitFindingList']
 type GitPlan = components['schemas']['GitPlan']
+type GitPlanNotice = components['schemas']['GitPlanNotice']
 
 function planLabel(status: string, tr: (id: string, en: string) => string) {
   const entry = statuses[status as PlanStatus]
@@ -393,6 +394,7 @@ export default function RemediationPage() {
     list: GitFindingList
     session: Session
   }>()
+  const [gitNotices, setGitNotices] = useState<GitPlanNotice[]>([])
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const [login, setLogin] = useState(false)
@@ -435,9 +437,15 @@ export default function RemediationPage() {
     void Promise.all([
       apiRequest<GitFindingList>('git/findings?limit=100', { signal }),
       accountAPI.session(signal),
+      apiRequest<{ items: GitPlanNotice[] }>('git/notifications?limit=30', {
+        signal,
+      }),
     ])
-      .then(([list, session]) => {
-        if (!signal.aborted) setGitData({ list, session })
+      .then(([list, session, notices]) => {
+        if (!signal.aborted) {
+          setGitData({ list, session })
+          setGitNotices(notices.items)
+        }
       })
       .catch((cause: unknown) => {
         if (signal.aborted) return
@@ -447,6 +455,26 @@ export default function RemediationPage() {
       })
     return () => controller.abort()
   }, [gitEligible, revision])
+
+  async function markGitNoticeRead(id: string) {
+    if (!gitData) return
+    setBusy(true)
+    setError('')
+    try {
+      await apiRequest<void>(
+        `git/notifications/${encodeURIComponent(id)}/read`,
+        {
+          method: 'POST',
+          csrf: gitData.session.csrf_token,
+        },
+      )
+      refresh()
+    } catch (cause) {
+      setError(handleError(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function refresh() {
     setError('')
@@ -761,6 +789,39 @@ export default function RemediationPage() {
               'Git finding remediation plans',
             )}
           </h2>
+          {gitNotices.length > 0 && (
+            <div className="settings-audit">
+              <h3>{tr('Notifikasi rencana Git', 'Git plan notifications')}</h3>
+              <ul>
+                {gitNotices.map((notice) => (
+                  <li key={notice.id} className="settings-values">
+                    <a
+                      className="account-link"
+                      href={gitLink(notice.finding_id)}
+                    >
+                      {notices[notice.kind]
+                        ? tr(notices[notice.kind][0], notices[notice.kind][1])
+                        : notice.kind}
+                    </a>{' '}
+                    · {formatDate(notice.created_at)}
+                    {!notice.read_at && (
+                      <>
+                        {' '}
+                        <button
+                          type="button"
+                          className="button button-secondary"
+                          disabled={busy}
+                          onClick={() => void markGitNoticeRead(notice.id)}
+                        >
+                          {tr('Tandai dibaca', 'Mark as read')}
+                        </button>
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {gitFinding &&
             (() => {
               const selectedGit = gitData.list.items.find(

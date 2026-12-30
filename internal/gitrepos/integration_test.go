@@ -461,6 +461,39 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if _, err := service.UpdateGitFindingStatus(ctx, actor, finding.ID, "ignored", finding.Version, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
 		t.Fatalf("UpdateGitFindingStatus(stale) error = %v, want ErrConflict", err)
 	}
+	completeNextScan := func(repoID string, report ScanReport) {
+		t.Helper()
+		scan, createErr := service.CreateScan(ctx, actor, repoID, ScanCreateRequest{Ref: "main"}, "00000000-0000-4000-8000-000000000001")
+		if createErr != nil {
+			t.Fatalf("CreateScan(auto verification) = %v", createErr)
+		}
+		for attempt := 0; attempt < 30; attempt++ {
+			lease, claimErr := service.ClaimScan(ctx, agentID)
+			if claimErr != nil {
+				t.Fatalf("ClaimScan(auto verification) = %v", claimErr)
+			}
+			if lease.ScanID == scan.ID {
+				report.Attempt, report.Token = lease.Attempt, lease.Token
+				if report.ResolvedCommit == "" {
+					report.ResolvedCommit = commit
+				}
+				if report.Status == "" {
+					report.Status, report.Coverage = "completed", "complete"
+				}
+				if completeErr := service.CompleteScan(ctx, agentID, scan.ID, report, "00000000-0000-4000-8000-000000000001"); completeErr != nil {
+					t.Fatalf("CompleteScan(auto verification) = %v", completeErr)
+				}
+				return
+			}
+			if completeErr := service.CompleteScan(ctx, agentID, lease.ScanID, ScanReport{
+				Attempt: lease.Attempt, Token: lease.Token, Status: "completed",
+				Coverage: "complete", ResolvedCommit: commit,
+			}, "00000000-0000-4000-8000-000000000001"); completeErr != nil {
+				t.Fatalf("CompleteScan(drain) = %v", completeErr)
+			}
+		}
+		t.Fatal("auto verification scan was not claimed")
+	}
 	due := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Second)
 	plan, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
 		Status: "planned", OwnerID: adminID, Reason: "upgrade dependency", DueAt: &due,
@@ -475,20 +508,69 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if _, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{Status: "risk_accepted", Reason: "temporary"}, plan.Version, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("SaveGitPlan(risk without expiry) error = %v, want ErrInvalid", err)
 	}
+	awaiting, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
+		Status: "awaiting_verification", OwnerID: adminID, Reason: "waiting for scan",
+	}, plan.Version, "00000000-0000-4000-8000-000000000001")
+	if err != nil || awaiting.Status != "awaiting_verification" || awaiting.Version != 2 {
+		t.Fatalf("SaveGitPlan(awaiting) = %+v, %v", awaiting, err)
+	}
+	completeNextScan(publicRepo.ID, ScanReport{})
+	verified, err := service.ListGitFindings(ctx, actor, GitFindingQuery{Status: "reviewed", Severity: "high"})
+	if err != nil || len(verified.Items) != 1 || verified.Items[0].Plan == nil ||
+		verified.Items[0].Plan.Status != "verified_fixed" || verified.Items[0].Plan.VerifiedAt == nil ||
+		verified.Items[0].Plan.Version != 3 {
+		t.Fatalf("ListGitFindings(auto verified) = %+v, %v", verified, err)
+	}
+	completeNextScan(publicRepo.ID, ScanReport{
+		FilesProcessed: 1,
+		Findings: []ScanFinding{{
+			CommitSHA: commit, Path: "fixture.php", BlobSHA256: strings.Repeat("b", 64),
+			RuleID: "php.dynamic-request", RuleVersion: "1.2.0", Category: "backdoor",
+			Severity: "high", Confidence: "medium", Line: 1,
+		}},
+	})
+	reopened, err := service.ListGitFindings(ctx, actor, GitFindingQuery{Status: "reviewed", Severity: "high"})
+	if err != nil || len(reopened.Items) != 1 || reopened.Items[0].Plan == nil ||
+		reopened.Items[0].Plan.Status != "needs_review" || reopened.Items[0].Plan.VerifiedAt != nil ||
+		reopened.Items[0].Plan.Version != 4 {
+		t.Fatalf("ListGitFindings(reopened) = %+v, %v", reopened, err)
+	}
+	noticeList, err := service.ListGitPlanNotices(ctx, actor, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hasNotice := func(kind string) bool {
+		for _, notice := range noticeList {
+			if notice.Kind == kind && notice.FindingID == finding.ID {
+				return true
+			}
+		}
+		return false
+	}
+	for _, kind := range []string{"remediation.deadline_changed", "remediation.verified", "remediation.reopened"} {
+		if !hasNotice(kind) {
+			t.Fatalf("missing Git plan notification %s in %+v", kind, noticeList)
+		}
+	}
+	if len(noticeList) > 0 {
+		if err := service.ReadGitPlanNotice(ctx, actor, noticeList[0].ID); err != nil {
+			t.Fatalf("ReadGitPlanNotice = %v", err)
+		}
+	}
 	expiry := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
 	accepted, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
 		Status: "risk_accepted", Reason: "temporary", RiskExpiresAt: &expiry,
-	}, plan.Version, "00000000-0000-4000-8000-000000000001")
-	if err != nil || accepted.Status != "risk_accepted" || accepted.Version != 2 || accepted.RiskExpiresAt == nil {
+	}, reopened.Items[0].Plan.Version, "00000000-0000-4000-8000-000000000001")
+	if err != nil || accepted.Status != "risk_accepted" || accepted.Version != 5 || accepted.RiskExpiresAt == nil {
 		t.Fatalf("SaveGitPlan(risk accepted) = %+v, %v", accepted, err)
 	}
-	verified, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
+	verifiedManual, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
 		Status: "verified_fixed",
 	}, accepted.Version, "00000000-0000-4000-8000-000000000001")
-	if err != nil || verified.Status != "verified_fixed" || verified.VerifiedAt == nil || verified.Version != 3 {
-		t.Fatalf("SaveGitPlan(verified) = %+v, %v", verified, err)
+	if err != nil || verifiedManual.Status != "verified_fixed" || verifiedManual.VerifiedAt == nil || verifiedManual.Version != 6 {
+		t.Fatalf("SaveGitPlan(verified) = %+v, %v", verifiedManual, err)
 	}
-	if _, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{Status: "planned"}, verified.Version, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+	if _, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{Status: "planned"}, verifiedManual.Version, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
 		t.Fatalf("SaveGitPlan(after verified) error = %v, want ErrConflict", err)
 	}
 	withPlan, err := service.ListGitFindings(ctx, actor, GitFindingQuery{Status: "reviewed", Severity: "high"})
@@ -498,19 +580,35 @@ func TestGitReposWithPostgres(t *testing.T) {
 
 	// Pull request webhook metadata, lockfile advisory matching, and GitHub status/comment reporting.
 	type githubCall struct {
-		Method, Path, Auth, Body string
+		Method, Path, Auth, Token, Body string
 	}
 	var callsMu sync.Mutex
 	var calls []githubCall
 	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		callsMu.Lock()
-		calls = append(calls, githubCall{r.Method, r.URL.Path, r.Header.Get("Authorization"), string(body)})
+		calls = append(calls, githubCall{r.Method, r.URL.EscapedPath(), r.Header.Get("Authorization"),
+			r.Header.Get("PRIVATE-TOKEN"), string(body)})
 		callsMu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
-		if strings.HasSuffix(r.URL.Path, "/comments") && r.Method == http.MethodPost {
+		id := int64(0)
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/pulls/42/comments") && r.Method == http.MethodPost:
+			id = 91
+		case strings.Contains(r.URL.Path, "/pulls/comments/") && r.Method == http.MethodPatch:
+			id = 91
+		case strings.HasSuffix(r.URL.Path, "/issues/42/comments") && r.Method == http.MethodPost:
+			id = 55
+		case strings.Contains(r.URL.Path, "/issues/comments/") && r.Method == http.MethodPatch:
+			id = 55
+		case strings.HasSuffix(r.URL.Path, "/notes") && r.Method == http.MethodPost:
+			id = 66
+		case strings.Contains(r.URL.Path, "/pullrequests/") && strings.HasSuffix(r.URL.Path, "/comments") && r.Method == http.MethodPost:
+			id = 77
+		}
+		if id > 0 {
 			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"id":55}`))
+			_, _ = fmt.Fprintf(w, `{"id":%d}`, id)
 			return
 		}
 		w.WriteHeader(http.StatusCreated)
@@ -518,6 +616,8 @@ func TestGitReposWithPostgres(t *testing.T) {
 	}))
 	defer github.Close()
 	service.githubAPI = github.URL
+	service.gitlabAPI = github.URL
+	service.bitbucketAPI = github.URL
 	importGitTestAdvisory(t, ctx, pool, actor, "osv-npm", "@fixture/demo", "CVE-2026-77777", "1.0.1")
 	prCredential, err := service.CreateCredential(ctx, actor, CreateCredentialRequest{
 		Name: "PR token", Kind: "token", Username: "x-access-token", Secret: "ghp_pr_report_1234567890",
@@ -612,7 +712,7 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	recorded := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(recorded) != 2 {
+	if len(recorded) != 3 {
 		t.Fatalf("GitHub API calls = %+v", recorded)
 	}
 	if recorded[0].Method != http.MethodPost || recorded[0].Path != "/repos/owner/pr-repo/statuses/"+headCommit ||
@@ -624,11 +724,156 @@ func TestGitReposWithPostgres(t *testing.T) {
 		!strings.Contains(recorded[1].Body, "fixture.php") || !strings.Contains(recorded[1].Body, "vuln:TEST-IMAGE-1") {
 		t.Fatalf("GitHub comment call = %+v", recorded[1])
 	}
+	if recorded[2].Method != http.MethodPost || recorded[2].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
+		!strings.Contains(recorded[2].Body, `"commit_id":"`+headCommit+`"`) ||
+		!strings.Contains(recorded[2].Body, `"path":"fixture.php"`) ||
+		!strings.Contains(recorded[2].Body, `"line":1`) || !strings.Contains(recorded[2].Body, `"side":"RIGHT"`) {
+		t.Fatalf("GitHub inline comment call = %+v", recorded[2])
+	}
 	var reportStatus string
 	var commentID int64
 	if err := pool.QueryRow(ctx, `SELECT status,comment_id FROM heemalscan.git_pr_reports WHERE scan_id=$1`,
 		prResult.ScanID).Scan(&reportStatus, &commentID); err != nil || reportStatus != "sent" || commentID != 55 {
 		t.Fatalf("PR report row = %q, %d, %v", reportStatus, commentID, err)
+	}
+	var inlineID int64
+	if err := pool.QueryRow(ctx, `SELECT comment_id FROM heemalscan.git_pr_comments WHERE scan_id=$1 AND ordinal=0`,
+		prResult.ScanID).Scan(&inlineID); err != nil || inlineID != 91 {
+		t.Fatalf("inline comment row = %d, %v", inlineID, err)
+	}
+	reportList, err := service.ListGitPRReports(ctx, actor, prRepo.ID, 20)
+	if err != nil || len(reportList) != 1 || reportList[0].ScanID != prResult.ScanID || reportList[0].Status != "sent" {
+		t.Fatalf("ListGitPRReports = %+v, %v", reportList, err)
+	}
+	retriedReport, err := service.RetryGitPRReport(ctx, actor, prRepo.ID, prResult.ScanID, "00000000-0000-4000-8000-000000000001")
+	if err != nil || retriedReport.Status != "pending" || retriedReport.Attempts != 0 {
+		t.Fatalf("RetryGitPRReport = %+v, %v", retriedReport, err)
+	}
+	callsMu.Lock()
+	calls = calls[:0]
+	callsMu.Unlock()
+	if sent, err = service.ProcessGitPRReports(ctx, 1); err != nil || sent != 1 {
+		t.Fatalf("ProcessGitPRReports(retry) = %d, %v", sent, err)
+	}
+	callsMu.Lock()
+	retriedCalls := append([]githubCall{}, calls...)
+	callsMu.Unlock()
+	if len(retriedCalls) != 3 || retriedCalls[1].Method != http.MethodPatch ||
+		retriedCalls[1].Path != "/repos/owner/pr-repo/issues/comments/55" ||
+		retriedCalls[2].Method != http.MethodPatch ||
+		retriedCalls[2].Path != "/repos/owner/pr-repo/pulls/comments/91" {
+		t.Fatalf("GitHub retry calls = %+v", retriedCalls)
+	}
+
+	// GitLab and Bitbucket PR status/comment delivery uses the same report queue.
+	glCredential, err := service.CreateCredential(ctx, actor, CreateCredentialRequest{
+		Name: "GL token", Kind: "token", Username: "oauth2", Secret: "glpat_fixture_1234567890",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glRepo, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "gl-repo", URL: "https://gitlab.com/group/sub/proj.git",
+		CredentialID: glCredential.ID, DefaultBranch: "main",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glWebhook, err := service.EnableWebhook(ctx, actor, glRepo.ID, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	glBody := []byte(fmt.Sprintf(`{"object_kind":"merge_request","object_attributes":{"iid":3,"action":"open","source_branch":"feature/gl","target_branch":"main","last_commit":{"id":"%s"},"diff_refs":{"base_sha":"%s","head_sha":"%s"}}}`, headCommit, baseCommit, headCommit))
+	glResult, err := service.HandleWebhook(ctx, glRepo.ID, WebhookRequest{
+		Event: "Merge Request Hook", Body: glBody, GitLabToken: glWebhook.Secret, DeliveryID: "gl-pr-1",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !glResult.Queued {
+		t.Fatalf("HandleWebhook(GitLab PR) = %+v, %v", glResult, err)
+	}
+	glLease := claimSpecificScan(t, service, ctx, agentID, glResult.ScanID, headCommit)
+	if glLease.PullRequestNumber != 3 || glLease.BaseSHA != baseCommit {
+		t.Fatalf("GitLab PR lease = %+v", glLease)
+	}
+	if err := service.CompleteScan(ctx, agentID, glResult.ScanID, ScanReport{
+		Attempt: glLease.Attempt, Token: glLease.Token, Status: "completed",
+		Coverage: "complete", ResolvedCommit: headCommit,
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	callsMu.Lock()
+	calls = calls[:0]
+	callsMu.Unlock()
+	if sent, err = service.ProcessGitPRReports(ctx, 1); err != nil || sent != 1 {
+		t.Fatalf("ProcessGitPRReports(GitLab) = %d, %v", sent, err)
+	}
+	callsMu.Lock()
+	glCalls := append([]githubCall{}, calls...)
+	callsMu.Unlock()
+	if len(glCalls) != 2 ||
+		glCalls[0].Path != "/projects/group%2Fsub%2Fproj/statuses/"+headCommit ||
+		glCalls[0].Token != "glpat_fixture_1234567890" || !strings.Contains(glCalls[0].Body, `"state":"success"`) ||
+		glCalls[1].Path != "/projects/group%2Fsub%2Fproj/merge_requests/3/notes" ||
+		!strings.Contains(glCalls[1].Body, "HeemalScan") {
+		t.Fatalf("GitLab PR calls = %+v", glCalls)
+	}
+
+	bbCredential, err := service.CreateCredential(ctx, actor, CreateCredentialRequest{
+		Name: "BB token", Kind: "token", Username: "x-token-auth", Secret: "bb_fixture_1234567890",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bbRepo, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "bb-repo", URL: "https://bitbucket.org/owner/bb-repo.git",
+		CredentialID: bbCredential.ID, DefaultBranch: "main",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bbWebhook, err := service.EnableWebhook(ctx, actor, bbRepo.ID, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bbBody := []byte(fmt.Sprintf(`{"pullrequest":{"id":5,"source":{"branch":{"name":"feature/bb"},"commit":{"hash":"%s"}},"destination":{"branch":{"name":"main"}}}}`, headCommit))
+	bbMac := hmac.New(sha256.New, []byte(bbWebhook.Secret))
+	bbMac.Write(bbBody)
+	bbResult, err := service.HandleWebhook(ctx, bbRepo.ID, WebhookRequest{
+		Event: "pullrequest:created", Body: bbBody, DeliveryID: "bb-pr-1",
+		BitbucketSignature: "sha256=" + hex.EncodeToString(bbMac.Sum(nil)),
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !bbResult.Queued {
+		t.Fatalf("HandleWebhook(Bitbucket PR) = %+v, %v", bbResult, err)
+	}
+	bbLease := claimSpecificScan(t, service, ctx, agentID, bbResult.ScanID, headCommit)
+	if bbLease.PullRequestNumber != 5 {
+		t.Fatalf("Bitbucket PR lease = %+v", bbLease)
+	}
+	if err := service.CompleteScan(ctx, agentID, bbResult.ScanID, ScanReport{
+		Attempt: bbLease.Attempt, Token: bbLease.Token, Status: "completed",
+		Coverage: "complete", ResolvedCommit: headCommit,
+		Findings: []ScanFinding{{
+			CommitSHA: headCommit, Path: "feature.php", BlobSHA256: strings.Repeat("e", 64),
+			RuleID: "php.dynamic-request", RuleVersion: "1.2.0", Category: "backdoor",
+			Severity: "high", Confidence: "medium", Line: 1,
+		}},
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	callsMu.Lock()
+	calls = calls[:0]
+	callsMu.Unlock()
+	if sent, err = service.ProcessGitPRReports(ctx, 1); err != nil || sent != 1 {
+		t.Fatalf("ProcessGitPRReports(Bitbucket) = %d, %v", sent, err)
+	}
+	callsMu.Lock()
+	bbCalls := append([]githubCall{}, calls...)
+	callsMu.Unlock()
+	if len(bbCalls) != 2 ||
+		bbCalls[0].Path != "/repositories/owner/bb-repo/commit/"+headCommit+"/statuses/build" ||
+		bbCalls[0].Auth != "Bearer bb_fixture_1234567890" || !strings.Contains(bbCalls[0].Body, `"state":"FAILED"`) ||
+		bbCalls[1].Path != "/repositories/owner/bb-repo/pullrequests/5/comments" ||
+		!strings.Contains(bbCalls[1].Body, "feature.php") {
+		t.Fatalf("Bitbucket PR calls = %+v", bbCalls)
 	}
 
 	cacheKey := strings.Repeat("a", 40) + "|.php|" + strings.Repeat("f", 64) + "|none|0|test"
@@ -655,6 +900,27 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if _, err := service.HandleWebhook(ctx, publicRepo.ID, webhookRequest, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("HandleWebhook(disabled) error = %v, want ErrNotFound", err)
 	}
+}
+
+func claimSpecificScan(t *testing.T, service *Service, ctx context.Context, agentID, scanID, commit string) ScanLease {
+	t.Helper()
+	for attempt := 0; attempt < 30; attempt++ {
+		lease, err := service.ClaimScan(ctx, agentID)
+		if err != nil {
+			t.Fatalf("ClaimScan(drain) = %v", err)
+		}
+		if lease.ScanID == scanID {
+			return lease
+		}
+		if err := service.CompleteScan(ctx, agentID, lease.ScanID, ScanReport{
+			Attempt: lease.Attempt, Token: lease.Token, Status: "completed",
+			Coverage: "complete", ResolvedCommit: commit,
+		}, "00000000-0000-4000-8000-000000000001"); err != nil {
+			t.Fatalf("CompleteScan(drain) = %v", err)
+		}
+	}
+	t.Fatalf("scan %s was not claimed", scanID)
+	return ScanLease{}
 }
 
 func importGitTestAdvisory(t *testing.T, ctx context.Context, pool *pgxpool.Pool, actor auth.Principal, source, pkg, alias, fixed string) {

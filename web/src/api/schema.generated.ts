@@ -795,6 +795,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/git/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar notifikasi rencana perbaikan Git */
+        get: operations["listGitPlanNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tandai notifikasi rencana Git dibaca */
+        post: operations["readGitPlanNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/git/repositories": {
         parameters: {
             query?: never;
@@ -842,6 +876,40 @@ export interface paths {
         put?: never;
         /** Nonaktifkan repositori Git */
         post: operations["disableGitRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/pr-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat laporan PR GitHub/GitLab/Bitbucket */
+        get: operations["listGitPRReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/pr-reports/{scanId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Antrikan ulang laporan PR */
+        post: operations["retryGitPRReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2039,6 +2107,31 @@ export interface components {
             /** @enum {string} */
             status: "needs_review" | "planned" | "mitigated" | "risk_accepted" | "awaiting_verification" | "verified_fixed";
             version: number;
+        };
+        GitPlanNotice: {
+            created_at: components["schemas"]["DateTime"];
+            finding_id: components["schemas"]["Id"];
+            id: components["schemas"]["Id"];
+            kind: string;
+            read_at?: components["schemas"]["DateTime"];
+        };
+        GitPlanNoticeList: {
+            items: components["schemas"]["GitPlanNotice"][];
+        };
+        GitPRReport: {
+            attempts: number;
+            created_at: components["schemas"]["DateTime"];
+            last_error?: string;
+            pull_request_number: number;
+            ref: string;
+            resolved_commit?: string;
+            scan_id: components["schemas"]["Id"];
+            /** @enum {string} */
+            status: "pending" | "processing" | "sent" | "failed";
+            updated_at: components["schemas"]["DateTime"];
+        };
+        GitPRReportList: {
+            items: components["schemas"]["GitPRReport"][];
         };
         GitRepository: {
             agent_id: components["schemas"]["Id"];
@@ -4712,6 +4805,60 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    listGitPlanNotices: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitPlanNoticeList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    readGitPlanNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listGitRepositories: {
         parameters: {
             query?: never;
@@ -4845,6 +4992,65 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listGitPRReports: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitPRReportList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    retryGitPRReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                scanId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitPRReport"];
+                };
             };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];

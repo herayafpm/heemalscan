@@ -22,7 +22,7 @@ Channel secrets (webhook HMAC key and SMTP password) are encrypted with AES-GCM 
 | Quarantine | `quarantine.contained` | high | Files successfully quarantined by the agent. |
 | Late agent | `agent.late` | high | Heartbeat exceeds `agent.stale_after_seconds` (default 300 seconds); one message per disconnected period. |
 | Vulnerability | `vulnerability.detected` | Highest in the group | New vulnerabilities are summarized per target per hour. |
-| Remediation plan | `remediation.*` | medium or high | Deadline passed, risk acceptance ended or changed. |
+| Remediation plan | `remediation.*` | medium or high | Deadline reached/changed, risk acceptance ended or changed, and verification/reopen for vulnerability and Git finding plans. |
 | License | `license.expiry.30`, `.7`, `.1` | high or critical | License expiry reminders. |
 | Git finding | `finding.detected` | Highest of the Git findings (medium, high, critical) | One message per stable deduplicated Git finding; contains repository name, rule ID, category, last commit, and occurrence count (plus path when **Include file paths** is enabled). |
 | Git repository scan | `git.scan_failed` | high | Failed or partial Git repository scans; one message per scan with repository name, status, error code, and ref. |

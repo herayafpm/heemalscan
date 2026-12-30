@@ -308,6 +308,7 @@ def exercise_git(agent, csrf):
     write("clean.txt", "benign fixture\n")
     write("package-lock.json", '{"lockfileVersion":3,"packages":{"":{"name":"fixture","version":"1.0.0"},'
                                '"node_modules/@fixture/demo":{"version":"1.0.0"}}}')
+    write("Pipfile.lock", '{"default":{"Demo_Pip":{"version":"==1.2.4"}}}')
     write("hook.sh", f"#!/bin/sh\ntouch {git_root}/hook-executed\n", executable=True)
     git("-C", str(source), "add", ".")
     git("-C", str(source), "commit", "-q", "-m", "one")
@@ -531,6 +532,9 @@ def exercise_git(agent, csrf):
     assert not any(f["path"] == "second.php" for f in pr_detail["findings"]), pr_detail
     assert any(c["package_name"] == "@fixture/demo" and c["version"] == "1.0.0"
                and c["location"] == "package-lock.json" for c in pr_detail["components"]), pr_detail
+    assert any(c["ecosystem"] == "PyPI" and c["package_name"] == "demo-pip"
+               and c["version"] == "1.2.4" and c["location"] == "Pipfile.lock"
+               for c in pr_detail["components"]), pr_detail
     print("PASS: webhook PR menganalisis diff base-head dan inventaris lockfile Git.", flush=True)
 
     updated_repo = request(f"git/repositories/{https_repo['id']}", 200, {

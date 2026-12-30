@@ -22,7 +22,7 @@ Rahasia saluran (kunci HMAC webhook dan kata sandi SMTP) dienkripsi AES-GCM deng
 | Karantina | `quarantine.contained` | tinggi | Berkas yang berhasil dikarantina agent. |
 | Agent terlambat | `agent.late` | tinggi | Heartbeat melewati `agent.stale_after_seconds` (bawaan 300 detik); satu pesan per periode terputus. |
 | Kerentanan | `vulnerability.detected` | Tertinggi dalam kelompok | Kerentanan baru dirangkum per target per jam. |
-| Rencana perbaikan | `remediation.*` | sedang atau tinggi | Tenggat terlewati, penerimaan risiko berakhir atau berubah. |
+| Rencana perbaikan | `remediation.*` | sedang atau tinggi | Tenggat terlewati/berubah, penerimaan risiko berakhir atau berubah, serta verifikasi/reopen rencana kerentanan maupun temuan Git. |
 | Lisensi | `license.expiry.30`, `.7`, `.1` | tinggi atau kritis | Pengingat masa berlaku lisensi. |
 | Temuan Git | `finding.detected` | Tertinggi dari temuan Git (sedang, tinggi, kritis) | Satu pesan per temuan Git stabil (terdeduplikasi lintas scan); memuat nama repositori, ID aturan, kategori, commit terakhir, dan jumlah kemunculan (serta jalur bila **Sertakan jalur berkas** aktif). |
 | Scan repositori Git | `git.scan_failed` | tinggi | Scan repositori Git berstatus `failed` atau `partial`; satu pesan per scan, memuat nama repositori, status, kode kesalahan, dan ref. |

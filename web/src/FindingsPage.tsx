@@ -92,6 +92,9 @@ export default function FindingsPage() {
   const [login, setLogin] = useState(false)
   const [busy, setBusy] = useState(false)
   const [gitFindings, setGitFindings] = useState<GitFinding[]>([])
+  const [gitTotal, setGitTotal] = useState(0)
+  const [gitStatus, setGitStatus] = useState('')
+  const [gitSeverity, setGitSeverity] = useState('')
   const [csrf, setCsrf] = useState('')
   const secure = window.location.protocol === 'https:'
 
@@ -119,13 +122,63 @@ export default function FindingsPage() {
       .then((actor) => setCsrf(actor.csrf_token))
       .catch(() => undefined)
     void apiRequest<components['schemas']['GitFindingList']>(
-      'git/findings?limit=50',
+      'git/findings?limit=20',
       { signal: controller.signal },
     )
-      .then((result) => setGitFindings(result.items))
+      .then((result) => {
+        setGitFindings(result.items)
+        setGitTotal(result.total)
+      })
       .catch(() => undefined)
     return () => controller.abort()
   }, [secure])
+
+  async function filterGitFindings(status: string, severity: string) {
+    setGitStatus(status)
+    setGitSeverity(severity)
+    try {
+      const params = new URLSearchParams({ limit: '20' })
+      if (status) params.set('status', status)
+      if (severity) params.set('severity', severity)
+      const result = await apiRequest<components['schemas']['GitFindingList']>(
+        `git/findings?${params.toString()}`,
+      )
+      setGitFindings(result.items)
+      setGitTotal(result.total)
+    } catch (cause) {
+      setError(
+        cause instanceof AuthRequestError
+          ? cause.message
+          : tr('Temuan Git gagal dimuat.', 'Failed to load Git findings.'),
+      )
+    }
+  }
+
+  async function moreGitFindings() {
+    try {
+      const params = new URLSearchParams({
+        limit: '20',
+        offset: String(gitFindings.length),
+      })
+      if (gitStatus) params.set('status', gitStatus)
+      if (gitSeverity) params.set('severity', gitSeverity)
+      const result = await apiRequest<components['schemas']['GitFindingList']>(
+        `git/findings?${params.toString()}`,
+      )
+      setGitFindings((items) => [
+        ...new Map(
+          [...items, ...result.items].map((item) => [item.id, item]),
+        ).values(),
+      ])
+      setGitTotal(result.total)
+    } catch (cause) {
+      setError(
+        cause instanceof AuthRequestError
+          ? cause.message
+          : tr('Temuan Git gagal dimuat.', 'Failed to load Git findings.'),
+      )
+    }
+  }
 
   async function setFindingStatus(finding: GitFinding, status: string) {
     try {
@@ -211,57 +264,120 @@ export default function FindingsPage() {
           {error}
         </p>
       )}
-      {gitFindings.length > 0 && !login && (
-        <section className="settings-card">
-          <h2>{tr('Temuan repositori Git', 'Git repository findings')}</h2>
-          {gitFindings.map((finding) => (
-            <article className="settings-audit" key={finding.id}>
-              <h3>{finding.path}</h3>
-              <p>
-                {finding.repository_name} · {finding.rule_id} (
-                {finding.severity}/{finding.confidence}) ·{' '}
-                {tr('kemunculan', 'occurrences')} {finding.occurrences}
-              </p>
-              {finding.details?.summary && (
-                <p>
-                  {finding.details.package_name &&
-                    `${finding.details.package_name}@${finding.details.version || ''} · `}
-                  {finding.details.summary}
-                  {finding.details.fixed_version &&
-                    ` · ${tr('perbaikan', 'fix')} ${finding.details.fixed_version}`}
-                </p>
-              )}
+      {(gitFindings.length > 0 || gitTotal > 0 || gitStatus || gitSeverity) &&
+        !login && (
+          <section className="settings-card">
+            <h2>{tr('Temuan repositori Git', 'Git repository findings')}</h2>
+            <div className="settings-actions">
               <label>
                 {tr('Triase', 'Triage')}
                 <select
-                  value={finding.status}
+                  value={gitStatus}
                   onChange={(event) =>
-                    void setFindingStatus(finding, event.target.value)
+                    void filterGitFindings(event.target.value, gitSeverity)
                   }
                 >
+                  <option value="">{tr('Semua status', 'All statuses')}</option>
                   <option value="new">{tr('Baru', 'New')}</option>
                   <option value="reviewed">{tr('Ditinjau', 'Reviewed')}</option>
                   <option value="ignored">{tr('Diabaikan', 'Ignored')}</option>
                 </select>
-              </label>{' '}
-              <a
-                className="account-link"
-                href={`/perbaikan?git_finding=${finding.id}`}
-              >
-                {finding.plan
-                  ? tr('Lihat rencana perbaikan', 'View remediation plan')
-                  : tr('Buat rencana perbaikan', 'Create remediation plan')}
-              </a>
-              {finding.plan && (
+              </label>
+              <label>
+                {tr('Tingkat', 'Severity')}
+                <select
+                  value={gitSeverity}
+                  onChange={(event) =>
+                    void filterGitFindings(gitStatus, event.target.value)
+                  }
+                >
+                  <option value="">
+                    {tr('Semua tingkat', 'All severities')}
+                  </option>
+                  <option value="critical">{tr('Kritis', 'Critical')}</option>
+                  <option value="high">{tr('Tinggi', 'High')}</option>
+                  <option value="medium">{tr('Sedang', 'Medium')}</option>
+                  <option value="low">{tr('Rendah', 'Low')}</option>
+                  <option value="info">Info</option>
+                </select>
+              </label>
+            </div>
+            <p>
+              {tr('Menampilkan', 'Showing')} {gitFindings.length} / {gitTotal}{' '}
+              {tr('temuan Git', 'Git findings')}
+            </p>
+            {gitFindings.map((finding) => (
+              <article className="settings-audit" key={finding.id}>
+                <h3>{finding.path}</h3>
                 <p>
-                  {tr('Rencana', 'Plan')}: {finding.plan.status}
-                  {finding.plan.owner && ` · ${finding.plan.owner}`}
+                  {finding.repository_name} · {finding.rule_id} (
+                  {finding.severity}/{finding.confidence}) ·{' '}
+                  {tr('kemunculan', 'occurrences')} {finding.occurrences}
                 </p>
-              )}
-            </article>
-          ))}
-        </section>
-      )}
+                {finding.details?.summary && (
+                  <p>
+                    {finding.details.package_name &&
+                      `${finding.details.package_name}@${finding.details.version || ''} · `}
+                    {finding.details.summary}
+                    {finding.details.fixed_version &&
+                      ` · ${tr('perbaikan', 'fix')} ${finding.details.fixed_version}`}
+                    {finding.details.advisory_id && (
+                      <>
+                        {' · '}
+                        <a
+                          className="account-link"
+                          href={`https://osv.dev/vulnerability/${encodeURIComponent(finding.details.advisory_id)}`}
+                        >
+                          OSV
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
+                <label>
+                  {tr('Triase', 'Triage')}
+                  <select
+                    value={finding.status}
+                    onChange={(event) =>
+                      void setFindingStatus(finding, event.target.value)
+                    }
+                  >
+                    <option value="new">{tr('Baru', 'New')}</option>
+                    <option value="reviewed">
+                      {tr('Ditinjau', 'Reviewed')}
+                    </option>
+                    <option value="ignored">
+                      {tr('Diabaikan', 'Ignored')}
+                    </option>
+                  </select>
+                </label>{' '}
+                <a
+                  className="account-link"
+                  href={`/perbaikan?git_finding=${finding.id}`}
+                >
+                  {finding.plan
+                    ? tr('Lihat rencana perbaikan', 'View remediation plan')
+                    : tr('Buat rencana perbaikan', 'Create remediation plan')}
+                </a>
+                {finding.plan && (
+                  <p>
+                    {tr('Rencana', 'Plan')}: {finding.plan.status}
+                    {finding.plan.owner && ` · ${finding.plan.owner}`}
+                  </p>
+                )}
+              </article>
+            ))}
+            {gitFindings.length < gitTotal && (
+              <button
+                type="button"
+                className="button button-secondary"
+                onClick={() => void moreGitFindings()}
+              >
+                {tr('Muat temuan Git berikutnya', 'Load more Git findings')}
+              </button>
+            )}
+          </section>
+        )}
       {page && !login && (
         <section className="settings-card">
           <div className="settings-actions">

@@ -754,15 +754,17 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 		var leaseHash []byte
 		var pullRequestNumber int
 		var normalizedURL, credentialKind string
+		var scanStarted time.Time
 		err := tx.QueryRow(ctx, `SELECT s.repository_id::text,s.attempt,s.lease_token_hash,
-			COALESCE(s.pull_request_number,0),r.normalized_url,COALESCE(c.kind,'')
+			COALESCE(s.pull_request_number,0),r.normalized_url,COALESCE(c.kind,''),
+			COALESCE(s.started_at,s.created_at)
 			FROM heemalscan.git_repository_scans s
 			JOIN heemalscan.git_repositories r ON r.id=s.repository_id
 			LEFT JOIN heemalscan.git_credentials c ON c.id=r.credential_id AND c.revoked_at IS NULL
 			WHERE s.id=$1 AND r.agent_id=$2 AND s.status='running'
 			  AND s.deadline_at>clock_timestamp() AND s.lease_expires_at>clock_timestamp()
 			FOR UPDATE OF s`, scanID, agentID).
-			Scan(&repositoryID, &currentAttempt, &leaseHash, &pullRequestNumber, &normalizedURL, &credentialKind)
+			Scan(&repositoryID, &currentAttempt, &leaseHash, &pullRequestNumber, &normalizedURL, &credentialKind, &scanStarted)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrConflict
 		}
@@ -882,12 +884,15 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 				return err
 			}
 		}
-		if pullRequestNumber > 0 && credentialKind == "token" && isGitHubRepositoryURL(normalizedURL) {
+		if pullRequestNumber > 0 && credentialKind == "token" && isSupportedPRRepositoryURL(normalizedURL) {
 			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_pr_reports
 				(scan_id,repository_id,pull_request_number) VALUES($1,$2,$3)
 				ON CONFLICT(scan_id) DO NOTHING`, scanID, repositoryID, pullRequestNumber); err != nil {
 				return err
 			}
+		}
+		if err := refreshGitPlanVerification(ctx, tx, scanID, repositoryID, scanStarted, report, correlation); err != nil {
+			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.audit_events
 			(correlation_id,agent_id,action,object_type,object_id,outcome,redacted_details)

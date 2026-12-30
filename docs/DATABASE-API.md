@@ -38,7 +38,7 @@ Pusat menyimpan tanda terima event agent berdasarkan ID agent dan ID event. Pusa
 
 ## Pembaruan data advisori
 
-Terapkan seluruh migrasi hingga `0024_git_operations.sql` sebelum menjalankan pusat versi ini. Aktifkan `--advisory-online` pada konfigurasi pusat atau set `HEEMALSCAN_ADVISORY_ONLINE=true` pada konfigurasi paket `.deb` untuk menjadwalkan pengunduhan HTTPS dari dump OSV Packagist, PyPI, npm, dan Go serta feed OVAL image Ubuntu 26.04 dari Canonical. Instalasi offline dapat mengimpor paket bertanda tangan. [Dump OSV per ekosistem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Feed OVAL Canonical](https://security-metadata.canonical.com/oval/)
+Terapkan seluruh migrasi hingga `0025_git_operations_2.sql` sebelum menjalankan pusat versi ini. Aktifkan `--advisory-online` pada konfigurasi pusat atau set `HEEMALSCAN_ADVISORY_ONLINE=true` pada konfigurasi paket `.deb` untuk menjadwalkan pengunduhan HTTPS dari dump OSV Packagist, PyPI, npm, dan Go serta feed OVAL image Ubuntu 26.04 dari Canonical. Instalasi offline dapat mengimpor paket bertanda tangan. [Dump OSV per ekosistem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Feed OVAL Canonical](https://security-metadata.canonical.com/oval/)
 
 Administrator dapat mengatur interval pemeriksaan dan ambang usang melalui pengaturan global. Default-nya satu jam dengan jitter dan ambang 24 jam sejak pemeriksaan yang berhasil. Pusat mencatat ETag sesudah promosi berhasil dan melakukan backoff per sumber dengan menghormati `Retry-After`. Halaman **Advisori** menampilkan waktu data hulu, pemeriksaan terakhir, kegagalan, dan dataset aktif. Permintaan ke penyedia feed tidak menyertakan inventaris atau identitas target. URL dari isi advisori tidak diikuti.
 

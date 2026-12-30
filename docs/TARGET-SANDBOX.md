@@ -202,7 +202,7 @@ Agent mencatat niat tindakan di SQLite sebelum mengirim permintaan. Helper menca
 
 Untuk tindakan yang terputus, helper melanjutkan verifikasi saat startup dan agent meminta status tindakan. `contained` diberikan setelah salinan terverifikasi, jalur sumber diperiksa sudah kosong, dan jurnal mencatat bahwa inode sumber tidak memiliki hard link tersisa. `partial` juga digunakan jika proses terhenti sebelum bukti penghapusan sempat disimpan. `failed` menandai tindakan yang gagal. Penulisan aktif, hard link, kuota, dan cadangan disk dapat menolak tindakan. Kuota efektif menggunakan batas yang lebih kecil dari pusat dan helper, dengan default 5 GiB. Helper mempertahankan blob dan jurnal karantina.
 
-Buka riwayat karantina lokal ketika proses `run` dihentikan. SQLite agent memperbarui skema saat dibuka. Versi skema saat ini v9.
+Buka riwayat karantina lokal ketika proses `run` dihentikan. SQLite agent memperbarui skema saat dibuka. Versi skema saat ini v10.
 
 ```sh
 heemalscan-agent quarantine-status --state-dir "$STATE_DIR" --target "$TARGET_ID"

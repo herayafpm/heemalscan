@@ -16,7 +16,7 @@ import (
 )
 
 const spoolFile = "queue.sqlite"
-const SpoolSchema = 9
+const SpoolSchema = 10
 const defaultSpoolQuotaMiB = 512
 const minSpoolQuotaMiB = 16
 const maxSpoolQuotaMiB = 65536
@@ -210,6 +210,20 @@ func (s *Spool) init(ctx context.Context, agentID string) error {
 			INSERT INTO leases(payload,event_id) SELECT payload,event_id FROM lease;
 			DROP TABLE lease;
 			PRAGMA user_version=9;`)
+			if err != nil {
+				return err
+			}
+			version = 9
+		}
+		if version == 9 {
+			_, err := tx.ExecContext(ctx, `CREATE TABLE git_blob_cache (
+				cache_key TEXT PRIMARY KEY,
+				sha256 TEXT NOT NULL CHECK(length(sha256)=64),
+				findings BLOB NOT NULL,
+				updated_at INTEGER NOT NULL
+			);
+			CREATE INDEX git_blob_cache_used ON git_blob_cache(updated_at DESC);
+			PRAGMA user_version=10;`)
 			return err
 		}
 		return nil

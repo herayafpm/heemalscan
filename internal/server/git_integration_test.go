@@ -149,6 +149,7 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 		t.Fatalf("webhook config = %+v", webhook)
 	}
 	hookBody := []byte(`{"ref":"refs/heads/feature/pr"}`)
+	hookDelivery := "github-delivery-1"
 	sendHook := func(signature string, status int) string {
 		t.Helper()
 		req, err := http.NewRequest(http.MethodPost, backend.URL+webhook.Path, bytes.NewReader(hookBody))
@@ -157,6 +158,8 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-HeemalScan-Signature", signature)
+		req.Header.Set("X-GitHub-Event", "push")
+		req.Header.Set("X-GitHub-Delivery", hookDelivery)
 		resp, err := admin.client.Do(req)
 		if err != nil {
 			t.Fatal(err)
@@ -176,9 +179,37 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 	if !hookResult.Queued || hookResult.Ref != "feature/pr" {
 		t.Fatalf("webhook result = %+v", hookResult)
 	}
+	replay := valueOf[gitrepos.WebhookResult](t, apiResult{body: []byte(sendHook(signature, 202))})
+	if !replay.Replay || replay.Queued {
+		t.Fatalf("webhook replay = %+v", replay)
+	}
 	scans = valueOf[gitrepos.ScanList](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/scans", nil, "", 200))
-	if len(scans.Items) != 3 {
+	if len(scans.Items) != 3 || scans.Total != 3 {
 		t.Fatalf("scan list after webhook = %+v", scans)
+	}
+	filtered := valueOf[gitrepos.ScanList](t, admin.call("GET",
+		"/api/v1/git/repositories/"+public.ID+"/scans?limit=1&offset=1&status=queued", nil, "", 200))
+	if filtered.Total != 3 || len(filtered.Items) != 1 || filtered.Limit != 1 || filtered.Offset != 1 {
+		t.Fatalf("filtered scan list = %+v", filtered)
+	}
+	createdScan := valueOf[gitrepos.Scan](t, admin.call("POST",
+		"/api/v1/git/repositories/"+public.ID+"/scans/"+scan.ID+"/cancel", nil, csrf, 200))
+	if createdScan.Status != "canceled" {
+		t.Fatalf("canceled scan = %+v", createdScan)
+	}
+	retried := valueOf[gitrepos.Scan](t, admin.call("POST",
+		"/api/v1/git/repositories/"+public.ID+"/scans/"+scan.ID+"/retry", nil, csrf, 202))
+	if retried.Status != "queued" || retried.Ref != scan.Ref {
+		t.Fatalf("retried scan = %+v", retried)
+	}
+	known := valueOf[gitrepos.KnownHosts](t, admin.call("PUT", "/api/v1/git/agents/"+agentID+"/known-hosts",
+		map[string]any{"known_hosts": "[git.example.com]:22 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA\n"}, csrf, 200))
+	if known.AgentID != agentID || known.KnownHosts == "" {
+		t.Fatalf("known hosts = %+v", known)
+	}
+	loadedKnown := valueOf[gitrepos.KnownHosts](t, admin.call("GET", "/api/v1/git/agents/"+agentID+"/known-hosts", nil, "", 200))
+	if loadedKnown.KnownHosts != known.KnownHosts {
+		t.Fatalf("loaded known hosts = %+v", loadedKnown)
 	}
 	admin.call("DELETE", "/api/v1/git/repositories/"+public.ID+"/webhook", nil, csrf, 204)
 	sendHook(signature, 404)

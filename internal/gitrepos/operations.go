@@ -10,11 +10,19 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/jackc/pgx/v5"
+)
+
+const (
+	maxKnownHostsBytes = 65536
+	webhookSkewSeconds = 300
 )
 
 type ScanSummary struct {
@@ -28,6 +36,15 @@ type ScanSummary struct {
 	FailedLast24h int `json:"failed_last_24h"`
 }
 
+type KnownHosts struct {
+	AgentID    string `json:"agent_id"`
+	KnownHosts string `json:"known_hosts"`
+}
+
+type UpdateKnownHostsRequest struct {
+	KnownHosts string `json:"known_hosts"`
+}
+
 type WebhookConfig struct {
 	RepositoryID string `json:"repository_id"`
 	Enabled      bool   `json:"enabled"`
@@ -35,10 +52,22 @@ type WebhookConfig struct {
 	Secret       string `json:"secret,omitempty"`
 }
 
+type WebhookRequest struct {
+	Signature          string
+	GitHubSignature    string
+	BitbucketSignature string
+	GitLabToken        string
+	DeliveryID         string
+	Timestamp          string
+	Event              string
+	Body               []byte
+}
+
 type WebhookResult struct {
 	Queued    bool   `json:"queued"`
 	Duplicate bool   `json:"duplicate"`
 	Ignored   bool   `json:"ignored"`
+	Replay    bool   `json:"replay"`
 	Ref       string `json:"ref,omitempty"`
 	ScanID    string `json:"scan_id,omitempty"`
 }
@@ -71,6 +100,83 @@ func (s *Service) ScanSummary(ctx context.Context, actor auth.Principal) (ScanSu
 		&summary.Queued, &summary.Running, &summary.Completed, &summary.Partial,
 		&summary.Failed, &summary.Canceled, &summary.Findings, &summary.FailedLast24h)
 	return summary, err
+}
+
+func validKnownHosts(raw string) bool {
+	if len(raw) > maxKnownHostsBytes || !utf8.ValidString(raw) || strings.Count(raw, "\n") > 2000 {
+		return false
+	}
+	for _, r := range raw {
+		if r == 0 || r == 0x7f || (r < 0x20 && r != '\n' && r != '\r' && r != '\t') {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Service) GetKnownHosts(ctx context.Context, actor auth.Principal, agentID string) (KnownHosts, error) {
+	if err := requireAdmin(actor); err != nil {
+		return KnownHosts{}, err
+	}
+	if !agentlink.IDPattern.MatchString(agentID) {
+		return KnownHosts{}, ErrInvalid
+	}
+	var exists string
+	err := s.db.QueryRow(ctx, `SELECT id::text FROM heemalscan.agents WHERE id=$1 AND revoked_at IS NULL`, agentID).Scan(&exists)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return KnownHosts{}, ErrNotFound
+	}
+	if err != nil {
+		return KnownHosts{}, err
+	}
+	result := KnownHosts{AgentID: agentID}
+	err = s.db.QueryRow(ctx, `SELECT known_hosts FROM heemalscan.git_agent_known_hosts WHERE agent_id=$1`, agentID).Scan(&result.KnownHosts)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return result, nil
+	}
+	return result, err
+}
+
+func (s *Service) SetKnownHosts(ctx context.Context, actor auth.Principal, agentID string, request UpdateKnownHostsRequest, correlation string) (KnownHosts, error) {
+	if err := requireAdmin(actor); err != nil {
+		return KnownHosts{}, err
+	}
+	if !agentlink.IDPattern.MatchString(agentID) || !validKnownHosts(request.KnownHosts) {
+		return KnownHosts{}, ErrInvalid
+	}
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := activeAdmin(ctx, tx, actor); err != nil {
+			return err
+		}
+		var exists string
+		err := tx.QueryRow(ctx, `SELECT id::text FROM heemalscan.agents
+			WHERE id=$1 AND revoked_at IS NULL FOR SHARE`, agentID).Scan(&exists)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if request.KnownHosts == "" {
+			_, err = tx.Exec(ctx, `DELETE FROM heemalscan.git_agent_known_hosts WHERE agent_id=$1`, agentID)
+		} else {
+			_, err = tx.Exec(ctx, `INSERT INTO heemalscan.git_agent_known_hosts(agent_id,known_hosts,updated_by)
+				VALUES($1,$2,$3)
+				ON CONFLICT (agent_id) DO UPDATE SET known_hosts=EXCLUDED.known_hosts,
+					updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()`,
+				agentID, request.KnownHosts, actor.UserID)
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.audit_events(correlation_id,actor_id,action,object_type,object_id,outcome)
+			VALUES($1,$2,'git.known_hosts.updated','agent',$3,'success')`, correlation, actor.UserID, agentID)
+		return err
+	})
+	if err != nil {
+		return KnownHosts{}, err
+	}
+	return KnownHosts{AgentID: agentID, KnownHosts: request.KnownHosts}, nil
 }
 
 func (s *Service) EnableWebhook(ctx context.Context, actor auth.Principal, repositoryID, correlation string) (WebhookConfig, error) {
@@ -153,34 +259,115 @@ func (s *Service) DisableWebhook(ctx context.Context, actor auth.Principal, repo
 	})
 }
 
+type webhookChange struct {
+	New *struct {
+		Name string `json:"name"`
+		Type string `json:"type"`
+	} `json:"new"`
+}
+
 type webhookPayload struct {
 	Ref         string `json:"ref"`
 	After       string `json:"after"`
 	Action      string `json:"action"`
+	ObjectKind  string `json:"object_kind"`
 	PullRequest *struct {
 		Head struct {
 			Ref string `json:"ref"`
 			SHA string `json:"sha"`
 		} `json:"head"`
+		Source struct {
+			Branch struct {
+				Name string `json:"name"`
+			} `json:"branch"`
+		} `json:"source"`
 	} `json:"pull_request"`
+	PullRequestAlt *struct {
+		Source struct {
+			Branch struct {
+				Name string `json:"name"`
+			} `json:"branch"`
+		} `json:"source"`
+	} `json:"pullrequest"`
+	ObjectAttributes *struct {
+		SourceBranch string `json:"source_branch"`
+		Action       string `json:"action"`
+	} `json:"object_attributes"`
+	Push *struct {
+		Changes []webhookChange `json:"changes"`
+	} `json:"push"`
+	Changes []webhookChange `json:"changes"`
 }
 
-func webhookTargetRef(body []byte) (ref string, ignored bool, ok bool) {
+func bitbucketPushRef(changes []webhookChange) (string, bool) {
+	for _, change := range changes {
+		if change.New == nil {
+			continue
+		}
+		if change.New.Type == "tag" {
+			continue
+		}
+		if change.New.Name != "" {
+			return change.New.Name, true
+		}
+	}
+	return "", false
+}
+
+func webhookTargetRef(body []byte, event string) (ref string, ignored bool, ok bool) {
 	var payload webhookPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return "", false, false
 	}
-	raw := payload.Ref
-	if payload.PullRequest != nil {
-		action := strings.ToLower(payload.Action)
-		if action != "" && action != "opened" && action != "synchronize" && action != "reopened" {
+	event = strings.ToLower(event)
+	raw := ""
+	switch {
+	case payload.PullRequest != nil:
+		if strings.HasPrefix(event, "pullrequest:") {
+			if event != "pullrequest:created" && event != "pullrequest:updated" {
+				return "", true, true
+			}
+			raw = payload.PullRequest.Source.Branch.Name
+			if raw == "" {
+				raw = payload.PullRequest.Head.Ref
+			}
+		} else {
+			action := strings.ToLower(payload.Action)
+			if action != "" && action != "opened" && action != "synchronize" && action != "reopened" {
+				return "", true, true
+			}
+			raw = payload.PullRequest.Head.Ref
+		}
+	case payload.PullRequestAlt != nil:
+		if event != "" && event != "pullrequest:created" && event != "pullrequest:updated" {
 			return "", true, true
 		}
-		raw = payload.PullRequest.Head.Ref
-	} else if strings.HasPrefix(raw, "refs/tags/") {
+		raw = payload.PullRequestAlt.Source.Branch.Name
+	case payload.ObjectAttributes != nil || payload.ObjectKind == "merge_request":
+		if payload.ObjectAttributes == nil {
+			return "", false, false
+		}
+		action := strings.ToLower(payload.ObjectAttributes.Action)
+		if action != "" && action != "open" && action != "reopen" && action != "update" {
+			return "", true, true
+		}
+		raw = payload.ObjectAttributes.SourceBranch
+	case payload.Push != nil && len(payload.Push.Changes) > 0:
+		raw, ok = bitbucketPushRef(payload.Push.Changes)
+		if !ok {
+			return "", true, true
+		}
+	case len(payload.Changes) > 0:
+		raw, ok = bitbucketPushRef(payload.Changes)
+		if !ok {
+			return "", true, true
+		}
+	case strings.HasPrefix(payload.Ref, "refs/tags/"):
 		return "", true, true
-	} else {
-		raw = strings.TrimPrefix(raw, "refs/heads/")
+	case payload.Ref != "":
+		raw = strings.TrimPrefix(payload.Ref, "refs/heads/")
+	default:
+		return "", false, false
 	}
 	ref, valid := normalizeBranch(raw)
 	if !valid || ref == "" {
@@ -202,11 +389,34 @@ func verifyWebhookSignature(secret, header string, body []byte) bool {
 	return subtle.ConstantTimeCompare(provided, mac.Sum(nil)) == 1
 }
 
-// HandleWebhook verifies a signed repository webhook and enqueues a current-tree
-// scan for the pushed branch or PR head. Duplicate active scans for the same ref
-// are coalesced.
-func (s *Service) HandleWebhook(ctx context.Context, repositoryID, signature string, body []byte, correlation string) (WebhookResult, error) {
-	if !agentlink.IDPattern.MatchString(repositoryID) || len(body) == 0 {
+func webhookAuthorized(secret string, input WebhookRequest) bool {
+	if input.GitLabToken != "" {
+		left, right := []byte(input.GitLabToken), []byte(secret)
+		return len(left) == len(right) && subtle.ConstantTimeCompare(left, right) == 1
+	}
+	for _, signature := range []string{input.GitHubSignature, input.Signature, input.BitbucketSignature} {
+		if signature != "" {
+			return verifyWebhookSignature(secret, signature, input.Body)
+		}
+	}
+	return false
+}
+
+func validDeliveryID(value string) bool {
+	if value == "" || len(value) > 128 || !utf8.ValidString(value) {
+		return false
+	}
+	return strings.IndexFunc(value, func(r rune) bool {
+		return r < 0x20 || r == 0x7f
+	}) < 0
+}
+
+// HandleWebhook verifies a signed or token-authenticated repository webhook
+// from GitHub, GitLab, Bitbucket, or the generic payload format, records the
+// delivery ID for replay protection, and enqueues a current-tree scan for the
+// pushed branch or PR head. Duplicate active scans for the same ref coalesce.
+func (s *Service) HandleWebhook(ctx context.Context, repositoryID string, input WebhookRequest, correlation string) (WebhookResult, error) {
+	if !agentlink.IDPattern.MatchString(repositoryID) || len(input.Body) == 0 || len(input.Body) > 1<<20 {
 		return WebhookResult{}, ErrInvalid
 	}
 	var normalizedURL, agentID string
@@ -225,12 +435,21 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID, signature str
 	if err != nil {
 		return WebhookResult{}, ErrInvalid
 	}
-	if !verifyWebhookSignature(secret, signature, body) {
+	if input.Timestamp != "" {
+		timestamp, err := strconv.ParseInt(input.Timestamp, 10, 64)
+		if err != nil || absDuration(time.Since(time.Unix(timestamp, 0))) > webhookSkewSeconds*time.Second {
+			return WebhookResult{}, ErrUnauthorized
+		}
+	}
+	if !webhookAuthorized(secret, input) {
 		return WebhookResult{}, ErrUnauthorized
 	}
-	ref, ignored, ok := webhookTargetRef(body)
+	if !validDeliveryID(input.DeliveryID) {
+		return WebhookResult{}, ErrInvalid
+	}
+	ref, ignored, ok := webhookTargetRef(input.Body, input.Event)
 	if ignored {
-		return WebhookResult{Ignored: true, Duplicate: false, Queued: false}, nil
+		return WebhookResult{Ignored: true}, nil
 	}
 	if !ok {
 		return WebhookResult{}, ErrInvalid
@@ -259,12 +478,21 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID, signature str
 				return ErrHostNotAllowed
 			}
 		}
+		tag, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_webhook_deliveries(repository_id,delivery_id)
+			VALUES($1,$2) ON CONFLICT (repository_id,delivery_id) DO NOTHING`, repositoryID, input.DeliveryID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			result.Replay = true
+			return nil
+		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`,
 			"git.webhook:"+repositoryID+"|"+ref); err != nil {
 			return err
 		}
 		var existingID string
-		err := tx.QueryRow(ctx, `SELECT id::text FROM heemalscan.git_repository_scans
+		err = tx.QueryRow(ctx, `SELECT id::text FROM heemalscan.git_repository_scans
 			WHERE repository_id=$1 AND ref=$2 AND include_history=false AND status IN ('queued','running')
 			ORDER BY created_at,id LIMIT 1`, repositoryID, ref).Scan(&existingID)
 		if err == nil {
@@ -290,4 +518,11 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID, signature str
 		return WebhookResult{}, err
 	}
 	return result, nil
+}
+
+func absDuration(value time.Duration) time.Duration {
+	if value < 0 {
+		return -value
+	}
+	return value
 }

@@ -10,24 +10,34 @@ import (
 func TestWebhookTargetRef(t *testing.T) {
 	cases := []struct {
 		name    string
+		event   string
 		body    string
 		ref     string
 		ignored bool
 		ok      bool
 	}{
-		{"push", `{"ref":"refs/heads/main","after":"abc"}`, "main", false, true},
-		{"branch", `{"ref":"feature/x"}`, "feature/x", false, true},
-		{"tag", `{"ref":"refs/tags/v1.0.0"}`, "", true, true},
-		{"pr open", `{"action":"opened","pull_request":{"head":{"ref":"feature/pr"}}}`, "feature/pr", false, true},
-		{"pr sync", `{"action":"synchronize","pull_request":{"head":{"ref":"main"}}}`, "main", false, true},
-		{"pr close", `{"action":"closed","pull_request":{"head":{"ref":"main"}}}`, "", true, true},
-		{"invalid branch", `{"ref":"refs/heads/../escape"}`, "", false, false},
-		{"empty", `{}`, "", false, false},
-		{"malformed", `{`, "", false, false},
+		{"github push", "push", `{"ref":"refs/heads/main","after":"abc"}`, "main", false, true},
+		{"generic branch", "", `{"ref":"feature/x"}`, "feature/x", false, true},
+		{"github tag", "push", `{"ref":"refs/tags/v1.0.0"}`, "", true, true},
+		{"github pr open", "pull_request", `{"action":"opened","pull_request":{"head":{"ref":"feature/pr"}}}`, "feature/pr", false, true},
+		{"github pr sync", "pull_request", `{"action":"synchronize","pull_request":{"head":{"ref":"main"}}}`, "main", false, true},
+		{"github pr close", "pull_request", `{"action":"closed","pull_request":{"head":{"ref":"main"}}}`, "", true, true},
+		{"gitlab push", "Push Hook", `{"object_kind":"push","ref":"refs/heads/release","after":"abc"}`, "release", false, true},
+		{"gitlab mr open", "Merge Request Hook", `{"object_kind":"merge_request","object_attributes":{"source_branch":"feature/mr","action":"open"}}`, "feature/mr", false, true},
+		{"gitlab mr update", "Merge Request Hook", `{"object_kind":"merge_request","object_attributes":{"source_branch":"feature/mr","action":"update"}}`, "feature/mr", false, true},
+		{"gitlab mr merge", "Merge Request Hook", `{"object_kind":"merge_request","object_attributes":{"source_branch":"feature/mr","action":"merge"}}`, "", true, true},
+		{"bitbucket push", "repo:push", `{"push":{"changes":[{"new":{"name":"topic","type":"branch"}}]}}`, "topic", false, true},
+		{"bitbucket tag push", "repo:push", `{"push":{"changes":[{"new":{"name":"v1","type":"tag"}}]}}`, "", true, true},
+		{"bitbucket pr created", "pullrequest:created", `{"pullrequest":{"source":{"branch":{"name":"feature/bb"}}}}`, "feature/bb", false, true},
+		{"bitbucket pr updated", "pullrequest:updated", `{"pullrequest":{"source":{"branch":{"name":"feature/bb"}}}}`, "feature/bb", false, true},
+		{"bitbucket pr declined", "pullrequest:fulfilled", `{"pullrequest":{"source":{"branch":{"name":"feature/bb"}}}}`, "", true, true},
+		{"invalid branch", "push", `{"ref":"refs/heads/../escape"}`, "", false, false},
+		{"empty", "push", `{}`, "", false, false},
+		{"malformed", "push", `{`, "", false, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ref, ignored, ok := webhookTargetRef([]byte(tc.body))
+			ref, ignored, ok := webhookTargetRef([]byte(tc.body), tc.event)
 			if ref != tc.ref || ignored != tc.ignored || ok != tc.ok {
 				t.Fatalf("webhookTargetRef() = %q, %v, %v; want %q, %v, %v", ref, ignored, ok, tc.ref, tc.ignored, tc.ok)
 			}
@@ -51,5 +61,43 @@ func TestVerifyWebhookSignature(t *testing.T) {
 	}
 	if verifyWebhookSignature("other-secret", signature, body) {
 		t.Fatal("signature accepted with wrong secret")
+	}
+}
+
+func TestWebhookAuthorizedProviders(t *testing.T) {
+	secret := "fixture-token"
+	body := []byte(`{"ref":"main"}`)
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	signature := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	for name, input := range map[string]WebhookRequest{
+		"github":    {GitHubSignature: signature, Body: body},
+		"bitbucket": {BitbucketSignature: signature, Body: body},
+		"generic":   {Signature: signature, Body: body},
+		"gitlab":    {GitLabToken: secret, Body: body},
+	} {
+		if !webhookAuthorized(secret, input) {
+			t.Errorf("%s webhook rejected", name)
+		}
+	}
+	for name, input := range map[string]WebhookRequest{
+		"wrong signature": {GitHubSignature: signature + "0", Body: body},
+		"wrong token":     {GitLabToken: "wrong", Body: body},
+		"missing":         {Body: body},
+	} {
+		if webhookAuthorized(secret, input) {
+			t.Errorf("%s webhook accepted", name)
+		}
+	}
+}
+
+func TestValidKnownHosts(t *testing.T) {
+	if !validKnownHosts("") || !validKnownHosts("[git.example.com]:22 ssh-ed25519 AAAA\n") {
+		t.Fatal("valid known_hosts rejected")
+	}
+	for _, value := range []string{"bad\x00value", "line\rwith\x01control", "bad\x7f", "line\n" + string(make([]byte, maxKnownHostsBytes))} {
+		if validKnownHosts(value) {
+			t.Errorf("invalid known_hosts accepted (%d bytes)", len(value))
+		}
 	}
 }

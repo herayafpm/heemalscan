@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "HeemalScan API",
-    "version": "0.6.0",
+    "version": "0.7.0",
     "description": "Kontrak pusat, dashboard, dan agent. x-implementation menunjukkan operasi yang tersedia. Endpoint planned disediakan sebagai referensi pengembangan."
   },
   "paths": {
@@ -4638,6 +4638,55 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Jumlah scan per halaman.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Offset hasil scan.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter status scan.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "partial",
+                "failed",
+                "canceled"
+              ]
+            }
+          },
+          {
+            "name": "include_history",
+            "in": "query",
+            "required": false,
+            "description": "Filter scan pohon terkini atau riwayat.",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -4750,6 +4799,114 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Jumlah temuan per halaman.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "default": 5000
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Offset hasil temuan.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "description": "Filter tingkat temuan.",
+            "schema": {
+              "type": "string",
+              "enum": ["info", "low", "medium", "high", "critical"]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Filter kategori temuan.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "commit_sha",
+            "in": "query",
+            "required": false,
+            "description": "Filter commit SHA temuan.",
+            "schema": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Jumlah temuan per halaman.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "default": 5000
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Offset hasil temuan.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "description": "Filter tingkat temuan.",
+            "schema": {
+              "type": "string",
+              "enum": ["info", "low", "medium", "high", "critical"]
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Filter kategori temuan.",
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "commit_sha",
+            "in": "query",
+            "required": false,
+            "description": "Filter commit SHA temuan.",
+            "schema": {
+              "type": "string",
+              "minLength": 40,
+              "maxLength": 64
             }
           }
         ],
@@ -5012,7 +5169,7 @@
     "/api/v1/git/webhooks/{id}": {
       "post": {
         "operationId": "receiveGitWebhook",
-        "summary": "Terima webhook push atau pull_request bertanda tangan HMAC",
+        "summary": "Terima webhook push/pull_request GitHub, GitLab, Bitbucket, atau generik dengan HMAC/token dan perlindungan replay",
         "x-implementation": "implemented",
         "security": [],
         "parameters": [
@@ -5059,6 +5216,251 @@
           },
           "413": {
             "$ref": "#/components/responses/Error413"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        },
+        "description": "GitHub: X-Hub-Signature-256 atau X-HeemalScan-Signature (sha256=HMAC-SHA256(body)) dan X-GitHub-Delivery. GitLab: X-Gitlab-Token dan X-Gitlab-Event-UUID. Bitbucket: X-Hub-Signature dan X-Request-UUID. Generik: X-HeemalScan-Signature dan X-HeemalScan-Delivery; X-HeemalScan-Timestamp opsional wajib dalam 5 menit bila diisi."
+      }
+    },
+    "/api/v1/git/repositories/{id}/scans/{scanId}/cancel": {
+      "post": {
+        "operationId": "cancelGitScan",
+        "summary": "Batalkan scan repositori Git yang menunggu atau berjalan",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "scanId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitScan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/repositories/{id}/scans/{scanId}/retry": {
+      "post": {
+        "operationId": "retryGitScan",
+        "summary": "Antrikan ulang scan repositori Git terminal dengan ref dan mode yang sama",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "scanId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitScan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/agents/{agentId}/known-hosts": {
+      "get": {
+        "operationId": "getGitAgentKnownHosts",
+        "summary": "Baca known_hosts SSH agent",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitKnownHosts"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateGitAgentKnownHosts",
+        "summary": "Ganti known_hosts SSH agent yang dikirim lewat lease mTLS",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitKnownHostsUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitKnownHosts"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -9563,9 +9965,30 @@
             "items": {
               "$ref": "#/components/schemas/GitScan"
             }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
           }
         },
-        "required": ["items"]
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "total",
+          "limit",
+          "offset"
+        ]
       },
       "GitScanDetail": {
         "allOf": [
@@ -9580,9 +10003,30 @@
                 "items": {
                   "$ref": "#/components/schemas/GitScanFinding"
                 }
+              },
+              "total_findings": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5000
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
               }
             },
-            "required": ["findings"]
+            "required": [
+              "findings",
+              "total_findings",
+              "limit",
+              "offset",
+              "total_findings",
+              "limit",
+              "offset"
+            ]
           }
         ]
       },
@@ -9638,6 +10082,9 @@
           },
           "allow_private": {
             "type": "boolean"
+          },
+          "known_hosts": {
+            "type": "string"
           }
         },
         "required": [
@@ -9789,9 +10236,37 @@
           },
           "scan_id": {
             "$ref": "#/components/schemas/Id"
+          },
+          "replay": {
+            "type": "boolean"
           }
         },
-        "required": ["queued", "duplicate", "ignored"]
+        "required": ["queued", "duplicate", "ignored", "replay"]
+      },
+      "GitKnownHosts": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "known_hosts": {
+            "type": "string",
+            "maxLength": 65536
+          }
+        },
+        "required": ["agent_id", "known_hosts"]
+      },
+      "GitKnownHostsUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "known_hosts": {
+            "type": "string",
+            "maxLength": 65536
+          }
+        },
+        "required": ["known_hosts"]
       }
     }
   }

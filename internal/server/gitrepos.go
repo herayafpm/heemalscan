@@ -5,6 +5,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/herayafpm/heemalscan/internal/agents"
 	"github.com/herayafpm/heemalscan/internal/auth"
@@ -145,7 +147,11 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		if !ok {
 			return
 		}
-		result, err := repositories.ListScans(r.Context(), session.Principal, r.PathValue("id"))
+		query, ok := parseScanListQuery(w, r)
+		if !ok {
+			return
+		}
+		result, err := repositories.ListScansQuery(r.Context(), session.Principal, r.PathValue("id"), query)
 		if err != nil {
 			writeGitError(w, err)
 			return
@@ -175,12 +181,44 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		if !ok {
 			return
 		}
-		result, err := repositories.GetScan(r.Context(), session.Principal, r.PathValue("id"), r.PathValue("scanId"))
+		query, ok := parseFindingQuery(w, r)
+		if !ok {
+			return
+		}
+		result, err := repositories.GetScanQuery(r.Context(), session.Principal, r.PathValue("id"), r.PathValue("scanId"), query)
 		if err != nil {
 			writeGitError(w, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, result)
+	})
+	a.register(mux, "/api/v1/git/repositories/{id}/scans/{scanId}/cancel", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "scan.cancel", 20) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.CancelScan(r.Context(), session.Principal, r.PathValue("id"), r.PathValue("scanId"), correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	})
+	a.register(mux, "/api/v1/git/repositories/{id}/scans/{scanId}/retry", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "scan.retry", 20) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.RetryScan(r.Context(), session.Principal, r.PathValue("id"), r.PathValue("scanId"), correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusAccepted, result)
 	})
 	a.register(mux, "/api/v1/git/summary", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, false)
@@ -244,11 +282,17 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 			}
 			return
 		}
-		signature := r.Header.Get("X-HeemalScan-Signature")
-		if signature == "" {
-			signature = r.Header.Get("X-Hub-Signature-256")
+		input := gitrepos.WebhookRequest{
+			Signature:          r.Header.Get("X-HeemalScan-Signature"),
+			GitHubSignature:    r.Header.Get("X-Hub-Signature-256"),
+			BitbucketSignature: r.Header.Get("X-Hub-Signature"),
+			GitLabToken:        r.Header.Get("X-Gitlab-Token"),
+			DeliveryID:         firstHeader(r, "X-GitHub-Delivery", "X-Gitlab-Event-UUID", "X-Request-UUID", "X-HeemalScan-Delivery"),
+			Timestamp:          r.Header.Get("X-HeemalScan-Timestamp"),
+			Event:              firstHeader(r, "X-GitHub-Event", "X-Gitlab-Event", "X-Event-Key"),
+			Body:               body,
 		}
-		result, err := repositories.HandleWebhook(r.Context(), r.PathValue("id"), signature, body, newCorrelationID())
+		result, err := repositories.HandleWebhook(r.Context(), r.PathValue("id"), input, newCorrelationID())
 		if err != nil {
 			writeGitError(w, err)
 			return
@@ -285,6 +329,94 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.Header().Set("X-Correlation-ID", correlation)
 		writeJSON(w, http.StatusOK, result)
 	}))
+	mux.HandleFunc("GET /api/v1/git/agents/{agentId}/known-hosts", a.protect(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.GetKnownHosts(r.Context(), session.Principal, r.PathValue("agentId"))
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	}))
+	mux.HandleFunc("PUT /api/v1/git/agents/{agentId}/known-hosts", a.protect(http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "known_hosts.update", 20) {
+			return
+		}
+		var input gitrepos.UpdateKnownHostsRequest
+		if !readJSONBody(w, r, &input, 70000) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.SetKnownHosts(r.Context(), session.Principal, r.PathValue("agentId"), input, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	}))
+}
+
+func firstHeader(r *http.Request, names ...string) string {
+	for _, name := range names {
+		if value := strings.TrimSpace(r.Header.Get(name)); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func parseOptionalQueryInt(w http.ResponseWriter, r *http.Request, name string) (int, bool, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return 0, false, true
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil {
+		writeGitError(w, gitrepos.ErrInvalid)
+		return 0, false, false
+	}
+	return value, true, true
+}
+
+func parseScanListQuery(w http.ResponseWriter, r *http.Request) (gitrepos.ScanListQuery, bool) {
+	query := gitrepos.ScanListQuery{Status: r.URL.Query().Get("status")}
+	var ok bool
+	if query.Limit, _, ok = parseOptionalQueryInt(w, r, "limit"); !ok {
+		return gitrepos.ScanListQuery{}, false
+	}
+	if query.Offset, _, ok = parseOptionalQueryInt(w, r, "offset"); !ok {
+		return gitrepos.ScanListQuery{}, false
+	}
+	if raw := r.URL.Query().Get("include_history"); raw != "" {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			writeGitError(w, gitrepos.ErrInvalid)
+			return gitrepos.ScanListQuery{}, false
+		}
+		query.IncludeHistory = &value
+	}
+	return query, true
+}
+
+func parseFindingQuery(w http.ResponseWriter, r *http.Request) (gitrepos.FindingQuery, bool) {
+	query := gitrepos.FindingQuery{
+		Severity:  r.URL.Query().Get("severity"),
+		Category:  r.URL.Query().Get("category"),
+		CommitSHA: r.URL.Query().Get("commit_sha"),
+	}
+	var ok bool
+	if query.Limit, _, ok = parseOptionalQueryInt(w, r, "limit"); !ok {
+		return gitrepos.FindingQuery{}, false
+	}
+	if query.Offset, _, ok = parseOptionalQueryInt(w, r, "offset"); !ok {
+		return gitrepos.FindingQuery{}, false
+	}
+	return query, true
 }
 
 func limitGitMutation(w http.ResponseWriter, r *http.Request, service *auth.Service, scope string, limit int) bool {

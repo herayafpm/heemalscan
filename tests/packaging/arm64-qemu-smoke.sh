@@ -14,7 +14,7 @@ qemu-aarch64-static dist/linux-arm64/heemalscan-server --version | grep -F '"arc
 qemu-aarch64-static dist/linux-arm64/heemalscan-agent --version | grep -F '"arch":"arm64"' >/dev/null
 qemu-aarch64-static dist/issuer/linux-arm64/heemalscan-update-package --version | grep -F '"arch":"arm64"' >/dev/null
 test "$(qemu-aarch64-static dist/linux-arm64/heemalscan-server --protocol-version)" = 1
-test "$(qemu-aarch64-static dist/linux-arm64/heemalscan-agent --spool-version)" = 9
+test "$(qemu-aarch64-static dist/linux-arm64/heemalscan-agent --spool-version)" = 10
 
 for package in dist/deb-arm64/*.deb; do
     [[ $(dpkg-deb -f "$package" Architecture) == arm64 ]]

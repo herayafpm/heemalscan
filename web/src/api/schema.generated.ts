@@ -674,6 +674,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/git/agents/{agentId}/known-hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Baca known_hosts SSH agent */
+        get: operations["getGitAgentKnownHosts"];
+        /** Ganti known_hosts SSH agent yang dikirim lewat lease mTLS */
+        put: operations["updateGitAgentKnownHosts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/git/credentials": {
         parameters: {
             query?: never;
@@ -813,6 +831,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/git/repositories/{id}/scans/{scanId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batalkan scan repositori Git yang menunggu atau berjalan */
+        post: operations["cancelGitScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/scans/{scanId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Antrikan ulang scan repositori Git terminal dengan ref dan mode yang sama */
+        post: operations["retryGitScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/git/repositories/{id}/webhook": {
         parameters: {
             query?: never;
@@ -857,7 +909,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Terima webhook push atau pull_request bertanda tangan HMAC */
+        /**
+         * Terima webhook push/pull_request GitHub, GitLab, Bitbucket, atau generik dengan HMAC/token dan perlindungan replay
+         * @description GitHub: X-Hub-Signature-256 atau X-HeemalScan-Signature (sha256=HMAC-SHA256(body)) dan X-GitHub-Delivery. GitLab: X-Gitlab-Token dan X-Gitlab-Event-UUID. Bitbucket: X-Hub-Signature dan X-Request-UUID. Generik: X-HeemalScan-Signature dan X-HeemalScan-Delivery; X-HeemalScan-Timestamp opsional wajib dalam 5 menit bila diisi.
+         */
         post: operations["receiveGitWebhook"];
         delete?: never;
         options?: never;
@@ -1805,6 +1860,13 @@ export interface components {
         GitCredentialRotate: {
             secret: string;
         };
+        GitKnownHosts: {
+            agent_id: components["schemas"]["Id"];
+            known_hosts: string;
+        };
+        GitKnownHostsUpdate: {
+            known_hosts: string;
+        };
         GitRepository: {
             agent_id: components["schemas"]["Id"];
             created_at: components["schemas"]["DateTime"];
@@ -1849,6 +1911,9 @@ export interface components {
         };
         GitScanDetail: components["schemas"]["GitScan"] & {
             findings: components["schemas"]["GitScanFinding"][];
+            limit: number;
+            offset: number;
+            total_findings: number;
         };
         GitScanFinding: {
             blob_sha256: string;
@@ -1871,6 +1936,7 @@ export interface components {
             deadline: components["schemas"]["DateTime"];
             default_branch: string;
             include_history: boolean;
+            known_hosts?: string;
             lease_expires_at: components["schemas"]["DateTime"];
             name: string;
             ref: string;
@@ -1883,6 +1949,9 @@ export interface components {
         };
         GitScanList: {
             items: components["schemas"]["GitScan"][];
+            limit: number;
+            offset: number;
+            total: number;
         };
         GitScanReport: {
             attempt: number;
@@ -1918,6 +1987,7 @@ export interface components {
             ignored: boolean;
             queued: boolean;
             ref?: string;
+            replay: boolean;
             scan_id?: components["schemas"]["Id"];
         };
         Heartbeat: {
@@ -4141,6 +4211,67 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    getGitAgentKnownHosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitKnownHosts"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateGitAgentKnownHosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitKnownHostsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitKnownHosts"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listGitCredentials: {
         parameters: {
             query?: never;
@@ -4362,7 +4493,16 @@ export interface operations {
     };
     listGitScans: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter scan pohon terkini atau riwayat. */
+                include_history?: boolean;
+                /** @description Jumlah scan per halaman. */
+                limit?: number;
+                /** @description Offset hasil scan. */
+                offset?: number;
+                /** @description Filter status scan. */
+                status?: "queued" | "running" | "completed" | "partial" | "failed" | "canceled";
+            };
             header?: never;
             path: {
                 id: components["parameters"]["id"];
@@ -4422,7 +4562,18 @@ export interface operations {
     };
     getGitScan: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter kategori temuan. */
+                category?: string;
+                /** @description Filter commit SHA temuan. */
+                commit_sha?: string;
+                /** @description Jumlah temuan per halaman. */
+                limit?: number;
+                /** @description Offset hasil temuan. */
+                offset?: number;
+                /** @description Filter tingkat temuan. */
+                severity?: "info" | "low" | "medium" | "high" | "critical";
+            };
             header?: never;
             path: {
                 id: components["parameters"]["id"];
@@ -4446,6 +4597,68 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    cancelGitScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                scanId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScan"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    retryGitScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                scanId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScan"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
     };

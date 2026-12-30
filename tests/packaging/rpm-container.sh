@@ -25,7 +25,7 @@ dnf install -y /rpms/heemalscan-server-*.rpm /rpms/heemalscan-agent-*.rpm >/dev/
 heemalscan-server --version
 heemalscan-agent --version
 test "$(heemalscan-server --protocol-version)" = 1
-test "$(heemalscan-agent --spool-version)" = 9
+test "$(heemalscan-agent --spool-version)" = 10
 id heemalscan-server >/dev/null
 id heemalscan-agent >/dev/null
 id heemalscan-worker >/dev/null

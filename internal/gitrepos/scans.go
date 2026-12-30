@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -49,13 +50,34 @@ type ScanCreateRequest struct {
 	IncludeHistory bool   `json:"include_history"`
 }
 
+type ScanListQuery struct {
+	Limit          int
+	Offset         int
+	Status         string
+	IncludeHistory *bool
+}
+
 type ScanList struct {
-	Items []Scan `json:"items"`
+	Items  []Scan `json:"items"`
+	Total  int    `json:"total"`
+	Limit  int    `json:"limit"`
+	Offset int    `json:"offset"`
+}
+
+type FindingQuery struct {
+	Limit     int
+	Offset    int
+	Severity  string
+	Category  string
+	CommitSHA string
 }
 
 type ScanDetail struct {
 	Scan
-	Findings []ScanFinding `json:"findings"`
+	Findings      []ScanFinding `json:"findings"`
+	TotalFindings int           `json:"total_findings"`
+	Limit         int           `json:"limit"`
+	Offset        int           `json:"offset"`
 }
 
 type ScanReport struct {
@@ -80,6 +102,7 @@ type ScanLease struct {
 	CredentialKind string    `json:"credential_kind,omitempty"`
 	Username       string    `json:"username,omitempty"`
 	Secret         string    `json:"secret,omitempty"`
+	KnownHosts     string    `json:"known_hosts,omitempty"`
 	AllowPrivate   bool      `json:"allow_private"`
 	Attempt        int       `json:"attempt"`
 	Token          string    `json:"token"`
@@ -211,12 +234,42 @@ func (s *Service) CreateScan(ctx context.Context, actor auth.Principal, reposito
 	return result, err
 }
 
+func validScanStatus(status string) bool {
+	switch status {
+	case "queued", "running", "completed", "partial", "failed", "canceled":
+		return true
+	default:
+		return false
+	}
+}
+
+func normalizeScanListQuery(query ScanListQuery) (ScanListQuery, error) {
+	if query.Limit == 0 {
+		query.Limit = 50
+	}
+	if query.Limit < 1 || query.Limit > 100 || query.Offset < 0 {
+		return ScanListQuery{}, ErrInvalid
+	}
+	if query.Status != "" && !validScanStatus(query.Status) {
+		return ScanListQuery{}, ErrInvalid
+	}
+	return query, nil
+}
+
 func (s *Service) ListScans(ctx context.Context, actor auth.Principal, repositoryID string) (ScanList, error) {
+	return s.ListScansQuery(ctx, actor, repositoryID, ScanListQuery{})
+}
+
+func (s *Service) ListScansQuery(ctx context.Context, actor auth.Principal, repositoryID string, query ScanListQuery) (ScanList, error) {
 	if err := requireScanAdmin(actor); err != nil {
 		return ScanList{}, err
 	}
 	if !agentlink.IDPattern.MatchString(repositoryID) {
 		return ScanList{}, ErrInvalid
+	}
+	query, err := normalizeScanListQuery(query)
+	if err != nil {
+		return ScanList{}, err
 	}
 	var exists bool
 	if err := s.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM heemalscan.git_repositories WHERE id=$1)`, repositoryID).Scan(&exists); err != nil {
@@ -225,15 +278,30 @@ func (s *Service) ListScans(ctx context.Context, actor auth.Principal, repositor
 	if !exists {
 		return ScanList{}, ErrNotFound
 	}
+	filters := []string{"repository_id=$1"}
+	args := []any{repositoryID}
+	if query.Status != "" {
+		args = append(args, query.Status)
+		filters = append(filters, fmt.Sprintf("status=$%d", len(args)))
+	}
+	if query.IncludeHistory != nil {
+		args = append(args, *query.IncludeHistory)
+		filters = append(filters, fmt.Sprintf("include_history=$%d", len(args)))
+	}
+	where := strings.Join(filters, " AND ")
+	result := ScanList{Items: []Scan{}, Limit: query.Limit, Offset: query.Offset}
+	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM heemalscan.git_repository_scans WHERE `+where, args...).Scan(&result.Total); err != nil {
+		return ScanList{}, err
+	}
+	args = append(args, query.Limit, query.Offset)
 	rows, err := s.db.Query(ctx, `SELECT id::text,repository_id::text,ref,include_history,status,
 		COALESCE(error_code,''),resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at
-		FROM heemalscan.git_repository_scans WHERE repository_id=$1
-		ORDER BY created_at DESC, id DESC LIMIT 50`, repositoryID)
+		FROM heemalscan.git_repository_scans WHERE `+where+`
+		ORDER BY created_at DESC, id DESC LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 	if err != nil {
 		return ScanList{}, err
 	}
 	defer rows.Close()
-	result := ScanList{Items: []Scan{}}
 	for rows.Next() {
 		item, err := scanFromRow(rows)
 		if err != nil {
@@ -244,12 +312,45 @@ func (s *Service) ListScans(ctx context.Context, actor auth.Principal, repositor
 	return result, rows.Err()
 }
 
+func normalizeFindingQuery(query FindingQuery) (FindingQuery, error) {
+	if query.Limit == 0 {
+		query.Limit = 5000
+	}
+	if query.Limit < 1 || query.Limit > 5000 || query.Offset < 0 {
+		return FindingQuery{}, ErrInvalid
+	}
+	if query.Severity != "" {
+		switch query.Severity {
+		case "info", "low", "medium", "high", "critical":
+		default:
+			return FindingQuery{}, ErrInvalid
+		}
+	}
+	if query.CommitSHA != "" && !scanCommit(query.CommitSHA) {
+		return FindingQuery{}, ErrInvalid
+	}
+	if len(query.Category) > 64 || strings.IndexFunc(query.Category, func(r rune) bool {
+		return r < 0x20 || r == 0x7f
+	}) >= 0 {
+		return FindingQuery{}, ErrInvalid
+	}
+	return query, nil
+}
+
 func (s *Service) GetScan(ctx context.Context, actor auth.Principal, repositoryID, scanID string) (ScanDetail, error) {
+	return s.GetScanQuery(ctx, actor, repositoryID, scanID, FindingQuery{})
+}
+
+func (s *Service) GetScanQuery(ctx context.Context, actor auth.Principal, repositoryID, scanID string, query FindingQuery) (ScanDetail, error) {
 	if err := requireScanAdmin(actor); err != nil {
 		return ScanDetail{}, err
 	}
 	if !agentlink.IDPattern.MatchString(repositoryID) || !agentlink.IDPattern.MatchString(scanID) {
 		return ScanDetail{}, ErrInvalid
+	}
+	query, err := normalizeFindingQuery(query)
+	if err != nil {
+		return ScanDetail{}, err
 	}
 	scan, err := scanFromRow(s.db.QueryRow(ctx, `SELECT id::text,repository_id::text,ref,include_history,status,
 		COALESCE(error_code,''),resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at
@@ -257,13 +358,33 @@ func (s *Service) GetScan(ctx context.Context, actor auth.Principal, repositoryI
 	if err != nil {
 		return ScanDetail{}, err
 	}
+	filters := []string{"scan_id=$1"}
+	args := []any{scanID}
+	if query.Severity != "" {
+		args = append(args, query.Severity)
+		filters = append(filters, fmt.Sprintf("severity=$%d", len(args)))
+	}
+	if query.Category != "" {
+		args = append(args, query.Category)
+		filters = append(filters, fmt.Sprintf("category=$%d", len(args)))
+	}
+	if query.CommitSHA != "" {
+		args = append(args, query.CommitSHA)
+		filters = append(filters, fmt.Sprintf("commit_sha=$%d", len(args)))
+	}
+	where := strings.Join(filters, " AND ")
+	detail := ScanDetail{Scan: scan, Findings: []ScanFinding{}, Limit: query.Limit, Offset: query.Offset}
+	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM heemalscan.git_scan_findings WHERE `+where, args...).Scan(&detail.TotalFindings); err != nil {
+		return ScanDetail{}, err
+	}
+	args = append(args, query.Limit, query.Offset)
 	rows, err := s.db.Query(ctx, `SELECT commit_sha,path,blob_sha256,rule_id,rule_version,category,severity,confidence,line
-		FROM heemalscan.git_scan_findings WHERE scan_id=$1 ORDER BY ordinal,path,rule_id,line LIMIT 5000`, scanID)
+		FROM heemalscan.git_scan_findings WHERE `+where+`
+		ORDER BY ordinal,path,rule_id,line LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 	if err != nil {
 		return ScanDetail{}, err
 	}
 	defer rows.Close()
-	detail := ScanDetail{Scan: scan, Findings: []ScanFinding{}}
 	for rows.Next() {
 		var item ScanFinding
 		if err := rows.Scan(&item.CommitSHA, &item.Path, &item.BlobSHA256, &item.RuleID, &item.RuleVersion,
@@ -273,6 +394,121 @@ func (s *Service) GetScan(ctx context.Context, actor auth.Principal, repositoryI
 		detail.Findings = append(detail.Findings, item)
 	}
 	return detail, rows.Err()
+}
+
+func (s *Service) CancelScan(ctx context.Context, actor auth.Principal, repositoryID, scanID, correlation string) (Scan, error) {
+	if err := requireScanAdmin(actor); err != nil {
+		return Scan{}, err
+	}
+	if !agentlink.IDPattern.MatchString(repositoryID) || !agentlink.IDPattern.MatchString(scanID) {
+		return Scan{}, ErrInvalid
+	}
+	var result Scan
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := activeAdmin(ctx, tx, actor); err != nil {
+			return err
+		}
+		var err error
+		result, err = scanFromRow(tx.QueryRow(ctx, `UPDATE heemalscan.git_repository_scans s
+			SET status='canceled', finished_at=clock_timestamp(),
+			    lease_token_hash=NULL, lease_expires_at=NULL, error_code=NULL
+			FROM heemalscan.git_repositories r
+			WHERE s.id=$1 AND s.repository_id=$2 AND r.id=s.repository_id
+			  AND s.status IN ('queued','running')
+			RETURNING s.id::text,s.repository_id::text,s.ref,s.include_history,s.status,COALESCE(s.error_code,''),
+				s.resolved_commit,s.coverage,s.files_processed,s.findings_count,s.created_at,s.started_at,s.finished_at`,
+			scanID, repositoryID))
+		if errors.Is(err, ErrNotFound) {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM heemalscan.git_repository_scans
+				WHERE id=$1 AND repository_id=$2)`, scanID, repositoryID).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				return ErrConflict
+			}
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.audit_events
+			(correlation_id,actor_id,action,object_type,object_id,outcome)
+			VALUES($1,$2,'git.scan.canceled','git_repository',$3,'success')`,
+			correlation, actor.UserID, repositoryID)
+		return err
+	})
+	return result, err
+}
+
+func (s *Service) RetryScan(ctx context.Context, actor auth.Principal, repositoryID, scanID, correlation string) (Scan, error) {
+	if err := requireScanAdmin(actor); err != nil {
+		return Scan{}, err
+	}
+	if !agentlink.IDPattern.MatchString(repositoryID) || !agentlink.IDPattern.MatchString(scanID) {
+		return Scan{}, ErrInvalid
+	}
+	var result Scan
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := activeAdmin(ctx, tx, actor); err != nil {
+			return err
+		}
+		var ref, status string
+		var includeHistory bool
+		err := tx.QueryRow(ctx, `SELECT ref,include_history,status FROM heemalscan.git_repository_scans
+			WHERE id=$1 AND repository_id=$2 FOR SHARE`, scanID, repositoryID).
+			Scan(&ref, &includeHistory, &status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if status == "queued" || status == "running" {
+			return ErrConflict
+		}
+		var active bool
+		var rawURL, agentID string
+		if err := tx.QueryRow(ctx, `SELECT r.disabled_at IS NULL, r.normalized_url, r.agent_id::text
+			FROM heemalscan.git_repositories r
+			JOIN heemalscan.agents a ON a.id=r.agent_id
+			WHERE r.id=$1 AND r.disabled_at IS NULL AND a.revoked_at IS NULL`, repositoryID).
+			Scan(&active, &rawURL, &agentID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
+		if !active {
+			return ErrNotFound
+		}
+		if parsed, err := ParseRepositoryURL(rawURL); err != nil {
+			return ErrInvalid
+		} else if parsed.RequiresAllowlist {
+			var allowed bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM heemalscan.git_agent_allowed_hosts
+				WHERE agent_id=$1 AND host=$2)`, agentID, parsed.Host).Scan(&allowed); err != nil {
+				return err
+			}
+			if !allowed {
+				return ErrHostNotAllowed
+			}
+		}
+		result, err = scanFromRow(tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_scans
+			(repository_id,requested_by,ref,include_history) VALUES($1,$2,$3,$4)
+			RETURNING id::text,repository_id::text,ref,include_history,status,COALESCE(error_code,''),
+				resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at`,
+			repositoryID, actor.UserID, ref, includeHistory))
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.audit_events
+			(correlation_id,actor_id,action,object_type,object_id,outcome,redacted_details)
+			VALUES($1,$2,'git.scan.retried','git_repository',$3,'success',jsonb_build_object('scan_id',$4::text))`,
+			correlation, actor.UserID, repositoryID, result.ID)
+		return err
+	})
+	return result, err
 }
 
 func (s *Service) ClaimScan(ctx context.Context, agentID string) (ScanLease, error) {
@@ -337,6 +573,11 @@ func (s *Service) ClaimScan(ctx context.Context, agentID string) (ScanLease, err
 		if err != nil {
 			return err
 		}
+		var knownHosts string
+		if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT known_hosts FROM heemalscan.git_agent_known_hosts
+			WHERE agent_id=$1),'')`, agentID).Scan(&knownHosts); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.audit_events
 			(correlation_id,agent_id,action,object_type,object_id,outcome)
 			VALUES($1,$2,'git.scan.claimed','git_repository',$3,'success')`,
@@ -350,8 +591,8 @@ func (s *Service) ClaimScan(ctx context.Context, agentID string) (ScanLease, err
 		lease = ScanLease{
 			ScanID: scanID, RepositoryID: repoID, Name: name, URL: rawURL,
 			DefaultBranch: branch, Ref: ref, IncludeHistory: includeHistory,
-			AllowPrivate: parsedURL.RequiresAllowlist,
-			Attempt:      attempt, Token: tokenText, ExpiresAt: expires, Deadline: deadline,
+			AllowPrivate: parsedURL.RequiresAllowlist, KnownHosts: knownHosts,
+			Attempt: attempt, Token: tokenText, ExpiresAt: expires, Deadline: deadline,
 		}
 		if credentialID != "" && credentialKind != "" {
 			secret, err := s.open(credentialKind, ciphertext)

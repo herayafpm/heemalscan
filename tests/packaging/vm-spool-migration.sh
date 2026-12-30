@@ -1,5 +1,5 @@
 #!/bin/bash
-# Memvalidasi jalur dpkg manual: agent berskema spool 8 dimigrasikan ke skema 9.
+# Memvalidasi jalur dpkg manual: agent berskema spool 8 dimigrasikan ke skema 10.
 set -euo pipefail
 
 if [[ $# -ne 3 || $EUID -ne 0 ]]; then
@@ -76,17 +76,18 @@ assert db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND nam
 print('old schema 8 queue created')
 PY
 sudo DEBIAN_FRONTEND=noninteractive dpkg -i new.deb >/dev/null
-[[ $(/usr/bin/heemalscan-agent --spool-version) == 9 ]]
+[[ $(/usr/bin/heemalscan-agent --spool-version) == 10 ]]
 set +e
 /usr/bin/heemalscan-agent sync --state-dir "$PWD/state" >/tmp/new-sync.log 2>&1
 set -e
 python3 - <<'PY'
 import sqlite3
 db = sqlite3.connect('state/queue.sqlite')
-assert db.execute('PRAGMA user_version').fetchone()[0] == 9, 'new package did not migrate to schema 9'
+assert db.execute('PRAGMA user_version').fetchone()[0] == 10, 'new package did not migrate to schema 10'
 assert db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='leases'").fetchone()[0] == 1
 assert db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='lease'").fetchone()[0] == 0
-print('PASS: dpkg manual path migrates agent spool schema 8 to 9')
+assert db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='git_blob_cache'").fetchone()[0] == 1
+print('PASS: dpkg manual path migrates agent spool schema 8 to 10')
 PY
 EOF
 vm 'sudo systemctl poweroff' || true

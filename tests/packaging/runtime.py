@@ -6,6 +6,7 @@ import json
 import os
 import pwd
 import secrets
+import socket
 import ssl
 import subprocess
 import sys
@@ -255,3 +256,238 @@ if len(sys.argv) == 2 and not os.environ.get("HEEMALSCAN_TEST_UPGRADE"):
         time.sleep(0.1)
     assert all(statuses.get(job_id) == "completed" for job_id in both), f"scan paralel selesai tidak lengkap: {statuses}"
     print("PASS: dua scan paralel berjalan bersamaan dengan worker nyata.", flush=True)
+
+
+def free_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+def wait_port(port, timeout=20):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                return
+        except OSError:
+            time.sleep(0.1)
+    raise AssertionError(f"port {port} did not open")
+
+
+def run_checked(command, timeout=60, **kwargs):
+    return subprocess.run(command, check=True, timeout=timeout, capture_output=True, text=True, **kwargs)
+
+
+def exercise_git(agent, csrf):
+    git_root = Path("/srv/heemalscan-git-fixture")
+    git_env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+        "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+        "HOME": "/nonexistent", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null",
+    }
+    if git_root.exists():
+        subprocess.run(["rm", "-rf", "--", str(git_root)], check=True)
+    git_root.mkdir(mode=0o755)
+    source = git_root / "src"
+    source.mkdir()
+    logs = []
+
+    def git(*args, cwd=git_root):
+        return run_checked(["git", *args], env=git_env, cwd=str(cwd)).stdout.strip()
+
+    def write(name, content, executable=False):
+        path = source / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+        path.chmod(0o755 if executable else 0o644)
+
+    git("init", "-q", "-b", "main", str(source))
+    write("removed.php", "<?php $c = $_POST['c'];\neval($c);\n")
+    write("clean.txt", "benign fixture\n")
+    write("hook.sh", f"#!/bin/sh\ntouch {git_root}/hook-executed\n", executable=True)
+    git("-C", str(source), "add", ".")
+    git("-C", str(source), "commit", "-q", "-m", "one")
+    first = git("-C", str(source), "rev-parse", "HEAD")
+    write("second.php", "<?php $c = $_POST['c'];\neval($c);\n")
+    write(".github/workflows/test.yml", "name: fixture\n")
+    os.symlink("/etc/passwd", source / "escape")
+    write(".gitmodules", "[submodule \"evil\"]\n\tpath = evil\n\turl = file:///tmp/does-not-exist\n")
+    git("-C", str(source), "add", "second.php", ".github/workflows/test.yml", "escape", ".gitmodules")
+    git("-C", str(source), "update-index", "--add", "--cacheinfo", f"160000,{first},evil")
+    git("-C", str(source), "commit", "-q", "-m", "two")
+    second = git("-C", str(source), "rev-parse", "HEAD")
+    git("-C", str(source), "rm", "-q", "removed.php")
+    git("-C", str(source), "commit", "-q", "-m", "three")
+    head = git("-C", str(source), "rev-parse", "HEAD")
+    git("clone", "-q", "--bare", str(source), str(git_root / "repo.git"))
+    git("--git-dir", str(git_root / "repo.git"), "config", "uploadpack.allowAnySHA1InWant", "true")
+    subprocess.run(["chmod", "-R", "a+rX", str(git_root)], check=True)
+
+    # HTTPS smart-HTTP fixture with a self-signed certificate trusted by the agent.
+    http_port = free_port()
+    cert = git_root / "git-http.crt"
+    key = git_root / "git-http.key"
+    run_checked([
+        "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+        "-keyout", str(key), "-out", str(cert), "-days", "2", "-subj", "/CN=127.0.0.1",
+        "-addext", "subjectAltName=IP:127.0.0.1", "-addext", "basicConstraints=critical,CA:TRUE",
+        "-addext", "keyUsage=digitalSignature,keyEncipherment,keyCertSign",
+    ])
+    cert.chmod(0o644)
+    http_log = open(git_root / "git-http.log", "wb")
+    logs.append(git_root / "git-http.log")
+    subprocess.Popen([sys.executable, str(Path(__file__).with_name("git_http.py")),
+                      str(git_root), str(cert), str(key), str(http_port)],
+                     stdout=http_log, stderr=subprocess.STDOUT)
+    wait_port(http_port)
+
+    # Local SSH server with a pinned host key delivered through the Git known_hosts UI.
+    sshd = Path("/usr/sbin/sshd")
+    assert sshd.exists(), "openssh-server is required for the Git VM fixture"
+    if subprocess.run(["id", "git"], capture_output=True).returncode != 0:
+        run_checked(["useradd", "-m", "-s", "/bin/bash", "git"])
+    subprocess.run(["chpasswd"], input=f"git:{secrets.token_urlsafe(24)}\n",
+                   text=True, check=True, timeout=30)
+    run_checked(["chown", "-R", "git:git", str(git_root / "repo.git")])
+    keys = git_root / "keys"
+    keys.mkdir(mode=0o700)
+    for name in ("host_key", "client_key"):
+        run_checked(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(keys / name)])
+    ssh_dir = Path("/home/git/.ssh")
+    ssh_dir.mkdir(mode=0o700, exist_ok=True)
+    authorized = ssh_dir / "authorized_keys"
+    authorized.write_text((keys / "client_key.pub").read_text())
+    authorized.chmod(0o600)
+    run_checked(["chown", "-R", "git:git", str(ssh_dir)])
+    ssh_port = free_port()
+    sshd_config = git_root / "sshd_config"
+    sshd_config.write_text(
+        f"Port {ssh_port}\nListenAddress 127.0.0.1\nHostKey {keys / 'host_key'}\n"
+        f"PidFile /run/heemalscan-git-sshd.pid\nAuthorizedKeysFile {authorized}\n"
+        "PermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
+        "PubkeyAuthentication yes\nUsePAM no\nStrictModes no\nAllowUsers git\n"
+    )
+    sshd_config.chmod(0o600)
+    Path("/run/sshd").mkdir(mode=0o755, exist_ok=True)
+    sshd_log = open(git_root / "sshd.log", "wb")
+    logs.append(git_root / "sshd.log")
+    subprocess.run([str(sshd), "-f", str(sshd_config), "-E", str(git_root / "sshd.log")], check=True)
+    wait_port(ssh_port)
+    host_key_pub = (keys / "host_key.pub").read_text().strip()
+    known_hosts = f"[127.0.0.1]:{ssh_port} {host_key_pub}\n"
+    probe_key = Path("/tmp/hs-git-probe-key")
+    probe_known = Path("/tmp/hs-git-probe-known-hosts")
+    probe_key.write_text((keys / "client_key").read_text())
+    probe_key.chmod(0o600)
+    probe_known.write_text(known_hosts)
+    probe_known.chmod(0o644)
+    run_checked(["chown", "heemalscan-agent:heemalscan-agent", str(probe_key)])
+    probe = subprocess.run(
+        ["runuser", "-u", "heemalscan-agent", "--", "git", "ls-remote",
+         f"ssh://git@127.0.0.1:{ssh_port}{git_root}/repo.git"],
+        env={**git_env, "HOME": "/tmp", "GIT_SSH_COMMAND": (
+            f"ssh -i {probe_key} -o IdentitiesOnly=yes -o BatchMode=yes "
+            f"-o StrictHostKeyChecking=yes -o UserKnownHostsFile={probe_known}")},
+        cwd="/", capture_output=True, text=True, timeout=30)
+    assert probe.returncode == 0, f"SSH Git fixture probe failed: {probe.stderr}"
+
+    # Configure the agent's Git CA, allowlist, and known_hosts through the dashboard API.
+    ca_path = "/etc/heemalscan-agent/git-ca.crt"
+    Path(ca_path).write_text(cert.read_text())
+    Path(ca_path).chmod(0o644)
+    service_env = Path("/etc/heemalscan-agent/service.env")
+    env_text = service_env.read_text()
+    if "HEEMALSCAN_GIT_CAINFO=" not in env_text:
+        service_env.write_text(env_text + f"HEEMALSCAN_GIT_CAINFO={ca_path}\n")
+    request(f"git/agents/{agent}/allowlist", 200, {"hosts": ["127.0.0.1"]}, csrf, method="PUT")
+    request(f"git/agents/{agent}/known-hosts", 200, {"known_hosts": known_hosts}, csrf, method="PUT")
+    subprocess.run(["systemctl", "restart", "heemalscan-agent.service"], check=True, timeout=30)
+    time.sleep(0.5)
+
+    credential = request("git/credentials", 201, {
+        "name": "VM Git SSH", "kind": "ssh_key", "username": "git",
+        "secret": (keys / "client_key").read_text(),
+    }, csrf)
+    https_repo = request("git/repositories", 201, {
+        "agent_id": agent, "name": "VM HTTPS repo",
+        "url": f"https://127.0.0.1:{http_port}/repo.git", "default_branch": "main",
+    }, csrf)
+    ssh_repo = request("git/repositories", 201, {
+        "agent_id": agent, "name": "VM SSH repo",
+        "url": f"ssh://git@127.0.0.1:{ssh_port}{git_root}/repo.git",
+        "credential_id": credential["id"], "default_branch": "main",
+    }, csrf)
+
+    def wait_scan(repository_id, scan_id, timeout=180):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            detail = request(f"git/repositories/{repository_id}/scans/{scan_id}", 200)
+            if detail["status"] not in ("queued", "running"):
+                return detail
+            time.sleep(0.5)
+        raise AssertionError(f"Git scan {scan_id} did not finish")
+
+    history_scan = request(f"git/repositories/{https_repo['id']}/scans", 202, {
+        "ref": "main", "include_history": True,
+    }, csrf)
+    history = wait_scan(https_repo["id"], history_scan["id"])
+    assert history["status"] in ("completed", "partial"), f"HTTPS history scan failed: {history}"
+    assert history["resolved_commit"] == head, history
+    findings = [f for f in history["findings"] if f["rule_id"] == "php.dynamic-request"]
+    assert any(f["commit_sha"] == first and f["path"] == "removed.php" for f in findings), findings
+    assert any(f["commit_sha"] == second and f["path"] == "removed.php" for f in findings), findings
+    assert any(f["commit_sha"] == second and f["path"] == "second.php" for f in findings), findings
+    assert any(f["commit_sha"] == head and f["path"] == "second.php" for f in findings), findings
+    assert not any(f["commit_sha"] == head and f["path"] == "removed.php" for f in findings), findings
+    assert not Path(f"{git_root}/hook-executed").exists(), "repository hook script executed"
+    print("PASS: clone HTTPS lokal, scan riwayat multi-commit, dan repositori jahat tanpa eksekusi.", flush=True)
+
+    commit_scan = request(f"git/repositories/{ssh_repo['id']}/scans", 202, {
+        "ref": first, "include_history": False,
+    }, csrf)
+    commit_detail = wait_scan(ssh_repo["id"], commit_scan["id"])
+    assert commit_detail["status"] in ("completed", "partial"), f"SSH commit scan failed: {commit_detail}"
+    assert commit_detail["resolved_commit"] == first, commit_detail
+    assert any(f["path"] == "removed.php" and f["rule_id"] == "php.dynamic-request"
+               for f in commit_detail["findings"]), commit_detail
+    print("PASS: clone SSH lokal dengan known_hosts dari UI dan scan commit SHA terpilih.", flush=True)
+
+    webhook = request(f"git/repositories/{https_repo['id']}/webhook", 200, {}, csrf)
+    hook_body = json.dumps({"ref": "refs/heads/main", "after": head}).encode()
+    signature = "sha256=" + hmac.new(webhook["secret"].encode(), hook_body, hashlib.sha256).hexdigest()
+    delivery = "vm-git-delivery-1"
+
+    def send_hook():
+        req = urllib.request.Request(
+            origin + "/api/v1/git/webhooks/" + https_repo["id"], hook_body,
+            {"Content-Type": "application/json", "X-GitHub-Event": "push",
+             "X-Hub-Signature-256": signature, "X-GitHub-Delivery": delivery}, method="POST")
+        with opener.open(req, timeout=10) as response:
+            assert response.status == 202
+            return json.load(response)
+
+    hooked = send_hook()
+    assert hooked["queued"] and not hooked["replay"], hooked
+    replayed = send_hook()
+    assert replayed["replay"] and not replayed["queued"], replayed
+    hook_detail = wait_scan(https_repo["id"], hooked["scan_id"])
+    assert hook_detail["status"] in ("completed", "partial"), hook_detail
+    assert any(f["path"] == "second.php" for f in hook_detail["findings"]), hook_detail
+    print("PASS: webhook GitHub bertanda tangan mengantrekan scan dan replay ditolak.", flush=True)
+
+if (len(sys.argv) == 2 and not os.environ.get("HEEMALSCAN_TEST_UPGRADE")
+        and os.environ.get("HEEMALSCAN_TEST_GIT") == "1"):
+    try:
+        exercise_git(agent, csrf)
+    except Exception:
+        for log_name in ("sshd.log", "git-http.log"):
+            log_path = Path("/srv/heemalscan-git-fixture") / log_name
+            if log_path.exists():
+                print(f"--- {log_name} ---\n{log_path.read_text(errors='replace')[-4000:]}", flush=True)
+        journal = subprocess.run(
+            ["journalctl", "-u", "heemalscan-agent", "--no-pager", "-n", "80"],
+            capture_output=True, text=True)
+        print("--- agent journal ---\n" + journal.stdout[-6000:], flush=True)
+        raise

@@ -719,7 +719,7 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	recorded := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(recorded) != 3 {
+	if len(recorded) != 4 {
 		t.Fatalf("GitHub API calls = %+v", recorded)
 	}
 	if recorded[0].Method != http.MethodPost || recorded[0].Path != "/repos/owner/pr-repo/statuses/"+headCommit ||
@@ -736,6 +736,11 @@ func TestGitReposWithPostgres(t *testing.T) {
 		!strings.Contains(recorded[2].Body, `"path":"fixture.php"`) ||
 		!strings.Contains(recorded[2].Body, `"line":1`) || !strings.Contains(recorded[2].Body, `"side":"RIGHT"`) {
 		t.Fatalf("GitHub inline comment call = %+v", recorded[2])
+	}
+	if recorded[3].Method != http.MethodPost || recorded[3].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
+		!strings.Contains(recorded[3].Body, `"path":"package-lock.json"`) ||
+		!strings.Contains(recorded[3].Body, "vuln:TEST-IMAGE-1") {
+		t.Fatalf("GitHub vulnerability inline comment call = %+v", recorded[3])
 	}
 	var reportStatus string
 	var commentID int64
@@ -765,10 +770,12 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	retriedCalls := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(retriedCalls) != 3 || retriedCalls[1].Method != http.MethodPatch ||
+	if len(retriedCalls) != 4 || retriedCalls[1].Method != http.MethodPatch ||
 		retriedCalls[1].Path != "/repos/owner/pr-repo/issues/comments/55" ||
 		retriedCalls[2].Method != http.MethodPatch ||
-		retriedCalls[2].Path != "/repos/owner/pr-repo/pulls/comments/91" {
+		retriedCalls[2].Path != "/repos/owner/pr-repo/pulls/comments/91" ||
+		retriedCalls[3].Method != http.MethodPatch ||
+		retriedCalls[3].Path != "/repos/owner/pr-repo/pulls/comments/91" {
 		t.Fatalf("GitHub retry calls = %+v", retriedCalls)
 	}
 

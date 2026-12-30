@@ -13,6 +13,8 @@ type compareVersion func(string, string) (int, bool)
 
 var composerPattern = regexp.MustCompile(`(?i)^v?([0-9]{1,5}(?:\.[0-9]+){0,3})(?:[._-]?(stable|patch|pl|p|alpha|a|beta|b|rc|dev)(?:[.-]?([0-9]+))?([.-]dev)?)?(?:\+[0-9a-z-]+(?:\.[0-9a-z-]+)*)?$`)
 var pep440Pattern = regexp.MustCompile(`(?i)^v?(?:([0-9]+)!)?([0-9]+(?:\.[0-9]+)*)(?:[-_.]?(alpha|a|beta|b|preview|pre|c|rc)[-_.]?([0-9]*))?(?:(?:-([0-9]+))|(?:[-_.]?(post|rev|r)[-_.]?([0-9]*)))?(?:[-_.]?(dev)[-_.]?([0-9]*))?$`)
+var nugetPattern = regexp.MustCompile(`(?i)^v?([0-9]+(?:\.[0-9]+){1,3})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
+var mavenPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~-]{0,127}$`)
 
 func number(a, b string) int {
 	a, b = strings.TrimLeft(a, "0"), strings.TrimLeft(b, "0")
@@ -133,6 +135,152 @@ func python(a, b string) (int, bool) {
 	return number(x[9], y[9]), true
 }
 
+func numericPart(value string) bool {
+	return value != "" && strings.IndexFunc(value, func(r rune) bool { return r < '0' || r > '9' }) < 0
+}
+
+func prerelease(a, b string) int {
+	if a == b {
+		return 0
+	}
+	if a == "" {
+		return 1
+	}
+	if b == "" {
+		return -1
+	}
+	left, right := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < min(len(left), len(right)); i++ {
+		if left[i] == right[i] {
+			continue
+		}
+		ln, rn := left[i], right[i]
+		if numericPart(ln) && numericPart(rn) {
+			return number(ln, rn)
+		}
+		if numericPart(ln) {
+			return -1
+		}
+		if numericPart(rn) {
+			return 1
+		}
+		if order := strings.Compare(ln, rn); order != 0 {
+			return order
+		}
+	}
+	return cmp.Compare(len(left), len(right))
+}
+
+func nuget(a, b string) (int, bool) {
+	x, y := nugetPattern.FindStringSubmatch(a), nugetPattern.FindStringSubmatch(b)
+	if x == nil || y == nil {
+		return 0, false
+	}
+	if r := release(strings.TrimPrefix(x[1], "v"), strings.TrimPrefix(y[1], "v")); r != 0 {
+		return r, true
+	}
+	return prerelease(strings.ToLower(x[2]), strings.ToLower(y[2])), true
+}
+
+func mavenTokenRank(token string) int {
+	switch strings.ToLower(token) {
+	case "alpha", "a":
+		return 1
+	case "beta", "b":
+		return 2
+	case "milestone", "m":
+		return 3
+	case "rc", "cr":
+		return 4
+	case "snapshot":
+		return 5
+	case "", "ga", "final", "release":
+		return 6
+	case "sp":
+		return 7
+	default:
+		return 0
+	}
+}
+
+func maven(a, b string) (int, bool) {
+	if !mavenPattern.MatchString(a) || !mavenPattern.MatchString(b) {
+		return 0, false
+	}
+	split := func(s string) []string {
+		var tokens []string
+		var current strings.Builder
+		lastDigit := false
+		flush := func() {
+			if current.Len() > 0 {
+				tokens = append(tokens, current.String())
+				current.Reset()
+			}
+		}
+		for _, r := range s {
+			if r == '.' || r == '-' || r == '_' || r == '+' || r == '~' {
+				flush()
+				continue
+			}
+			digit := r >= '0' && r <= '9'
+			if current.Len() > 0 && digit != lastDigit {
+				flush()
+			}
+			current.WriteRune(r)
+			lastDigit = digit
+		}
+		flush()
+		return tokens
+	}
+	left, right := split(a), split(b)
+	for i := 0; i < max(len(left), len(right)); i++ {
+		lt, rt := "", ""
+		if i < len(left) {
+			lt = left[i]
+		}
+		if i < len(right) {
+			rt = right[i]
+		}
+		if numericPart(lt) && numericPart(rt) {
+			if order := number(lt, rt); order != 0 {
+				return order, true
+			}
+			continue
+		}
+		if numericPart(lt) {
+			if rt == "" {
+				continue
+			}
+			rank := mavenTokenRank(rt)
+			if rank > 0 && rank < 6 {
+				return 1, true
+			}
+			return -1, true
+		}
+		if numericPart(rt) {
+			if lt == "" {
+				continue
+			}
+			rank := mavenTokenRank(lt)
+			if rank > 0 && rank < 6 {
+				return -1, true
+			}
+			return 1, true
+		}
+		lr, rr := mavenTokenRank(lt), mavenTokenRank(rt)
+		if lr > 0 && rr > 0 {
+			if order := cmp.Compare(lr, rr); order != 0 {
+				return order, true
+			}
+			continue
+		}
+		if order := strings.Compare(strings.ToLower(lt), strings.ToLower(rt)); order != 0 {
+			return order, true
+		}
+	}
+	return 0, true
+}
+
 func comparator(ecosystem string) compareVersion {
 	switch ecosystem {
 	case "Packagist":
@@ -143,6 +291,12 @@ func comparator(ecosystem string) compareVersion {
 		return versioncmp.Semver
 	case "Go":
 		return versioncmp.Semver
+	case "crates.io":
+		return versioncmp.Semver
+	case "NuGet":
+		return nuget
+	case "Maven":
+		return maven
 	case inventory.Ubuntu2604:
 		return versioncmp.Debian
 	default:

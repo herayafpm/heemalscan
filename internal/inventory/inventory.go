@@ -22,6 +22,11 @@ var semver = regexp.MustCompile(`^v?(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[
 var composerVersion = regexp.MustCompile(`(?i)^v?[0-9]+(?:\.[0-9]+){0,3}(?:[-.]?(?:stable|final|patch|pl|p|alpha|a|beta|b|rc)(?:[.-]?[0-9]+)?(?:-dev)?)?(?:\+[0-9a-z-]+(?:\.[0-9a-z-]+)*)?$`)
 var pythonVersion = regexp.MustCompile(`(?i)^v?(?:[0-9]+!)?[0-9]+(?:\.[0-9]+)*(?:[-_.]?(?:alpha|a|beta|b|preview|pre|c|rc)[-_.]?[0-9]*)?(?:(?:-[0-9]+)|(?:[-_.]?(?:post|rev|r)[-_.]?[0-9]*))?(?:[-_.]?dev[-_.]?[0-9]*)?(?:\+[a-z0-9]+(?:[-_.][a-z0-9]+)*)?$`)
 var pythonRuntime = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?(?:\.dev[0-9]+)?$`)
+var nugetName = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,213}$`)
+var nugetVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+){1,3}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$`)
+var crateName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+var mavenName = regexp.MustCompile(`^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$`)
+var mavenVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~-]{0,127}$`)
 
 func validRuntimeVersion(name, version string) bool {
 	if name == "python" {
@@ -63,6 +68,12 @@ func ValidComponent(c agentlink.Component) bool {
 		return pythonName.MatchString(c.Name) && c.Name == normalizedPythonName(c.Name) && pythonVersion.MatchString(c.Version)
 	case "Go":
 		return validGoModulePath(c.Name) && semver.MatchString(c.Version)
+	case "NuGet":
+		return nugetName.MatchString(c.Name) && nugetVersion.MatchString(c.Version)
+	case "crates.io":
+		return crateName.MatchString(c.Name) && semver.MatchString(c.Version)
+	case "Maven":
+		return mavenName.MatchString(c.Name) && mavenVersion.MatchString(c.Version)
 	default:
 		return false
 	}
@@ -85,7 +96,8 @@ func InputPath(relative string) bool {
 	name := path.Base(relative)
 	return slices.Contains([]string{"composer.json", "composer.lock", "installed.json", "go.mod", "package.json",
 		"package-lock.json", "npm-shrinkwrap.json", ".python-version", "pyproject.toml", "requirements.in",
-		"Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock", "yarn.lock", "pnpm-lock.yaml"}, name) ||
+		"Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock", "yarn.lock", "pnpm-lock.yaml",
+		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile"}, name) ||
 		requirementsName(name) || (name == "METADATA" && strings.HasSuffix(path.Base(path.Dir(relative)), ".dist-info"))
 }
 

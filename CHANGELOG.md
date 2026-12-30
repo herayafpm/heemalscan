@@ -2,6 +2,20 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.13.0] - 2026-12-30
+
+### English
+
+- PR diff scanning now also inspects files deleted from the base commit (with `--no-renames`), and dependency vulnerabilities receive inline PR comments at lockfile line 1.
+- Advisory and inventory coverage expanded with OSV sources for NuGet, crates.io, and Maven, plus manifest/lockfile parsers for Cargo.lock, packages.lock.json, pom.xml, and gradle.lockfile, NuGet/Maven version comparators, and migration `0031_advisory_ecosystems.sql`.
+- Added explicit outbound notification coverage for permanent PR report failures. Live provider validation, screenshot refresh, VM upgrade test, and full hunk/AST analysis remain pending.
+
+### Bahasa Indonesia
+
+- Scan diff PR kini juga memeriksa file yang dihapus dari commit base (dengan `--no-renames`), dan kerentanan dependency mendapat komentar inline PR pada baris 1 lockfile.
+- Cakupan advisori dan inventaris diperluas dengan sumber OSV NuGet, crates.io, dan Maven, parser Cargo.lock, packages.lock.json, pom.xml, gradle.lockfile, komparator versi NuGet/Maven, dan migrasi `0031_advisory_ecosystems.sql`.
+- Ditambahkan uji eksplisit notifikasi keluar untuk kegagalan permanen laporan PR. Validasi provider live, refresh screenshot, uji upgrade VM, dan analisis hunk/AST penuh masih tertunda.
+
 ## [0.12.0] - 2026-12-30
 
 ### English

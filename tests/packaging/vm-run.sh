@@ -16,7 +16,7 @@ for command in qemu-system-x86_64 qemu-img cloud-localds ssh ssh-keygen tar; do
     command -v "$command" >/dev/null || { echo "Perintah tidak tersedia: $command" >&2; exit 2; }
 done
 [[ -r /dev/kvm ]] || { echo 'KVM tidak tersedia.' >&2; exit 2; }
-for file in dist/deb/heemalscan-server_0.12.0_amd64.deb dist/deb/heemalscan-agent_0.12.0_amd64.deb \
+for file in dist/deb/heemalscan-server_0.13.0_amd64.deb dist/deb/heemalscan-agent_0.13.0_amd64.deb \
     dist/issuer/linux-amd64/heemalscan-license-issuer dist/issuer/linux-amd64/heemalscan-update-package; do
     [[ -f "$repo/$file" ]] || { echo "Bangun artefak dulu: $file" >&2; exit 2; }
 done
@@ -86,7 +86,7 @@ if [[ ${HEEMALSCAN_TEST_BACKUP:-} == 1 ]]; then backup='HEEMALSCAN_TEST_BACKUP=1
 git_test=
 if [[ ${HEEMALSCAN_TEST_GIT:-} == 1 ]]; then git_test='HEEMALSCAN_TEST_GIT=1'; fi
 vm "cd ~/hs && sudo env $upgrade $backup $git_test bash tests/packaging/lifecycle.sh --disposable-vm \
-    dist/deb/heemalscan-server_0.12.0_amd64.deb dist/deb/heemalscan-agent_0.12.0_amd64.deb \
+    dist/deb/heemalscan-server_0.13.0_amd64.deb dist/deb/heemalscan-agent_0.13.0_amd64.deb \
     dist/issuer/linux-amd64/heemalscan-license-issuer dist/issuer/linux-amd64/heemalscan-update-package"
 vm 'sudo systemctl poweroff' || true
 status=0

@@ -45,6 +45,9 @@ var sources = []Source{
 	{Name: "osv-pypi", Ecosystem: "PyPI", URL: "https://storage.googleapis.com/osv-vulnerabilities/PyPI/all.zip"},
 	{Name: "osv-npm", Ecosystem: "npm", URL: "https://storage.googleapis.com/osv-vulnerabilities/npm/all.zip"},
 	{Name: "osv-go", Ecosystem: "Go", URL: "https://storage.googleapis.com/osv-vulnerabilities/Go/all.zip"},
+	{Name: "osv-nuget", Ecosystem: "NuGet", URL: "https://storage.googleapis.com/osv-vulnerabilities/NuGet/all.zip"},
+	{Name: "osv-crates", Ecosystem: "crates.io", URL: "https://storage.googleapis.com/osv-vulnerabilities/crates.io/all.zip"},
+	{Name: "osv-maven", Ecosystem: "Maven", URL: "https://storage.googleapis.com/osv-vulnerabilities/Maven/all.zip"},
 	{Name: ubuntuSource, Ecosystem: inventory.Ubuntu2604, URL: "https://security-metadata.canonical.com/oval/oci.com.ubuntu.resolute.usn.oval.xml.bz2"},
 }
 
@@ -62,7 +65,7 @@ func (s Source) ArchiveLimit() int64 {
 	if s.Name == ubuntuSource {
 		return 8 << 20
 	}
-	if s.Name == "osv-npm" {
+	if s.Name == "osv-npm" || s.Name == "osv-nuget" || s.Name == "osv-maven" || s.Name == "osv-crates" {
 		return MaxSourceArchiveBytes
 	}
 	return maxArchiveBytes
@@ -161,6 +164,8 @@ func normalize(raw []byte, ecosystem string, expectedID string) (Record, error) 
 		}
 		if packageEcosystem == "PyPI" {
 			affected.Package.Name = strings.ToLower(pypiSeparator.ReplaceAllString(affected.Package.Name, "-"))
+		} else if packageEcosystem == "NuGet" {
+			affected.Package.Name = strings.ToLower(affected.Package.Name)
 		}
 		r.Affected = append(r.Affected, affected)
 	}
@@ -232,7 +237,7 @@ func openArchive(reader io.ReaderAt, size int64, source Source) (archive, error)
 		return archive{}, ErrInvalid
 	}
 	limit := maxRecords
-	if source.Name == "osv-npm" {
+	if source.Name == "osv-npm" || source.Name == "osv-nuget" || source.Name == "osv-maven" || source.Name == "osv-crates" {
 		limit = maxNPMRecords
 	}
 	if len(view.File) > limit {

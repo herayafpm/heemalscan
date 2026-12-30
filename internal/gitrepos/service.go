@@ -196,7 +196,7 @@ const (
 func (s *Service) RequireSchema(ctx context.Context) error {
 	var version int
 	return s.db.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
-		WHERE version=30 AND name='0030_git_pr_rbac.sql'`).Scan(&version)
+		WHERE version=31 AND name='0031_advisory_ecosystems.sql'`).Scan(&version)
 }
 
 func activeAdmin(ctx context.Context, tx pgx.Tx, actor auth.Principal) error {

@@ -248,7 +248,7 @@ func TestVulnerabilityMatchingOverHTTPSWithPostgres(t *testing.T) {
 		addInventory("1.0.0")
 		run(true)
 		before := read()
-		if before.State != "current" || before.Uncovered != 1 || before.Affected != 0 || len(before.Catalog) != 4 ||
+		if before.State != "current" || before.Uncovered != 1 || before.Affected != 0 || len(before.Catalog) != len(advisories.SourceNames(false)) ||
 			catalogStatus(before, "npm") != "unavailable" {
 			t.Fatalf("initial npm coverage should be unavailable: %+v", before)
 		}

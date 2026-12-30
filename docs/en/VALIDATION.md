@@ -679,3 +679,7 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 ## Release 0.9.0 validation 30 December 2026
 
 - Release 0.9.0 adds the repository edit form, webhook log/retry, and Git finding triage in /temuan. The 0.8.0 Debian 13 VM validation covered HTTPS token clone (GIT_ASKPASS), SSH known_hosts UI clone, history/commit scans, the malicious repository, and GitHub/GitLab/Bitbucket webhooks plus replay. Not yet validated: live PR checks/comments, lockfile vulnerability matching, and Git remediation plans.
+
+## Release 0.10.0 validation 30 December 2026
+
+- Release 0.10.0 adds repo editing/connection test, scan scheduler, webhook log/retry, Git remediation plans in /perbaikan, PR diff analysis + GitHub status/comment reporting, lockfile inventory + advisory matching, and central blob cache. Local integration tests pass for those operations (including the mock GitHub API and blob cache endpoints). Debian 13 VM validation with 0.10.0 packages covers base-head PR diff, lockfile inventory, HTTPS token/SSH clone, history/commit scans, malicious repo, GitHub/GitLab/Bitbucket webhooks + replay, edit/connection test, webhook log/retry, triage/plan; VM backup/restore verification checks Git table rows. Live GitHub check/comment delivery has not been tested against a live account.

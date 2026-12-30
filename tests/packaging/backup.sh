@@ -106,6 +106,14 @@ verify_restore() {
     [[ $(sha256sum "$agent_state/quarantine/$object.blob" | cut -d ' ' -f1) == "$checksum" ]]
     [[ $(stat -c '%U:%a' -- "$agent_state/quarantine/$object.blob") == heemalscan-quarantine:600 ]]
     [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c 'select encode(sha256, '\''hex'\'') from heemalscan.quarantine_items') == "$checksum" ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from heemalscan.git_repositories') -ge 2 ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from heemalscan.git_credentials') -ge 2 ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from heemalscan.git_agent_known_hosts') -ge 1 ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from heemalscan.git_repository_scans') -ge 5 ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c "select count(*) from heemalscan.git_webhook_deliveries where outcome='retried'") -ge 1 ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c "select count(*) from heemalscan.git_repository_findings where status='reviewed'") -ge 1 ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c "select count(*) from heemalscan.git_remediation_plans where status='planned'") -ge 1 ]]
+    [[ $(PGPASSWORD="$new_pass" psql -d "$destination" -XqAt -v ON_ERROR_STOP=1 -c 'select count(*) from heemalscan.git_blob_cache') -ge 1 ]]
     start_center
     restored_ca="$server/tls/local-ca.crt"
     python3 "$test_dir/recovered.py" "$work/recovery-fixture.json" "$restored_ca"

@@ -679,3 +679,7 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 ## Validasi rilis 0.9.0 30 Desember 2026
 
 - Rilis 0.9.0 menambahkan form edit repositori, log/retry webhook, dan triase temuan Git di /temuan. Validasi VM Debian 13 0.8.0 mencakup clone HTTPS token (GIT_ASKPASS), clone SSH known_hosts UI, scan riwayat/commit, repo jahat, serta webhook GitHub/GitLab/Bitbucket + replay; log lengkap tersedia di riwayat rilis. Belum divalidasi: check/komentar PR live, pencocokan kerentanan lockfile, dan rencana perbaikan Git.
+
+## Validasi rilis 0.10.0 30 Desember 2026
+
+- Rilis 0.10.0 menambahkan edit repo/uji koneksi, penjadwal scan, log/retry webhook, rencana perbaikan Git di /perbaikan, analisis diff PR + laporan status/komentar GitHub, inventaris lockfile + pencocokan advisori, dan cache blob pusat. Uji integrasi lokal lulus untuk operasi tersebut (termasuk API GitHub tiruan dan endpoint cache blob). Validasi VM Debian 13 dengan paket 0.10.0 mencakup PR diff base-head, inventaris lockfile, clone HTTPS token/SSH, riwayat/commit, repo jahat, webhook GitHub/GitLab/Bitbucket + replay, edit/uji koneksi, log/retry webhook, triase/rencana; verifikasi backup/restore VM memeriksa baris tabel Git. Pengiriman check/komentar GitHub nyata belum diuji terhadap akun live.

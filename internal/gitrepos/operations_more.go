@@ -64,11 +64,17 @@ type GitPlanInput struct {
 	RiskExpiresAt *time.Time `json:"risk_expires_at,omitempty"`
 }
 
+type GitOwner struct {
+	ID    string `json:"id"`
+	Login string `json:"login"`
+}
+
 type GitFindingList struct {
 	Items  []GitFinding `json:"items"`
 	Total  int          `json:"total"`
 	Limit  int          `json:"limit"`
 	Offset int          `json:"offset"`
+	Owners []GitOwner   `json:"owners"`
 }
 
 type GitFindingQuery struct {
@@ -405,6 +411,7 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 	if err := requireAdmin(actor); err != nil {
 		return GitPlan{}, err
 	}
+	input.Reason = strings.TrimSpace(input.Reason)
 	if !agentlink.IDPattern.MatchString(findingID) || version < 0 || len(input.Reason) > 2048 {
 		return GitPlan{}, ErrInvalid
 	}
@@ -417,7 +424,7 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 		if input.Reason == "" || input.RiskExpiresAt != nil {
 			return GitPlan{}, ErrInvalid
 		}
-	case "needs_review", "planned", "awaiting_verification":
+	case "needs_review", "planned", "awaiting_verification", "verified_fixed":
 		if input.RiskExpiresAt != nil {
 			return GitPlan{}, ErrInvalid
 		}
@@ -440,12 +447,23 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 			return ErrNotFound
 		}
 		var current int
-		err := tx.QueryRow(ctx, `SELECT version FROM heemalscan.git_remediation_plans WHERE finding_id=$1 FOR UPDATE`, findingID).Scan(&current)
+		var currentStatus string
+		err := tx.QueryRow(ctx, `SELECT version,status FROM heemalscan.git_remediation_plans WHERE finding_id=$1 FOR UPDATE`, findingID).Scan(&current, &currentStatus)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		if (version == 0 && err == nil) || (version != 0 && (err != nil || current != version)) {
 			return ErrConflict
+		}
+		if currentStatus == "verified_fixed" {
+			return ErrConflict
+		}
+		var now time.Time
+		if err := tx.QueryRow(ctx, `SELECT clock_timestamp()`).Scan(&now); err != nil {
+			return err
+		}
+		if input.RiskExpiresAt != nil && !input.RiskExpiresAt.After(now) {
+			return ErrInvalid
 		}
 		var owner any
 		if input.OwnerID != "" {
@@ -460,7 +478,7 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 		}
 		var verified any
 		if input.Status == "verified_fixed" {
-			verified = time.Now().UTC()
+			verified = now
 		}
 		err = tx.QueryRow(ctx, `INSERT INTO heemalscan.git_remediation_plans
 			(finding_id,owner_id,status,reason,due_at,risk_expires_at,verified_at)
@@ -524,7 +542,7 @@ func (s *Service) ListGitFindings(ctx context.Context, actor auth.Principal, que
 		filters = append(filters, "f.repository_id=$"+itoaArg(len(args)))
 	}
 	where := joinFilters(filters)
-	out := GitFindingList{Items: []GitFinding{}, Limit: query.Limit, Offset: query.Offset}
+	out := GitFindingList{Items: []GitFinding{}, Limit: query.Limit, Offset: query.Offset, Owners: []GitOwner{}}
 	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM heemalscan.git_repository_findings f WHERE `+where, args...).Scan(&out.Total); err != nil {
 		return out, err
 	}
@@ -536,15 +554,33 @@ func (s *Service) ListGitFindings(ctx context.Context, actor auth.Principal, que
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
 	for rows.Next() {
 		item, err := scanGitFinding(rows)
 		if err != nil {
+			rows.Close()
 			return out, err
 		}
 		out.Items = append(out.Items, item)
 	}
-	return out, rows.Err()
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return out, err
+	}
+	owners, err := s.db.Query(ctx, `SELECT id::text,login FROM heemalscan.users
+		WHERE disabled_at IS NULL ORDER BY login,id LIMIT 100`)
+	if err != nil {
+		return out, err
+	}
+	defer owners.Close()
+	for owners.Next() {
+		var item GitOwner
+		if err := owners.Scan(&item.ID, &item.Login); err != nil {
+			return out, err
+		}
+		out.Owners = append(out.Owners, item)
+	}
+	return out, owners.Err()
 }
 
 func (s *Service) UpdateGitFindingStatus(ctx context.Context, actor auth.Principal, id, status string, version int, correlation string) (GitFinding, error) {

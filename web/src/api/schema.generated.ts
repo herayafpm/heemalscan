@@ -1989,7 +1989,12 @@ export interface components {
             items: components["schemas"]["GitFinding"][];
             limit: number;
             offset: number;
+            owners: components["schemas"]["GitFindingOwner"][];
             total: number;
+        };
+        GitFindingOwner: {
+            id: components["schemas"]["Id"];
+            login: string;
         };
         GitFindingStatusUpdate: {
             /** @enum {string} */
@@ -2021,7 +2026,7 @@ export interface components {
             reason?: string;
             risk_expires_at?: components["schemas"]["DateTime"];
             /** @enum {string} */
-            status: "needs_review" | "planned" | "mitigated" | "risk_accepted" | "awaiting_verification";
+            status: "needs_review" | "planned" | "mitigated" | "risk_accepted" | "awaiting_verification" | "verified_fixed";
             version: number;
         };
         GitRepository: {

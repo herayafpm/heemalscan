@@ -503,7 +503,42 @@ def exercise_git(agent, csrf):
     wait_scan(https_repo["id"], bitbucket_result["scan_id"])
     print("PASS: clone HTTPS token (GIT_ASKPASS), webhook GitLab token, dan Bitbucket HMAC lulus.", flush=True)
 
-if (len(sys.argv) == 2 and not os.environ.get("HEEMALSCAN_TEST_UPGRADE")
+    updated_repo = request(f"git/repositories/{https_repo['id']}", 200, {
+        "name": "VM HTTPS repo", "url": https_repo["url"], "credential_id": http_credential["id"],
+        "default_branch": "main", "scan_interval_minutes": 0, "history_commit_limit": 7,
+        "scan_retention_days": 14,
+    }, csrf, method="PUT")
+    assert updated_repo["history_commit_limit"] == 7 and updated_repo["scan_retention_days"] == 14, updated_repo
+    test_scan = request(f"git/repositories/{https_repo['id']}/test", 202, {}, csrf)
+    tested = wait_scan(https_repo["id"], test_scan["id"])
+    assert tested["status"] in ("completed", "partial"), tested
+    print("PASS: edit repositori dan uji koneksi mengantrekan scan nyata.", flush=True)
+
+    deliveries = request(f"git/repositories/{https_repo['id']}/webhooks?limit=20", 200)["items"]
+    assert any(d["delivery_id"] == "vm-git-delivery-1" and d["ref"] == "main" for d in deliveries), deliveries
+    retried_webhook = request(
+        f"git/repositories/{https_repo['id']}/webhooks/vm-git-delivery-1/retry", 202, {}, csrf)
+    assert retried_webhook["queued"], retried_webhook
+    wait_scan(https_repo["id"], retried_webhook["scan_id"])
+    deliveries = request(f"git/repositories/{https_repo['id']}/webhooks?limit=20", 200)["items"]
+    assert any(d["delivery_id"].startswith("retry-") and d["outcome"] == "retried" for d in deliveries), deliveries
+    print("PASS: log pengiriman webhook dan retry tercatat.", flush=True)
+
+    finding_page = request("git/findings?limit=100", 200)
+    target_finding = next(f for f in finding_page["items"]
+                          if f["repository_id"] == https_repo["id"]
+                          and f["path"] == "second.php" and f["rule_id"] == "php.dynamic-request")
+    reviewed = request(f"git/findings/{target_finding['id']}/status", 200, {
+        "status": "reviewed", "version": target_finding["version"],
+    }, csrf)
+    assert reviewed["status"] == "reviewed", reviewed
+    plan = request(f"git/findings/{target_finding['id']}/plan", 200, {
+        "status": "planned", "reason": "VM backup restore check", "version": 0,
+    }, csrf)
+    assert plan["status"] == "planned" and plan["version"] == 1, plan
+    print("PASS: triase temuan Git stabil dan rencana perbaikan tersimpan.", flush=True)
+
+if (not os.environ.get("HEEMALSCAN_TEST_UPGRADE")
         and os.environ.get("HEEMALSCAN_TEST_GIT") == "1"):
     try:
         exercise_git(agent, csrf)

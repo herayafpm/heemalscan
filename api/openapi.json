@@ -10932,9 +10932,15 @@
           "offset": {
             "type": "integer",
             "minimum": 0
+          },
+          "owners": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitFindingOwner"
+            }
           }
         },
-        "required": ["items", "total", "limit", "offset"]
+        "required": ["items", "total", "limit", "offset", "owners"]
       },
       "GitFindingStatusUpdate": {
         "type": "object",
@@ -11000,7 +11006,8 @@
               "planned",
               "mitigated",
               "risk_accepted",
-              "awaiting_verification"
+              "awaiting_verification",
+              "verified_fixed"
             ]
           },
           "owner_id": {
@@ -11021,6 +11028,19 @@
           }
         },
         "required": ["status", "version"]
+      },
+      "GitFindingOwner": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "login": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "login"]
       }
     }
   }

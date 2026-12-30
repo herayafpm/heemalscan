@@ -234,7 +234,21 @@ export default function FindingsPage() {
                   <option value="reviewed">{tr('Ditinjau', 'Reviewed')}</option>
                   <option value="ignored">{tr('Diabaikan', 'Ignored')}</option>
                 </select>
-              </label>
+              </label>{' '}
+              <a
+                className="account-link"
+                href={`/perbaikan?git_finding=${finding.id}`}
+              >
+                {finding.plan
+                  ? tr('Lihat rencana perbaikan', 'View remediation plan')
+                  : tr('Buat rencana perbaikan', 'Create remediation plan')}
+              </a>
+              {finding.plan && (
+                <p>
+                  {tr('Rencana', 'Plan')}: {finding.plan.status}
+                  {finding.plan.owner && ` · ${finding.plan.owner}`}
+                </p>
+              )}
             </article>
           ))}
         </section>

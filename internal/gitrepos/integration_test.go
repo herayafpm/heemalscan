@@ -94,6 +94,23 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if publicRepo.URL != "https://GitHub.com/owner/repo.git/" || publicRepo.CredentialID != "" {
 		t.Fatalf("unexpected repository: %+v", publicRepo)
 	}
+	updatedPublic, err := service.UpdateRepository(ctx, actor, publicRepo.ID, UpdateRepositoryRequest{
+		Name: "public-updated", URL: publicRepo.URL, DefaultBranch: "main",
+		HistoryCommitLimit: 3, ScanRetentionDays: 7,
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || updatedPublic.Name != "public-updated" || updatedPublic.HistoryCommitLimit != 3 ||
+		updatedPublic.ScanRetentionDays != 7 || updatedPublic.ScanIntervalMin != 0 {
+		t.Fatalf("UpdateRepository = %+v, %v", updatedPublic, err)
+	}
+	for _, invalid := range []UpdateRepositoryRequest{
+		{Name: "public", URL: publicRepo.URL, ScanIntervalMin: 1},
+		{Name: "public", URL: publicRepo.URL, HistoryCommitLimit: 101},
+		{Name: "public", URL: publicRepo.URL, ScanRetentionDays: 3651},
+	} {
+		if _, err := service.UpdateRepository(ctx, actor, publicRepo.ID, invalid, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("UpdateRepository(invalid %+v) error = %v, want ErrInvalid", invalid, err)
+		}
+	}
 	if _, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
 		AgentID: agentID, Name: "private", URL: "https://192.168.1.10/team/repo.git", CredentialID: credential.ID,
 	}, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrHostNotAllowed) {
@@ -202,7 +219,7 @@ func TestGitReposWithPostgres(t *testing.T) {
 		t.Fatalf("CreateScan(include history) = %+v, %v", historyScan, err)
 	}
 	historyLease, err := service.ClaimScan(ctx, agentID)
-	if err != nil || !historyLease.IncludeHistory || historyLease.ScanID != historyScan.ID {
+	if err != nil || !historyLease.IncludeHistory || historyLease.ScanID != historyScan.ID || historyLease.HistoryLimit != 3 {
 		t.Fatalf("ClaimScan(history) = %+v, %v", historyLease, err)
 	}
 	if err := service.CompleteScan(ctx, agentID, historyScan.ID, ScanReport{
@@ -218,6 +235,60 @@ func TestGitReposWithPostgres(t *testing.T) {
 	summary, err := service.ScanSummary(ctx, actor)
 	if err != nil || summary.Completed != 2 || summary.Findings != 1 {
 		t.Fatalf("ScanSummary = %+v, %v", summary, err)
+	}
+	testScan, err := service.TestRepository(ctx, actor, publicRepo.ID, "00000000-0000-4000-8000-000000000001")
+	if err != nil || testScan.Status != "queued" || testScan.IncludeHistory {
+		t.Fatalf("TestRepository = %+v, %v", testScan, err)
+	}
+	testLease, err := service.ClaimScan(ctx, agentID)
+	if err != nil || testLease.ScanID != testScan.ID || testLease.HistoryLimit != 3 {
+		t.Fatalf("ClaimScan(test) = %+v, %v", testLease, err)
+	}
+	if err := service.CompleteScan(ctx, agentID, testScan.ID, ScanReport{
+		Attempt: testLease.Attempt, Token: testLease.Token, Status: "completed",
+		Coverage: "complete", ResolvedCommit: commit,
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	scheduledRepo, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "scheduled", URL: "https://github.com/owner/scheduled.git",
+		DefaultBranch: "main", ScanIntervalMin: 5, HistoryCommitLimit: 7, ScanRetentionDays: 3,
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || scheduledRepo.ScanIntervalMin != 5 || scheduledRepo.HistoryCommitLimit != 7 || scheduledRepo.ScanRetentionDays != 3 {
+		t.Fatalf("CreateRepository(scheduled) = %+v, %v", scheduledRepo, err)
+	}
+	created, err := service.RunScheduledScans(ctx)
+	if err != nil || created != 1 {
+		t.Fatalf("RunScheduledScans = %d, %v", created, err)
+	}
+	if created, err := service.RunScheduledScans(ctx); err != nil || created != 0 {
+		t.Fatalf("RunScheduledScans(active) = %d, %v", created, err)
+	}
+	scheduledLease, err := service.ClaimScan(ctx, agentID)
+	if err != nil || scheduledLease.RepositoryID != scheduledRepo.ID || scheduledLease.Ref != "main" ||
+		scheduledLease.IncludeHistory || scheduledLease.HistoryLimit != 7 {
+		t.Fatalf("ClaimScan(scheduled) = %+v, %v", scheduledLease, err)
+	}
+	if err := service.CompleteScan(ctx, agentID, scheduledLease.ScanID, ScanReport{
+		Attempt: scheduledLease.Attempt, Token: scheduledLease.Token, Status: "completed",
+		Coverage: "complete", ResolvedCommit: commit,
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	scheduledHistory, err := service.CreateScan(ctx, actor, scheduledRepo.ID, ScanCreateRequest{IncludeHistory: true}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scheduledHistoryLease, err := service.ClaimScan(ctx, agentID)
+	if err != nil || scheduledHistoryLease.ScanID != scheduledHistory.ID || !scheduledHistoryLease.IncludeHistory ||
+		scheduledHistoryLease.HistoryLimit != 7 {
+		t.Fatalf("ClaimScan(scheduled history) = %+v, %v", scheduledHistoryLease, err)
+	}
+	if err := service.CompleteScan(ctx, agentID, scheduledHistory.ID, ScanReport{
+		Attempt: scheduledHistoryLease.Attempt, Token: scheduledHistoryLease.Token, Status: "completed",
+		Coverage: "complete", ResolvedCommit: commit,
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
 	}
 	webhook, err := service.EnableWebhook(ctx, actor, publicRepo.ID, "00000000-0000-4000-8000-000000000001")
 	if err != nil || !webhook.Enabled || len(webhook.Secret) < 32 || webhook.Path != "/api/v1/git/webhooks/"+publicRepo.ID {
@@ -331,6 +402,89 @@ func TestGitReposWithPostgres(t *testing.T) {
 	hostLease, err := service.ClaimScan(ctx, agentID)
 	if err != nil || hostLease.KnownHosts != knownHosts.KnownHosts {
 		t.Fatalf("ClaimScan(known hosts) = %+v, %v", hostLease, err)
+	}
+	deliveries, err := service.ListWebhookDeliveries(ctx, actor, publicRepo.ID, 100)
+	if err != nil || len(deliveries) < 4 {
+		t.Fatalf("ListWebhookDeliveries = %+v, %v", deliveries, err)
+	}
+	foundDelivery := false
+	for _, delivery := range deliveries {
+		if delivery.DeliveryID == "delivery-1" && delivery.Event == "push" && delivery.Ref == "main" && delivery.ScanID == first.ScanID {
+			foundDelivery = true
+		}
+	}
+	if !foundDelivery {
+		t.Fatalf("webhook delivery log missing delivery-1: %+v", deliveries)
+	}
+	retriedDelivery, err := service.RetryWebhookDelivery(ctx, actor, publicRepo.ID, "delivery-1", "00000000-0000-4000-8000-000000000001")
+	if err != nil || !retriedDelivery.Queued || retriedDelivery.Ref != "main" || retriedDelivery.ScanID == "" {
+		t.Fatalf("RetryWebhookDelivery = %+v, %v", retriedDelivery, err)
+	}
+	if _, err := service.RetryWebhookDelivery(ctx, actor, publicRepo.ID, "missing-delivery", "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("RetryWebhookDelivery(missing) error = %v, want ErrNotFound", err)
+	}
+	deliveries, err = service.ListWebhookDeliveries(ctx, actor, publicRepo.ID, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundRetry := false
+	for _, delivery := range deliveries {
+		if strings.HasPrefix(delivery.DeliveryID, "retry-") && delivery.Outcome == "retried" && delivery.ScanID == retriedDelivery.ScanID {
+			foundRetry = true
+		}
+	}
+	if !foundRetry {
+		t.Fatalf("retried webhook delivery missing: %+v", deliveries)
+	}
+	findingList, err := service.ListGitFindings(ctx, actor, GitFindingQuery{Limit: 50})
+	if err != nil || findingList.Total != 1 || len(findingList.Items) != 1 || len(findingList.Owners) == 0 {
+		t.Fatalf("ListGitFindings = %+v, %v", findingList, err)
+	}
+	finding := findingList.Items[0]
+	if finding.Path != "fixture.php" || finding.RuleID != "php.dynamic-request" ||
+		finding.Occurrences != 1 || finding.Status != "new" || finding.Plan != nil {
+		t.Fatalf("Git finding = %+v", finding)
+	}
+	reviewed, err := service.UpdateGitFindingStatus(ctx, actor, finding.ID, "reviewed", finding.Version, "00000000-0000-4000-8000-000000000001")
+	if err != nil || reviewed.Status != "reviewed" || reviewed.Version != finding.Version+1 {
+		t.Fatalf("UpdateGitFindingStatus = %+v, %v", reviewed, err)
+	}
+	if _, err := service.UpdateGitFindingStatus(ctx, actor, finding.ID, "ignored", finding.Version, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("UpdateGitFindingStatus(stale) error = %v, want ErrConflict", err)
+	}
+	due := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Second)
+	plan, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
+		Status: "planned", OwnerID: adminID, Reason: "upgrade dependency", DueAt: &due,
+	}, 0, "00000000-0000-4000-8000-000000000001")
+	if err != nil || plan.Status != "planned" || plan.Version != 1 || plan.OwnerID != adminID ||
+		plan.Owner != "git.admin" || plan.Reason != "upgrade dependency" {
+		t.Fatalf("SaveGitPlan(create) = %+v, %v", plan, err)
+	}
+	if _, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{Status: "planned"}, 0, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("SaveGitPlan(existing version 0) error = %v, want ErrConflict", err)
+	}
+	if _, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{Status: "risk_accepted", Reason: "temporary"}, plan.Version, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("SaveGitPlan(risk without expiry) error = %v, want ErrInvalid", err)
+	}
+	expiry := time.Now().UTC().Add(24 * time.Hour).Truncate(time.Second)
+	accepted, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
+		Status: "risk_accepted", Reason: "temporary", RiskExpiresAt: &expiry,
+	}, plan.Version, "00000000-0000-4000-8000-000000000001")
+	if err != nil || accepted.Status != "risk_accepted" || accepted.Version != 2 || accepted.RiskExpiresAt == nil {
+		t.Fatalf("SaveGitPlan(risk accepted) = %+v, %v", accepted, err)
+	}
+	verified, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{
+		Status: "verified_fixed",
+	}, accepted.Version, "00000000-0000-4000-8000-000000000001")
+	if err != nil || verified.Status != "verified_fixed" || verified.VerifiedAt == nil || verified.Version != 3 {
+		t.Fatalf("SaveGitPlan(verified) = %+v, %v", verified, err)
+	}
+	if _, err := service.SaveGitPlan(ctx, actor, finding.ID, GitPlanInput{Status: "planned"}, verified.Version, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("SaveGitPlan(after verified) error = %v, want ErrConflict", err)
+	}
+	withPlan, err := service.ListGitFindings(ctx, actor, GitFindingQuery{Status: "reviewed", Severity: "high"})
+	if err != nil || len(withPlan.Items) != 1 || withPlan.Items[0].Plan == nil || withPlan.Items[0].Plan.Status != "verified_fixed" {
+		t.Fatalf("ListGitFindings(with plan) = %+v, %v", withPlan, err)
 	}
 	if err := service.DisableWebhook(ctx, actor, publicRepo.ID, "00000000-0000-4000-8000-000000000001"); err != nil {
 		t.Fatal(err)

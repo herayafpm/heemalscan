@@ -144,4 +144,57 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if err != nil || len(updated.Hosts) != 0 {
 		t.Fatalf("clear allowlist = %+v, %v", updated, err)
 	}
+
+	scan, err := service.CreateScan(ctx, actor, publicRepo.ID, ScanCreateRequest{Ref: "main"}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || scan.Status != "queued" || scan.Ref != "main" || scan.IncludeHistory {
+		t.Fatalf("CreateScan = %+v, %v", scan, err)
+	}
+	if _, err := service.CreateScan(ctx, actor, publicRepo.ID, ScanCreateRequest{IncludeHistory: true}, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("CreateScan(include history) error = %v, want ErrInvalid", err)
+	}
+	if _, err := service.ClaimScan(ctx, "bad"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("ClaimScan(bad id) error = %v, want ErrInvalid", err)
+	}
+	if _, err := service.ClaimScan(ctx, adminID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("ClaimScan(without assigned repository) error = %v, want ErrNotFound", err)
+	}
+	lease, err := service.ClaimScan(ctx, agentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lease.ScanID != scan.ID || lease.RepositoryID != publicRepo.ID || lease.URL != "https://github.com/owner/repo.git" ||
+		lease.Ref != "main" || lease.Attempt != 1 || len(lease.Token) != 64 || lease.CredentialKind != "" {
+		t.Fatalf("lease = %+v", lease)
+	}
+	if _, err := service.ClaimScan(ctx, agentID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second ClaimScan error = %v, want ErrNotFound", err)
+	}
+	commit := strings.Repeat("a", 40)
+	blob := strings.Repeat("b", 64)
+	report := ScanReport{
+		Attempt: lease.Attempt, Token: lease.Token, Status: "completed", Coverage: "complete",
+		ResolvedCommit: commit, FilesProcessed: 1,
+		Findings: []ScanFinding{{
+			Path: "fixture.php", BlobSHA256: blob, RuleID: "php.dynamic-request",
+			RuleVersion: "1.2.0", Category: "backdoor", Severity: "high", Confidence: "medium", Line: 1,
+		}},
+	}
+	if err := service.CompleteScan(ctx, agentID, scan.ID, ScanReport{
+		Attempt: 1, Token: strings.Repeat("0", 64), Status: "failed",
+	}, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("CompleteScan(wrong token) error = %v, want ErrConflict", err)
+	}
+	if err := service.CompleteScan(ctx, agentID, scan.ID, report, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	scans, err := service.ListScans(ctx, actor, publicRepo.ID)
+	if err != nil || len(scans.Items) != 1 || scans.Items[0].Status != "completed" ||
+		scans.Items[0].ResolvedCommit != commit || scans.Items[0].FindingsCount != 1 {
+		t.Fatalf("ListScans = %+v, %v", scans, err)
+	}
+	detail, err := service.GetScan(ctx, actor, publicRepo.ID, scan.ID)
+	if err != nil || len(detail.Findings) != 1 || detail.Findings[0].Path != "fixture.php" ||
+		detail.Findings[0].CommitSHA != commit || detail.Findings[0].BlobSHA256 != blob {
+		t.Fatalf("GetScan = %+v, %v", detail, err)
+	}
 }

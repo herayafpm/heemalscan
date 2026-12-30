@@ -2,7 +2,7 @@
 
 > **Bahasa Indonesia** | [English](en/GIT-INTEGRATION.md)
 
-Status: **tahap 1 diimplementasikan; tahap 2-4 belum**. Migrasi `0022_git_repositories.sql`, kredensial terenkripsi AES-256-GCM (subkey turunan dari `HEEMALSCAN_AUTH_KEY`), validasi URL HTTPS/SSH, allowlist host per agent, API kredensial/repositori/allowlist, audit, dan halaman `/git` tersedia. Clone, pemindaian pohon terkini, dan riwayat commit belum diimplementasikan; tidak ada klaim fitur tersebut pada rilis.
+Status: **tahap 1 dan 2 diimplementasikan; tahap 3-4 belum**. Migrasi `0022_git_repositories.sql` dan `0023_git_scans.sql`, kredensial terenkripsi AES-256-GCM (subkey turunan dari `HEEMALSCAN_AUTH_KEY`), validasi URL HTTPS/SSH, allowlist host per agent, API kredensial/repositori/allowlist, antrean scan, clone terisolasi di agent, pemindaian pohon terkini lewat pipeline worker, laporan temuan, audit, dan halaman `/git` tersedia. Pemindaian riwayat commit (tahap 3) belum diimplementasikan; permintaan `include_history: true` ditolak.
 
 ![Halaman Repositori Git di dasbor](images/git.png)
 
@@ -36,12 +36,13 @@ Status: **tahap 1 diimplementasikan; tahap 2-4 belum**. Migrasi `0022_git_reposi
 
 ## Model data dan API
 
-Rancangan tabel baru (migrasi berikutnya, belum dibuat):
+Tabel yang tersedia:
 
-- `git_credentials`: `id`, `name`, `kind` (`token`/`ssh_key`), `username`, `secret_ciphertext`, `secret_nonce`, `key_id`, `created_by`, `created_at`, `rotated_at`, `revoked_at`.
-- `git_repositories`: `id`, `agent_id`, `name`, `url`, `normalized_url`, `credential_id`, `default_branch`, `allowed_host`, `created_by`, `created_at`, `updated_at`, `disabled_at`.
-- `git_repository_scans`: `id`, `repository_id`, `job_id`, `requested_ref`, `resolved_commit`, `from_commit`, `status`, `coverage`, `started_at`, `finished_at`.
-- `git_commit_findings` (atau perluasan `finding_occurrences`): `scan_id`, `commit_sha`, `path`, `blob_oid`, `blob_sha256`, `finding_id`, `occurred_at`.
+- `git_credentials`: metadata kredensial (`kind`, `username`, `last4`, `fingerprint`, status rotasi/pencabutan) dan ciphertext AES-256-GCM; nonce disimpan bersama ciphertext.
+- `git_repositories`: `agent_id`, `name`, `url`, `normalized_url`, `credential_id`, `default_branch`, status nonaktif, audit.
+- `git_agent_allowed_hosts`: allowlist host lokal/privat per agent.
+- `git_repository_scans`: antrean dan status scan (`queued`/`running`/`completed`/`partial`/`failed`/`canceled`), lease token hash, `ref`, `resolved_commit`, `coverage`, `files_processed`, `findings_count`, waktu mulai/selesai.
+- `git_scan_findings`: temuan per scan dengan `commit_sha`, `path`, `blob_sha256`, `rule_id`, `rule_version`, `category`, `severity`, `confidence`, dan `line`.
 
 Endpoint tahap 1 yang sudah tersedia (autentikasi sesi, CSRF untuk mutasi, admin untuk semua operasi Git; setiap aksi mutasi dibatasi 20 permintaan per 5 menit per IP):
 
@@ -49,24 +50,27 @@ Endpoint tahap 1 yang sudah tersedia (autentikasi sesi, CSRF untuk mutasi, admin
 - `POST/GET /api/v1/git/repositories`, `GET /api/v1/git/repositories/{id}`, `POST /api/v1/git/repositories/{id}/disable`.
 - `GET/PUT /api/v1/git/agents/{agentId}/allowlist` — allowlist host lokal/privat per agent.
 
-Endpoint tahap berikutnya yang direncanakan: `POST /api/v1/git/repositories/{id}/test`, `POST /api/v1/git/repositories/{id}/scans` dengan `ref`, `depth`, `include_history`, `GET /api/v1/git/repositories/{id}/scans/{scan_id}`, dan `GET /api/v1/git/repositories/{id}/commits/{sha}/findings`.
+Endpoint tahap 2 yang ditambahkan:
 
-UI tahap 1 menambahkan halaman **Repositori Git** (`/git`) untuk kredensial, repositori, dan allowlist dengan teks dwibahasa tanpa CDN. UI timeline temuan per commit menyusul pada tahap 3.
+- `POST /api/v1/git/repositories/{id}/scans` (`ref` opsional, `include_history` harus `false`) dan `GET /api/v1/git/repositories/{id}/scans`, `GET /api/v1/git/repositories/{id}/scans/{scanId}`.
+- Agent mTLS: `POST /agent/v1/git/scans/claim` (mengambil lease + metadata repo + kredensial terdekripsi) dan `POST /agent/v1/git/scans/{id}/result` (melaporkan status, commit, cakupan, statistik, temuan).
+
+Endpoint tahap berikutnya: riwayat commit/`include_history`, `POST /api/v1/git/repositories/{id}/test`, dan timeline temuan per commit.
+
+UI **Repositori Git** (`/git`) kini memiliki form scan `ref`, status scan terbaru, dan daftar temuan per scan dengan teks dwibahasa tanpa CDN.
 
 ## Alur clone dan pemindaian
 
-1. Pusat memvalidasi URL, allowlist host agent, dan kepemilikan kredensial; job dikirim ke agent lewat kanal mTLS yang ada.
-2. Agent menjalankan helper clone dengan user `heemalscan-git` di direktori sementara `mktemp -d`, mengatur env bersih, dan menulis kredensial ke berkas sementara `0600` yang langsung dihapus setelah `git fetch`.
-3. Agent me-resolve ref ke SHA, memverifikasi objek, lalu:
-   - **pohon terkini**: menyerahkan daftar blob ke pipeline worker yang sudah ada (tanpa checkout) atau ke direktori `clone` read-only yang hanya berisi file regular;
-   - **riwayat**: `git rev-list --topo-order --reverse --max-count N` lalu membaca setiap blob unik dengan `git cat-file --batch` ke spool sementara; blob yang sama hanya dipindai sekali dan hasilnya dipetakan ke semua `(commit, path)`.
-4. Temuan, bukti yang disamarkan, cakupan, dan statistik ditulis ke antrean agent lalu dikirim ke pusat memakai protokol idempoten yang ada.
-5. Direktori clone dan kredensial sementara dihapus di blok `finally`; kegagalan pembersihan dicatat sebagai peringatan operasional.
+1. Admin membuat scan lewat `POST /api/v1/git/repositories/{id}/scans`; pusat memeriksa ulang allowlist host dan membuat baris antrean.
+2. Agent mengambil lease lewat `/agent/v1/git/scans/claim` (mTLS) yang berisi URL, ref, dan kredensial terdekripsi. Lease memakai token acak yang di-hash di database, timeout 10 menit, dan lease 15 menit.
+3. Agent melakukan clone di direktori sementara privat di bawah `TMPDIR` (state agent) dengan env bersih, `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_TERMINAL_PROMPT=0`, `GIT_LFS_SKIP_SMUDGE=1`, `core.hooksPath=/dev/null`, `protocol.file.allow=never`, `protocol.ext.allow=never`, `submodule.recurse=false`, `core.symlinks=false`, dan filter LFS dimatikan. Token memakai skrip `GIT_ASKPASS` sementara `0700`; SSH key sementara `0600` dengan `known_hosts` terkonfigurasi; kedua direktori kredensial dihapus setelah clone.
+4. Agent me-resolve `HEAD` ke commit SHA, mengubah izin pohon clone menjadi direktori `0755`/file `0644` agar worker dapat membaca lewat file descriptor root tanpa mengeksekusi kode, lalu memindai file regular via `targetwatch.Walk` (mengecualikan `.git`) dan `workerbox.InspectFile` dengan aturan serta signature katalog agent. Symlink dan submodule tidak dieksekusi.
+5. Hasil (status, cakupan, jumlah file, temuan dengan commit/path/blob SHA-256/rule/severity/line) dikirim ke `/agent/v1/git/scans/{id}/result`; pusat memverifikasi token/attempt dan menyimpan temuan secara atomik. Kode keluar `git` tidak pernah dieksekusi dan direktori sementara dihapus setelah scan.
 
 ## Tahapan implementasi
 
 1. **Tahap 1 — fondasi aman (selesai)**: migrasi `0022_git_repositories.sql`, enkripsi kredensial, validasi URL/allowlist, API kredensial/repositori tanpa clone, UI `/git`, audit, uji unit, dan uji integrasi PostgreSQL.
-2. **Tahap 2 — clone terisolasi**: helper clone agent dengan batas resource dan pembacaan objek; scan pohon terkini memakai pipeline worker; uji VM dengan server Git lokal HTTPS/SSH dan repositori jahat sintetis.
+2. **Tahap 2 — clone terisolasi dan scan pohon terkini (diimplementasikan)**: agent mengambil lease lewat mTLS, melakukan clone `--depth=1 --single-branch --no-tags --recurse-submodules=no` dengan konfigurasi Git diperkeras, menonaktifkan symlink/checkout symlink dan filter LFS, menggunakan `GIT_ASKPASS` sementara untuk token atau SSH key sementara dengan `StrictHostKeyChecking=yes` dan `known_hosts` dari `HEEMALSCAN_GIT_KNOWN_HOSTS`, lalu memindai file regular lewat pipeline worker (batas 20.000 file, 5.000 temuan, timeout 10 menit) dan melaporkan temuan. Validasi VM dengan server Git lokal HTTPS/SSH dan repositori jahat sintetis belum dijalankan.
 3. **Tahap 3 — riwayat commit**: iterasi commit/blob unik, batas kedalaman, cache content-addressed, temuan per commit, status parsial, dan UI timeline.
 4. **Tahap 4 — operasional**: rotasi kredensial, retensi riwayat scan, metrik/notifikasi kegagalan clone, dukungan webhook PR (opsional), dan dokumentasi operator.
 
@@ -75,4 +79,4 @@ UI tahap 1 menambahkan halaman **Repositori Git** (`/git`) untuk kredensial, rep
 - Uji unit: enkripsi/rotasi kredensial, tidak ada secret di API/log/audit, validasi URL dan allowlist, penolakan `file://`/`ext::`/symlink/submodule.
 - Uji integrasi VM: clone HTTPS dan SSH ke server Git lokal, pemindaian commit terpilih dan riwayat multi-commit, blob identik hanya dipindai sekali, batas ukuran/commit menghasilkan status parsial yang terlihat.
 - Uji keamanan: repositori jahat dengan hook, submodule `file://`, symlink keluar root, nama berkas traversal, dan riwayat besar tidak menjalankan kode atau keluar dari sandbox.
-- Validasi tahap 1 dicatat di [VALIDATION.md](VALIDATION.md); kriteria tahap 2-4 di atas tetap wajib dipenuhi dan dicatat sebelum fitur clone/riwayat diiklankan di README atau rilis.
+- Validasi tahap 1 dicatat di [VALIDATION.md](VALIDATION.md); tahap 2 sudah diimplementasikan dengan uji unit clone/symlink dan uji integrasi API scan. Validasi VM dengan server Git lokal HTTPS/SSH dan repositori jahat sintetis serta kriteria tahap 3-4 di atas tetap wajib dipenuhi sebelum fitur riwayat diiklankan.

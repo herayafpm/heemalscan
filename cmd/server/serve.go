@@ -122,7 +122,7 @@ func serve(opts *options, gate *maintenance.Gate, svc *services, certificates []
 		}
 		defer connection.Close()
 		agentServer = &http.Server{
-			Handler:           gate.Wrap(server.NewUpdateAgentHandler(svc.auth, svc.agents, svc.jobs, svc.targets, svc.containment, svc.packages), true),
+			Handler:           gate.Wrap(server.NewGitAgentHandler(svc.auth, svc.agents, svc.jobs, svc.targets, svc.containment, svc.packages, svc.gitRepositories), true),
 			ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,
 			WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 * 1024,
 			TLSConfig: &tls.Config{

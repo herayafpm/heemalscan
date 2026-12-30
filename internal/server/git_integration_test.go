@@ -117,6 +117,21 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 	if len(repos.Items) != 2 {
 		t.Fatalf("repository list = %+v", repos)
 	}
+	scan := valueOf[gitrepos.Scan](t, admin.call("POST", "/api/v1/git/repositories/"+public.ID+"/scans",
+		map[string]any{"ref": "main"}, csrf, 202))
+	if scan.Status != "queued" || scan.Ref != "main" {
+		t.Fatalf("created scan = %+v", scan)
+	}
+	admin.call("POST", "/api/v1/git/repositories/"+public.ID+"/scans",
+		map[string]any{"include_history": true}, csrf, 400)
+	scans := valueOf[gitrepos.ScanList](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/scans", nil, "", 200))
+	if len(scans.Items) != 1 || scans.Items[0].ID != scan.ID {
+		t.Fatalf("scan list = %+v", scans)
+	}
+	detail := valueOf[gitrepos.ScanDetail](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/scans/"+scan.ID, nil, "", 200))
+	if detail.ID != scan.ID || len(detail.Findings) != 0 {
+		t.Fatalf("scan detail = %+v", detail)
+	}
 	got := valueOf[gitrepos.Repository](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID, nil, "", 200))
 	if got.ID != public.ID || got.CredentialID != "" {
 		t.Fatalf("get repository = %+v", got)

@@ -2,6 +2,20 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.5.0] - 2026-12-30
+
+### English
+
+- Implemented Git integration stage 2: migration `0023_git_scans.sql`, scan queue and lease API, agent mTLS endpoints, isolated `git clone` with hardened configuration and bounded size/timeouts, current-tree scanning through the existing worker sandbox (excluding `.git`, no hooks/submodules/LFS/symlink execution), finding reports, and `/git` UI scan status/findings.
+- Agent packages now depend on `git` and OpenSSH client; HTTPS tokens use a temporary `GIT_ASKPASS`, SSH keys require a configured `known_hosts` file via `HEEMALSCAN_GIT_KNOWN_HOSTS`, and credentials/directories are removed after each scan.
+- Commit-history scanning (`include_history: true`), per-commit timeline UI, and local Git server/malicious repository VM tests remain planned.
+
+### Bahasa Indonesia
+
+- Mengimplementasikan tahap 2 integrasi Git: migrasi `0023_git_scans.sql`, antrean scan dan API lease, endpoint mTLS agent, `git clone` terisolasi dengan konfigurasi diperkeras serta batas ukuran/timeout, pemindaian pohon terkini melalui sandbox worker yang ada (mengecualikan `.git`, tanpa eksekusi hook/submodule/LFS/symlink), laporan temuan, dan UI `/git` untuk status scan/temuan.
+- Paket agent kini bergantung pada `git` dan klien OpenSSH; token HTTPS memakai `GIT_ASKPASS` sementara, kunci SSH memerlukan berkas `known_hosts` melalui `HEEMALSCAN_GIT_KNOWN_HOSTS`, dan kredensial/direktori dihapus setelah setiap scan.
+- Pemindaian riwayat commit (`include_history: true`), timeline per commit, dan uji VM server Git lokal/repositori jahat masih direncanakan.
+
 ## [0.4.4] - 2026-12-29
 
 ### English

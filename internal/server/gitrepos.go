@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/herayafpm/heemalscan/internal/agents"
 	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/herayafpm/heemalscan/internal/gitrepos"
 )
@@ -138,6 +139,48 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.Header().Set("X-Correlation-ID", correlation)
 		w.WriteHeader(http.StatusNoContent)
 	})
+	a.register(mux, "/api/v1/git/repositories/{id}/scans", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.ListScans(r.Context(), session.Principal, r.PathValue("id"))
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	mux.HandleFunc("POST /api/v1/git/repositories/{id}/scans", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "scan.create", 20) {
+			return
+		}
+		var input gitrepos.ScanCreateRequest
+		if !readJSONBody(w, r, &input, 8192) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.CreateScan(r.Context(), session.Principal, r.PathValue("id"), input, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusAccepted, result)
+	}))
+	a.register(mux, "/api/v1/git/repositories/{id}/scans/{scanId}", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.GetScan(r.Context(), session.Principal, r.PathValue("id"), r.PathValue("scanId"))
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
 	mux.HandleFunc("GET /api/v1/git/agents/{agentId}/allowlist", a.protect(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, false)
 		if !ok {
@@ -180,6 +223,32 @@ func limitGitMutation(w http.ResponseWriter, r *http.Request, service *auth.Serv
 		return false
 	}
 	return true
+}
+
+func registerAgentGitScans(mux *http.ServeMux, a agentRoutes, repositories *gitrepos.Service) {
+	mux.HandleFunc("/agent/v1/git/scans/claim", a.authenticated(http.MethodPost, func(w http.ResponseWriter, r *http.Request, principal agents.Principal) {
+		lease, err := repositories.ClaimScan(r.Context(), principal.ID)
+		if errors.Is(err, gitrepos.ErrNotFound) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, lease)
+	}))
+	mux.HandleFunc("/agent/v1/git/scans/{id}/result", a.authenticated(http.MethodPost, func(w http.ResponseWriter, r *http.Request, principal agents.Principal) {
+		var report gitrepos.ScanReport
+		if !readJSONBody(w, r, &report, 2*1024*1024) {
+			return
+		}
+		if err := repositories.CompleteScan(r.Context(), principal.ID, r.PathValue("id"), report, newCorrelationID()); err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
 }
 
 func writeGitError(w http.ResponseWriter, err error) {

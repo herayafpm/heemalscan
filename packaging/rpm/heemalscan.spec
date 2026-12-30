@@ -144,6 +144,8 @@ fi
 Summary: HeemalScan Linux agent, isolated worker, and quarantine helper
 Requires: systemd
 Requires: util-linux
+Requires: git
+Requires: openssh-clients
 Requires(pre): shadow-utils
 
 %description agent

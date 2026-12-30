@@ -329,6 +329,27 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.Header().Set("X-Correlation-ID", correlation)
 		writeJSON(w, http.StatusOK, result)
 	}))
+	mux.HandleFunc("PUT /api/v1/git/findings/{id}/plan", a.protect(http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "finding.plan", 20) {
+			return
+		}
+		var input struct {
+			gitrepos.GitPlanInput
+			Version int `json:"version"`
+		}
+		if !readJSONBody(w, r, &input, 16384) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.SaveGitPlan(r.Context(), session.Principal, r.PathValue("id"), input.GitPlanInput, input.Version, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	}))
 	a.register(mux, "/api/v1/git/summary", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, false)
 		if !ok {

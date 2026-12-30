@@ -761,6 +761,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/git/findings/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Simpan rencana perbaikan temuan Git */
+        put: operations["saveGitFindingPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/git/findings/{id}/status": {
         parameters: {
             query?: never;
@@ -1957,6 +1974,7 @@ export interface components {
             last_seen_at: components["schemas"]["DateTime"];
             occurrences: number;
             path: string;
+            plan?: components["schemas"]["GitPlan"];
             repository_id: components["schemas"]["Id"];
             repository_name: string;
             rule_id: string;
@@ -1984,6 +2002,27 @@ export interface components {
         };
         GitKnownHostsUpdate: {
             known_hosts: string;
+        };
+        GitPlan: {
+            due_at?: components["schemas"]["DateTime"];
+            finding_id: components["schemas"]["Id"];
+            owner?: string;
+            owner_id?: string;
+            reason?: string;
+            risk_expires_at?: components["schemas"]["DateTime"];
+            status: string;
+            updated_at: components["schemas"]["DateTime"];
+            verified_at?: components["schemas"]["DateTime"];
+            version: number;
+        };
+        GitPlanInput: {
+            due_at?: components["schemas"]["DateTime"];
+            owner_id?: string;
+            reason?: string;
+            risk_expires_at?: components["schemas"]["DateTime"];
+            /** @enum {string} */
+            status: "needs_review" | "planned" | "mitigated" | "risk_accepted" | "awaiting_verification";
+            version: number;
         };
         GitRepository: {
             agent_id: components["schemas"]["Id"];
@@ -4556,6 +4595,38 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    saveGitFindingPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitPlan"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
             503: components["responses"]["Error503"];
         };
     };

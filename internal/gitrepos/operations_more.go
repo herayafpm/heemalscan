@@ -2,6 +2,7 @@ package gitrepos
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -39,6 +40,28 @@ type GitFinding struct {
 	Occurrences    int       `json:"occurrences"`
 	FirstSeenAt    time.Time `json:"first_seen_at"`
 	LastSeenAt     time.Time `json:"last_seen_at"`
+	Plan           *GitPlan  `json:"plan,omitempty"`
+}
+
+type GitPlan struct {
+	FindingID     string     `json:"finding_id"`
+	Status        string     `json:"status"`
+	OwnerID       string     `json:"owner_id,omitempty"`
+	Owner         string     `json:"owner,omitempty"`
+	Reason        string     `json:"reason,omitempty"`
+	DueAt         *time.Time `json:"due_at,omitempty"`
+	RiskExpiresAt *time.Time `json:"risk_expires_at,omitempty"`
+	VerifiedAt    *time.Time `json:"verified_at,omitempty"`
+	Version       int        `json:"version"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type GitPlanInput struct {
+	Status        string     `json:"status"`
+	OwnerID       string     `json:"owner_id,omitempty"`
+	Reason        string     `json:"reason,omitempty"`
+	DueAt         *time.Time `json:"due_at,omitempty"`
+	RiskExpiresAt *time.Time `json:"risk_expires_at,omitempty"`
 }
 
 type GitFindingList struct {
@@ -353,18 +376,114 @@ func joinFilters(filters []string) string { return strings.Join(filters, " AND "
 const gitFindingColumns = `f.id::text,f.repository_id::text,r.name,f.path,f.rule_id,f.rule_version,f.category,f.severity,
 	f.confidence,f.first_commit_sha,f.last_commit_sha,f.status,f.version,
 	(SELECT count(*)::integer FROM heemalscan.git_finding_occurrences o WHERE o.finding_id=f.id),
-	f.first_seen_at,f.last_seen_at`
+	f.first_seen_at,f.last_seen_at,
+	COALESCE((SELECT to_jsonb(p) FROM heemalscan.git_remediation_plans p WHERE p.finding_id=f.id),'{}'::jsonb)`
 
 func scanGitFinding(row pgx.Row) (GitFinding, error) {
 	var item GitFinding
+	var rawPlan []byte
 	err := row.Scan(&item.ID, &item.RepositoryID, &item.RepositoryName, &item.Path, &item.RuleID,
 		&item.RuleVersion, &item.Category, &item.Severity, &item.Confidence,
 		&item.FirstCommitSHA, &item.LastCommitSHA, &item.Status, &item.Version,
-		&item.Occurrences, &item.FirstSeenAt, &item.LastSeenAt)
+		&item.Occurrences, &item.FirstSeenAt, &item.LastSeenAt, &rawPlan)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return GitFinding{}, ErrNotFound
 	}
-	return item, err
+	if err != nil {
+		return item, err
+	}
+	if len(rawPlan) > 0 && string(rawPlan) != "{}" {
+		var plan GitPlan
+		if json.Unmarshal(rawPlan, &plan) == nil && plan.FindingID != "" {
+			item.Plan = &plan
+		}
+	}
+	return item, nil
+}
+
+func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, findingID string, input GitPlanInput, version int, correlation string) (GitPlan, error) {
+	if err := requireAdmin(actor); err != nil {
+		return GitPlan{}, err
+	}
+	if !agentlink.IDPattern.MatchString(findingID) || version < 0 || len(input.Reason) > 2048 {
+		return GitPlan{}, ErrInvalid
+	}
+	switch input.Status {
+	case "risk_accepted":
+		if input.RiskExpiresAt == nil || input.Reason == "" {
+			return GitPlan{}, ErrInvalid
+		}
+	case "mitigated":
+		if input.Reason == "" || input.RiskExpiresAt != nil {
+			return GitPlan{}, ErrInvalid
+		}
+	case "needs_review", "planned", "awaiting_verification":
+		if input.RiskExpiresAt != nil {
+			return GitPlan{}, ErrInvalid
+		}
+	default:
+		return GitPlan{}, ErrInvalid
+	}
+	if input.OwnerID != "" && !agentlink.IDPattern.MatchString(input.OwnerID) {
+		return GitPlan{}, ErrInvalid
+	}
+	var result GitPlan
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := activeAdmin(ctx, tx, actor); err != nil {
+			return err
+		}
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM heemalscan.git_repository_findings WHERE id=$1)`, findingID).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return ErrNotFound
+		}
+		var current int
+		err := tx.QueryRow(ctx, `SELECT version FROM heemalscan.git_remediation_plans WHERE finding_id=$1 FOR UPDATE`, findingID).Scan(&current)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if (version == 0 && err == nil) || (version != 0 && (err != nil || current != version)) {
+			return ErrConflict
+		}
+		var owner any
+		if input.OwnerID != "" {
+			var active bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM heemalscan.users WHERE id=$1 AND disabled_at IS NULL)`, input.OwnerID).Scan(&active); err != nil {
+				return err
+			}
+			if !active {
+				return ErrInvalid
+			}
+			owner = input.OwnerID
+		}
+		var verified any
+		if input.Status == "verified_fixed" {
+			verified = time.Now().UTC()
+		}
+		err = tx.QueryRow(ctx, `INSERT INTO heemalscan.git_remediation_plans
+			(finding_id,owner_id,status,reason,due_at,risk_expires_at,verified_at)
+			VALUES($1,$2,$3,NULLIF($4,''),$5,$6,$7)
+			ON CONFLICT(finding_id) DO UPDATE SET owner_id=EXCLUDED.owner_id,status=EXCLUDED.status,
+				reason=EXCLUDED.reason,due_at=EXCLUDED.due_at,risk_expires_at=EXCLUDED.risk_expires_at,
+				verified_at=EXCLUDED.verified_at,version=git_remediation_plans.version+1,updated_at=clock_timestamp()
+			RETURNING finding_id::text,status,COALESCE(owner_id::text,''),
+				COALESCE((SELECT login FROM heemalscan.users WHERE id=git_remediation_plans.owner_id),''),
+				COALESCE(reason,''),due_at,risk_expires_at,verified_at,version,updated_at`,
+			findingID, owner, input.Status, input.Reason, input.DueAt, input.RiskExpiresAt, verified).
+			Scan(&result.FindingID, &result.Status, &result.OwnerID, &result.Owner, &result.Reason,
+				&result.DueAt, &result.RiskExpiresAt, &result.VerifiedAt, &result.Version, &result.UpdatedAt)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.audit_events
+			(correlation_id,actor_id,action,object_type,object_id,outcome,redacted_details)
+			VALUES($1,$2,'git.remediation.saved','git_repository_finding',$3,'success',jsonb_build_object('status',$4::text))`,
+			correlation, actor.UserID, findingID, input.Status)
+		return err
+	})
+	return result, err
 }
 
 func (s *Service) ListGitFindings(ctx context.Context, actor auth.Principal, query GitFindingQuery) (GitFindingList, error) {

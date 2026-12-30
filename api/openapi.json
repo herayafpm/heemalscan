@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "HeemalScan API",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "description": "Kontrak pusat, dashboard, dan agent. x-implementation menunjukkan operasi yang tersedia. Endpoint planned disediakan sebagai referensi pengembangan."
   },
   "paths": {
@@ -4465,6 +4465,69 @@
             "$ref": "#/components/responses/Error503"
           }
         }
+      },
+      "put": {
+        "operationId": "updateGitRepository",
+        "summary": "Ubah metadata dan jadwal repositori Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitRepositoryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitRepository"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
       }
     },
     "/api/v1/git/repositories/{id}/disable": {
@@ -5461,6 +5524,332 @@
           },
           "405": {
             "$ref": "#/components/responses/Error405"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/repositories/{id}/test": {
+      "post": {
+        "operationId": "testGitRepository",
+        "summary": "Antrikan scan uji koneksi repositori Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitScan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/repositories/{id}/webhooks": {
+      "get": {
+        "operationId": "listGitWebhookDeliveries",
+        "summary": "Daftar pengiriman webhook Git terbaru",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitWebhookDeliveryList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/repositories/{id}/webhooks/{deliveryId}/retry": {
+      "post": {
+        "operationId": "retryGitWebhookDelivery",
+        "summary": "Antrikan ulang scan dari pengiriman webhook tersimpan",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          },
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 128
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitWebhookResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/findings": {
+      "get": {
+        "operationId": "listGitFindings",
+        "summary": "Daftar temuan repositori Git yang terdeduplikasi",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["new", "reviewed", "ignored"]
+            }
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["info", "low", "medium", "high", "critical"]
+            }
+          },
+          {
+            "name": "repository_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitFindingList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error503"
+          }
+        }
+      }
+    },
+    "/api/v1/git/findings/{id}/status": {
+      "post": {
+        "operationId": "updateGitFindingStatus",
+        "summary": "Ubah status triase temuan repositori Git",
+        "x-implementation": "implemented",
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfToken": []
+          }
+        ],
+        "x-required-access": "admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/id"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitFindingStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operasi berhasil.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitFinding"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error405"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           },
           "429": {
             "$ref": "#/components/responses/Error429"
@@ -9724,6 +10113,21 @@
           },
           "webhook_enabled": {
             "type": "boolean"
+          },
+          "scan_interval_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10080
+          },
+          "history_commit_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "scan_retention_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
           }
         },
         "required": [
@@ -9735,7 +10139,10 @@
           "credential_id",
           "created_at",
           "updated_at",
-          "webhook_enabled"
+          "webhook_enabled",
+          "scan_interval_minutes",
+          "history_commit_limit",
+          "scan_retention_days"
         ]
       },
       "GitRepositoryCreate": {
@@ -9769,6 +10176,21 @@
           "default_branch": {
             "type": "string",
             "maxLength": 255
+          },
+          "scan_interval_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10080
+          },
+          "history_commit_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "scan_retention_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
           }
         },
         "required": ["agent_id", "name", "url"]
@@ -10085,6 +10507,11 @@
           },
           "known_hosts": {
             "type": "string"
+          },
+          "history_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
           }
         },
         "required": [
@@ -10099,7 +10526,8 @@
           "token",
           "lease_expires_at",
           "deadline",
-          "allow_private"
+          "allow_private",
+          "history_limit"
         ]
       },
       "GitScanReport": {
@@ -10267,6 +10695,199 @@
           }
         },
         "required": ["known_hosts"]
+      },
+      "GitRepositoryUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "credential_id": {
+            "type": "string"
+          },
+          "default_branch": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "scan_interval_minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10080
+          },
+          "history_commit_limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "scan_retention_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3650
+          }
+        },
+        "required": ["name", "url", "default_branch"]
+      },
+      "GitWebhookDelivery": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "delivery_id": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "scan_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "received_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": ["delivery_id", "event", "ref", "outcome", "received_at"]
+      },
+      "GitWebhookDeliveryList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitWebhookDelivery"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "GitFinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "repository_id": {
+            "$ref": "#/components/schemas/Id"
+          },
+          "repository_name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "rule_id": {
+            "type": "string"
+          },
+          "rule_version": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["info", "low", "medium", "high", "critical"]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          },
+          "first_commit_sha": {
+            "type": "string"
+          },
+          "last_commit_sha": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["new", "reviewed", "ignored"]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_seen_at": {
+            "$ref": "#/components/schemas/DateTime"
+          },
+          "last_seen_at": {
+            "$ref": "#/components/schemas/DateTime"
+          }
+        },
+        "required": [
+          "id",
+          "repository_id",
+          "repository_name",
+          "path",
+          "rule_id",
+          "rule_version",
+          "category",
+          "severity",
+          "confidence",
+          "status",
+          "version",
+          "occurrences",
+          "first_seen_at",
+          "last_seen_at"
+        ]
+      },
+      "GitFindingList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GitFinding"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["items", "total", "limit", "offset"]
+      },
+      "GitFindingStatusUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["new", "reviewed", "ignored"]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": ["status", "version"]
       }
     }
   }

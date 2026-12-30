@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { apiRequest, AuthRequestError } from './api/auth'
+import { accountAPI, apiRequest, AuthRequestError } from './api/auth'
 import type { components } from './api/schema.generated'
 import { formatDate } from './formatDate'
 import { useText } from './i18n'
@@ -10,6 +10,7 @@ import AdminLayout from './AdminLayout'
 type Page = components['schemas']['ScanObservationPage']
 type Item = components['schemas']['ScanObservation']
 type Finding = components['schemas']['ObservationFinding']
+type GitFinding = components['schemas']['GitFinding']
 
 const coverage: Record<Item['coverage'], readonly [string, string]> = {
   complete: ['Pemeriksaan tercakup', 'Full coverage'],
@@ -90,6 +91,8 @@ export default function FindingsPage() {
   const [error, setError] = useState('')
   const [login, setLogin] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [gitFindings, setGitFindings] = useState<GitFinding[]>([])
+  const [csrf, setCsrf] = useState('')
   const secure = window.location.protocol === 'https:'
 
   useEffect(() => {
@@ -111,8 +114,43 @@ export default function FindingsPage() {
                 ),
           )
       })
+    void accountAPI
+      .session(controller.signal)
+      .then((actor) => setCsrf(actor.csrf_token))
+      .catch(() => undefined)
+    void apiRequest<components['schemas']['GitFindingList']>(
+      'git/findings?limit=50',
+      { signal: controller.signal },
+    )
+      .then((result) => setGitFindings(result.items))
+      .catch(() => undefined)
     return () => controller.abort()
   }, [secure])
+
+  async function setFindingStatus(finding: GitFinding, status: string) {
+    try {
+      const updated = await apiRequest<GitFinding>(
+        `git/findings/${finding.id}/status`,
+        {
+          method: 'POST',
+          csrf,
+          body: { status, version: finding.version },
+        },
+      )
+      setGitFindings((items) =>
+        items.map((item) => (item.id === updated.id ? updated : item)),
+      )
+    } catch (cause) {
+      setError(
+        cause instanceof AuthRequestError
+          ? cause.message
+          : tr(
+              'Status temuan Git gagal disimpan.',
+              'Failed to save Git finding status.',
+            ),
+      )
+    }
+  }
 
   async function update(cursor?: string) {
     setBusy(true)
@@ -172,6 +210,34 @@ export default function FindingsPage() {
         <p className="settings-error" role="alert">
           {error}
         </p>
+      )}
+      {gitFindings.length > 0 && !login && (
+        <section className="settings-card">
+          <h2>{tr('Temuan repositori Git', 'Git repository findings')}</h2>
+          {gitFindings.map((finding) => (
+            <article className="settings-audit" key={finding.id}>
+              <h3>{finding.path}</h3>
+              <p>
+                {finding.repository_name} · {finding.rule_id} (
+                {finding.severity}/{finding.confidence}) ·{' '}
+                {tr('kemunculan', 'occurrences')} {finding.occurrences}
+              </p>
+              <label>
+                {tr('Triase', 'Triage')}
+                <select
+                  value={finding.status}
+                  onChange={(event) =>
+                    void setFindingStatus(finding, event.target.value)
+                  }
+                >
+                  <option value="new">{tr('Baru', 'New')}</option>
+                  <option value="reviewed">{tr('Ditinjau', 'Reviewed')}</option>
+                  <option value="ignored">{tr('Diabaikan', 'Ignored')}</option>
+                </select>
+              </label>
+            </article>
+          ))}
+        </section>
       )}
       {page && !login && (
         <section className="settings-card">

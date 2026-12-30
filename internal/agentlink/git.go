@@ -10,6 +10,7 @@ type GitScanLease struct {
 	DefaultBranch  string    `json:"default_branch"`
 	Ref            string    `json:"ref"`
 	IncludeHistory bool      `json:"include_history"`
+	HistoryLimit   int       `json:"history_limit,omitempty"`
 	CredentialKind string    `json:"credential_kind,omitempty"`
 	Username       string    `json:"username,omitempty"`
 	Secret         string    `json:"secret,omitempty"`

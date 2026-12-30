@@ -112,6 +112,11 @@ func serve(opts *options, gate *maintenance.Gate, svc *services, certificates []
 		running.done = append(running.done, done)
 		go func() { defer close(done); start(func() { maintainUploads(ctx, svc.uploads, gate) }) }()
 	}
+	if svc.gitRepositories != nil {
+		done := make(chan struct{})
+		running.done = append(running.done, done)
+		go func() { defer close(done); start(func() { maintainGitSchedules(ctx, svc.gitRepositories, gate) }) }()
+	}
 	defer running.wait(stop)
 	done := make(chan error, 2)
 	var agentServer *http.Server

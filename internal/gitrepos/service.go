@@ -78,24 +78,40 @@ type RotateCredentialRequest struct {
 }
 
 type Repository struct {
-	ID             string     `json:"id"`
-	AgentID        string     `json:"agent_id"`
-	Name           string     `json:"name"`
-	URL            string     `json:"url"`
-	DefaultBranch  string     `json:"default_branch"`
-	CredentialID   string     `json:"credential_id"`
-	WebhookEnabled bool       `json:"webhook_enabled"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
-	DisabledAt     *time.Time `json:"disabled_at,omitempty"`
+	ID                 string     `json:"id"`
+	AgentID            string     `json:"agent_id"`
+	Name               string     `json:"name"`
+	URL                string     `json:"url"`
+	DefaultBranch      string     `json:"default_branch"`
+	CredentialID       string     `json:"credential_id"`
+	WebhookEnabled     bool       `json:"webhook_enabled"`
+	ScanIntervalMin    int        `json:"scan_interval_minutes"`
+	HistoryCommitLimit int        `json:"history_commit_limit"`
+	ScanRetentionDays  int        `json:"scan_retention_days"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+	DisabledAt         *time.Time `json:"disabled_at,omitempty"`
 }
 
 type CreateRepositoryRequest struct {
-	AgentID       string `json:"agent_id"`
-	Name          string `json:"name"`
-	URL           string `json:"url"`
-	CredentialID  string `json:"credential_id"`
-	DefaultBranch string `json:"default_branch"`
+	AgentID            string `json:"agent_id"`
+	Name               string `json:"name"`
+	URL                string `json:"url"`
+	CredentialID       string `json:"credential_id"`
+	DefaultBranch      string `json:"default_branch"`
+	ScanIntervalMin    int    `json:"scan_interval_minutes"`
+	HistoryCommitLimit int    `json:"history_commit_limit"`
+	ScanRetentionDays  int    `json:"scan_retention_days"`
+}
+
+type UpdateRepositoryRequest struct {
+	Name               string `json:"name"`
+	URL                string `json:"url"`
+	CredentialID       string `json:"credential_id"`
+	DefaultBranch      string `json:"default_branch"`
+	ScanIntervalMin    int    `json:"scan_interval_minutes"`
+	HistoryCommitLimit int    `json:"history_commit_limit"`
+	ScanRetentionDays  int    `json:"scan_retention_days"`
 }
 
 type CredentialList struct {
@@ -144,7 +160,7 @@ func New(db *pgxpool.Pool, installationKey []byte) (*Service, error) {
 func (s *Service) RequireSchema(ctx context.Context) error {
 	var version int
 	return s.db.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
-		WHERE version=25 AND name='0025_git_operations_2.sql'`).Scan(&version)
+		WHERE version=26 AND name='0026_git_operations_3.sql'`).Scan(&version)
 }
 
 func activeAdmin(ctx context.Context, tx pgx.Tx, actor auth.Principal) error {
@@ -409,7 +425,8 @@ func scanRepository(row pgx.Row) (Repository, error) {
 	var item Repository
 	var disabled *time.Time
 	err := row.Scan(&item.ID, &item.AgentID, &item.Name, &item.URL, &item.DefaultBranch,
-		&item.CredentialID, &item.WebhookEnabled, &item.CreatedAt, &item.UpdatedAt, &disabled)
+		&item.CredentialID, &item.WebhookEnabled, &item.ScanIntervalMin, &item.HistoryCommitLimit,
+		&item.ScanRetentionDays, &item.CreatedAt, &item.UpdatedAt, &disabled)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Repository{}, ErrNotFound
 	}
@@ -585,6 +602,14 @@ func (s *Service) CreateRepository(ctx context.Context, actor auth.Principal, re
 	if !ok {
 		return Repository{}, ErrInvalid
 	}
+	if request.HistoryCommitLimit == 0 {
+		request.HistoryCommitLimit = 100
+	}
+	if request.HistoryCommitLimit < 1 || request.HistoryCommitLimit > 100 ||
+		(request.ScanIntervalMin != 0 && (request.ScanIntervalMin < 5 || request.ScanIntervalMin > 10080)) ||
+		request.ScanRetentionDays < 0 || request.ScanRetentionDays > 3650 {
+		return Repository{}, ErrInvalid
+	}
 	parsed, err := ParseRepositoryURL(request.URL)
 	if err != nil {
 		return Repository{}, ErrInvalid
@@ -633,10 +658,12 @@ func (s *Service) CreateRepository(ctx context.Context, actor auth.Principal, re
 			credentialID = request.CredentialID
 		}
 		result, err = scanRepository(tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repositories
-			(agent_id,name,url,normalized_url,credential_id,default_branch,created_by)
-			VALUES($1,$2,$3,$4,$5,$6,$7)
-			RETURNING id::text,agent_id::text,name,url,default_branch,COALESCE(credential_id::text,''),webhook_enabled,created_at,updated_at,disabled_at`,
-			request.AgentID, name, request.URL, parsed.NormalizedURL, credentialID, branch, actor.UserID))
+			(agent_id,name,url,normalized_url,credential_id,default_branch,scan_interval_minutes,history_commit_limit,scan_retention_days,created_by)
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+			RETURNING id::text,agent_id::text,name,url,default_branch,COALESCE(credential_id::text,''),webhook_enabled,
+				scan_interval_minutes,history_commit_limit,scan_retention_days,created_at,updated_at,disabled_at`,
+			request.AgentID, name, request.URL, parsed.NormalizedURL, credentialID, branch,
+			request.ScanIntervalMin, request.HistoryCommitLimit, request.ScanRetentionDays, actor.UserID))
 		var postgres *pgconn.PgError
 		if errors.As(err, &postgres) && postgres.Code == "23505" {
 			return ErrConflict
@@ -657,7 +684,8 @@ func (s *Service) ListRepositories(ctx context.Context, actor auth.Principal) (R
 		return RepositoryList{}, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT id::text,agent_id::text,name,url,default_branch,COALESCE(credential_id::text,''),
-		webhook_enabled,created_at,updated_at,disabled_at FROM heemalscan.git_repositories
+		webhook_enabled,scan_interval_minutes,history_commit_limit,scan_retention_days,created_at,updated_at,disabled_at
+		FROM heemalscan.git_repositories
 		WHERE disabled_at IS NULL ORDER BY created_at DESC, id`)
 	if err != nil {
 		return RepositoryList{}, err
@@ -682,7 +710,8 @@ func (s *Service) GetRepository(ctx context.Context, actor auth.Principal, id st
 		return Repository{}, ErrInvalid
 	}
 	return scanRepository(s.db.QueryRow(ctx, `SELECT id::text,agent_id::text,name,url,default_branch,
-		COALESCE(credential_id::text,''),webhook_enabled,created_at,updated_at,disabled_at
+		COALESCE(credential_id::text,''),webhook_enabled,scan_interval_minutes,history_commit_limit,
+		scan_retention_days,created_at,updated_at,disabled_at
 		FROM heemalscan.git_repositories WHERE id=$1`, id))
 }
 

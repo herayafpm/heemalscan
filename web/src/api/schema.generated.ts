@@ -744,6 +744,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/git/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar temuan repositori Git yang terdeduplikasi */
+        get: operations["listGitFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/findings/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ubah status triase temuan repositori Git */
+        post: operations["updateGitFindingStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/git/repositories": {
         parameters: {
             query?: never;
@@ -771,7 +805,8 @@ export interface paths {
         };
         /** Baca metadata repositori Git */
         get: operations["getGitRepository"];
-        put?: never;
+        /** Ubah metadata dan jadwal repositori Git */
+        put: operations["updateGitRepository"];
         post?: never;
         delete?: never;
         options?: never;
@@ -865,6 +900,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/git/repositories/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Antrikan scan uji koneksi repositori Git */
+        post: operations["testGitRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/git/repositories/{id}/webhook": {
         parameters: {
             query?: never;
@@ -878,6 +930,40 @@ export interface paths {
         post: operations["enableGitWebhook"];
         /** Nonaktifkan webhook PR repositori Git */
         delete: operations["disableGitWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar pengiriman webhook Git terbaru */
+        get: operations["listGitWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/webhooks/{deliveryId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Antrikan ulang scan dari pengiriman webhook tersimpan */
+        post: operations["retryGitWebhookDelivery"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1860,6 +1946,38 @@ export interface components {
         GitCredentialRotate: {
             secret: string;
         };
+        GitFinding: {
+            category: string;
+            /** @enum {string} */
+            confidence: "low" | "medium" | "high";
+            first_commit_sha?: string;
+            first_seen_at: components["schemas"]["DateTime"];
+            id: components["schemas"]["Id"];
+            last_commit_sha?: string;
+            last_seen_at: components["schemas"]["DateTime"];
+            occurrences: number;
+            path: string;
+            repository_id: components["schemas"]["Id"];
+            repository_name: string;
+            rule_id: string;
+            rule_version: string;
+            /** @enum {string} */
+            severity: "info" | "low" | "medium" | "high" | "critical";
+            /** @enum {string} */
+            status: "new" | "reviewed" | "ignored";
+            version: number;
+        };
+        GitFindingList: {
+            items: components["schemas"]["GitFinding"][];
+            limit: number;
+            offset: number;
+            total: number;
+        };
+        GitFindingStatusUpdate: {
+            /** @enum {string} */
+            status: "new" | "reviewed" | "ignored";
+            version: number;
+        };
         GitKnownHosts: {
             agent_id: components["schemas"]["Id"];
             known_hosts: string;
@@ -1873,8 +1991,11 @@ export interface components {
             credential_id: string;
             default_branch: string;
             disabled_at?: components["schemas"]["DateTime"];
+            history_commit_limit: number;
             id: components["schemas"]["Id"];
             name: string;
+            scan_interval_minutes: number;
+            scan_retention_days: number;
             updated_at: components["schemas"]["DateTime"];
             url: string;
             webhook_enabled: boolean;
@@ -1883,11 +2004,23 @@ export interface components {
             agent_id: components["schemas"]["Id"];
             credential_id?: components["schemas"]["Id"] | "";
             default_branch?: string;
+            history_commit_limit?: number;
             name: string;
+            scan_interval_minutes?: number;
+            scan_retention_days?: number;
             url: string;
         };
         GitRepositoryList: {
             items: components["schemas"]["GitRepository"][];
+        };
+        GitRepositoryUpdate: {
+            credential_id?: string;
+            default_branch: string;
+            history_commit_limit?: number;
+            name: string;
+            scan_interval_minutes?: number;
+            scan_retention_days?: number;
+            url: string;
         };
         GitScan: {
             /** @enum {string} */
@@ -1935,6 +2068,7 @@ export interface components {
             credential_kind?: "" | "token" | "ssh_key";
             deadline: components["schemas"]["DateTime"];
             default_branch: string;
+            history_limit: number;
             include_history: boolean;
             known_hosts?: string;
             lease_expires_at: components["schemas"]["DateTime"];
@@ -1981,6 +2115,17 @@ export interface components {
             path?: string;
             repository_id: components["schemas"]["Id"];
             secret?: string;
+        };
+        GitWebhookDelivery: {
+            delivery_id: string;
+            event: string;
+            outcome: string;
+            received_at: components["schemas"]["DateTime"];
+            ref: string;
+            scan_id?: components["schemas"]["Id"];
+        };
+        GitWebhookDeliveryList: {
+            items: components["schemas"]["GitWebhookDelivery"][];
         };
         GitWebhookResult: {
             duplicate: boolean;
@@ -4383,6 +4528,71 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    listGitFindings: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                repository_id?: components["schemas"]["Id"];
+                severity?: "info" | "low" | "medium" | "high" | "critical";
+                status?: "new" | "reviewed" | "ignored";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitFindingList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateGitFindingStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitFindingStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitFinding"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listGitRepositories: {
         parameters: {
             query?: never;
@@ -4462,6 +4672,40 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateGitRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitRepositoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitRepository"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
     };
@@ -4662,6 +4906,36 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    testGitRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScan"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     enableGitWebhook: {
         parameters: {
             query?: never;
@@ -4715,6 +4989,67 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             405: components["responses"]["Error405"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listGitWebhookDeliveries: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitWebhookDeliveryList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    retryGitWebhookDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deliveryId: string;
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitWebhookResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            409: components["responses"]["Error409"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

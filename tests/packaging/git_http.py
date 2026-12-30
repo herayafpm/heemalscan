@@ -8,6 +8,8 @@ import sys
 from urllib.parse import urlsplit
 
 root, cert, key, port = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
+auth_user = sys.argv[5] if len(sys.argv) > 5 else ""
+auth_password = sys.argv[6] if len(sys.argv) > 6 else ""
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -17,6 +19,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def handle_request(self):
+        if auth_user:
+            import base64
+            expected = "Basic " + base64.b64encode(f"{auth_user}:{auth_password}".encode()).decode()
+            if self.headers.get("Authorization") != expected:
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="git"')
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
         url = urlsplit(self.path)
         length = int(self.headers.get("Content-Length", "0") or 0)
         body = self.rfile.read(length) if length else b""

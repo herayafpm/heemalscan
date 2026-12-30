@@ -176,9 +176,13 @@ func (s *Scanner) cloneGitRepository(ctx context.Context, lease agentlink.GitSca
 			env = append(env, "GIT_SSL_CAINFO="+caInfo)
 		}
 	}
+	historyLimit := lease.HistoryLimit
+	if historyLimit < 1 || historyLimit > maxGitHistoryCommits {
+		historyLimit = maxGitHistoryCommits
+	}
 	depth := 1
 	if lease.IncludeHistory {
-		depth = maxGitHistoryCommits + 1
+		depth = historyLimit + 1
 	}
 	hardened := []string{
 		"-c", "core.hooksPath=/dev/null",
@@ -369,7 +373,11 @@ func (s *Scanner) scanGit(ctx context.Context, state State, lease agentlink.GitS
 		return fail("rules_unavailable")
 	}
 	if lease.IncludeHistory {
-		return s.scanGitHistory(ctx, checkout, commit, rules, signatures, limits, report)
+		historyLimit := lease.HistoryLimit
+		if historyLimit < 1 || historyLimit > maxGitHistoryCommits {
+			historyLimit = maxGitHistoryCommits
+		}
+		return s.scanGitHistory(ctx, checkout, commit, rules, signatures, limits, report, historyLimit)
 	}
 	var files int64
 	partial := false

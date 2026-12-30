@@ -202,7 +202,7 @@ The agent records the intended action in SQLite before sending the request. The 
 
 For interrupted actions, the helper resumes verification at startup and the agent requests action status. `contained` is given after the copy is verified, the source path is verified to be empty, and the journal records that the source inode has no remaining hard links. `partial` is also used if the process stopped before the deletion evidence could be saved. `failed` marks actions that failed. Active writes, hard links, quota, and disk reserve can reject an action. The effective quota uses the smaller of the central server and helper limits, with a default of 5 GiB. The helper retains blobs and the quarantine journal.
 
-Open local quarantine history while the `run` process is stopped. The agent SQLite updates its schema when opened. The current schema version is v9.
+Open local quarantine history while the `run` process is stopped. The agent SQLite updates its schema when opened. The current schema version is v10.
 
 ```sh
 heemalscan-agent quarantine-status --state-dir "$STATE_DIR" --target "$TARGET_ID"

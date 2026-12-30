@@ -564,7 +564,7 @@ def exercise_git(agent, csrf):
     assert reviewed["status"] == "reviewed", reviewed
     plan = request(f"git/findings/{target_finding['id']}/plan", 200, {
         "status": "planned", "reason": "VM backup restore check", "version": 0,
-    }, csrf)
+    }, csrf, method="PUT")
     assert plan["status"] == "planned" and plan["version"] == 1, plan
     print("PASS: triase temuan Git stabil dan rencana perbaikan tersimpan.", flush=True)
 

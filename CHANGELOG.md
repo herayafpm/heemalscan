@@ -2,6 +2,20 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.9.0] - 2026-12-30
+
+### English
+
+- Git UI: full repository edit form (name, URL, credential, branch, auto-scan interval, history limit, retention), connection test button, and webhook delivery history with retry.
+- Findings UI: Git findings section now supports triage status updates; remaining gaps documented (Git remediation plans, live PR checks/comments, lockfile vulnerability matching).
+- Validation 0.8.0 recorded; VM validation covered HTTPS token clone (`GIT_ASKPASS`), SSH known_hosts UI lease, GitHub/GitLab/Bitbucket webhook formats + replay, history/commit scans, and malicious repository checks.
+
+### Bahasa Indonesia
+
+- UI Git: form edit repositori lengkap (nama, URL, kredensial, branch, interval scan otomatis, batas riwayat, retensi), tombol uji koneksi, serta riwayat pengiriman webhook dengan retry.
+- UI temuan: bagian temuan Git mendukung perubahan status triase; celah tersisa didokumentasikan (rencana perbaikan Git, check/komentar PR live, pencocokan kerentanan lockfile).
+- Validasi 0.8.0 dicatat; validasi VM mencakup clone HTTPS token (`GIT_ASKPASS`), known_hosts SSH via UI lease, format webhook GitHub/GitLab/Bitbucket + replay, scan riwayat/commit, dan pemeriksaan repositori jahat.
+
 ## [0.8.0] - 2026-12-30
 
 ### English

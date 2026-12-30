@@ -145,6 +145,13 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 		SELECT id,'main','failed','git_clone_failed',now() FROM heemalscan.git_repositories WHERE name='Notify git'`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_pr_reports
+			(scan_id,repository_id,pull_request_number,status,attempts,last_error,updated_at)
+		SELECT s.id,s.repository_id,1,'failed',5,'pr_api_status_500',now()
+		FROM heemalscan.git_repository_scans s JOIN heemalscan.git_repositories r ON r.id=s.repository_id
+		WHERE r.name='Notify git' LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_repository_findings
 			(repository_id,fingerprint,path,rule_id,rule_version,category,severity,confidence,last_commit_sha,last_seen_at)
 		SELECT id,decode(repeat('33',32),'hex'),'fixture.php','php.dynamic-request','1.2.0',
@@ -162,7 +169,7 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	if err := service.Collect(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if sent, err := service.Dispatch(ctx); err != nil || sent != 7 {
+	if sent, err := service.Dispatch(ctx); err != nil || sent != 8 {
 		t.Fatalf("pengiriman awal = %d, %v", sent, err)
 	}
 	mu.Lock()
@@ -187,7 +194,7 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	}
 	hooks = nil
 	mu.Unlock()
-	for _, event := range []string{"finding.detected", "quarantine.contained", "agent.late", "vulnerability.detected", "license.expiry.7", "git.scan_failed"} {
+	for _, event := range []string{"finding.detected", "quarantine.contained", "agent.late", "vulnerability.detected", "license.expiry.7", "git.scan_failed", "git.pr_report_failed"} {
 		if events[event] == nil {
 			t.Fatalf("peristiwa %s tidak terkirim: %v", event, events)
 		}
@@ -202,6 +209,10 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	if failed := events["git.scan_failed"]; failed["link"] != "https://dash.example.test/git" ||
 		failed["details"].(map[string]any)["error_code"] != "git_clone_failed" {
 		t.Fatalf("payload kegagalan scan Git salah: %v", failed)
+	}
+	if failedPR := events["git.pr_report_failed"]; failedPR["link"] != "https://dash.example.test/git" ||
+		failedPR["details"].(map[string]any)["last_error"] != "pr_api_status_500" {
+		t.Fatalf("payload kegagalan laporan PR salah: %v", failedPR)
 	}
 	finding := events["finding.detected"]
 	details := finding["details"].(map[string]any)

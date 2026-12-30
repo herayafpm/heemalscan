@@ -37,7 +37,7 @@ func packageKeyName(ecosystem, name string) string {
 	switch ecosystem {
 	case "PyPI":
 		return strings.ToLower(pythonKeySeparator.ReplaceAllString(name, "-"))
-	case "Packagist":
+	case "Packagist", "NuGet":
 		return strings.ToLower(name)
 	default:
 		return name

@@ -178,6 +178,7 @@ func isInventoryInput(name string) bool {
 		"composer.json", "composer.lock", "vendor", "go.mod", "package.json", "package-lock.json", "npm-shrinkwrap.json",
 		"node_modules", ".venv", ".python-version", "yarn.lock", "pnpm-lock.yaml",
 		"pyproject.toml", "requirements.in", "Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock",
+		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile",
 	}, name)
 }
 
@@ -289,6 +290,24 @@ func (t *projectTree) project(dir string, markers map[string]bool, requirements 
 		}
 		t.discovered = true
 		name := path.Join(dir, item.file)
+		if data := t.metadata(name, false); data != nil {
+			item.parse(data, name)
+		}
+	}
+	for _, item := range []struct {
+		marker string
+		parse  func([]byte, string)
+	}{
+		{"Cargo.lock", t.cargoLock},
+		{"packages.lock.json", t.nugetLock},
+		{"pom.xml", t.mavenPom},
+		{"gradle.lockfile", t.gradleLockfile},
+	} {
+		if !markers[item.marker] {
+			continue
+		}
+		t.discovered = true
+		name := path.Join(dir, item.marker)
 		if data := t.metadata(name, false); data != nil {
 			item.parse(data, name)
 		}

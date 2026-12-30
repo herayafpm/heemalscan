@@ -326,6 +326,7 @@ def exercise_git(agent, csrf):
     head = git("-C", str(source), "rev-parse", "HEAD")
     git("-C", str(source), "checkout", "-q", "-b", "feature/pr")
     write("feature.php", "<?php $c = $_POST['c'];\neval($c);\n")
+    git("-C", str(source), "rm", "-q", "second.php")
     git("-C", str(source), "add", "feature.php")
     git("-C", str(source), "commit", "-q", "-m", "feature")
     feature_head = git("-C", str(source), "rev-parse", "HEAD")
@@ -528,8 +529,9 @@ def exercise_git(agent, csrf):
     assert pr_detail["status"] in ("completed", "partial"), pr_detail
     assert pr_detail["resolved_commit"] == feature_head and pr_detail["pull_request_number"] == 7, pr_detail
     assert any(f["path"] == "feature.php" and f["rule_id"] == "php.dynamic-request"
-               for f in pr_detail["findings"]), pr_detail
-    assert not any(f["path"] == "second.php" for f in pr_detail["findings"]), pr_detail
+               and f["commit_sha"] == feature_head for f in pr_detail["findings"]), pr_detail
+    assert any(f["path"] == "second.php" and f["rule_id"] == "php.dynamic-request"
+               and f["commit_sha"] == head for f in pr_detail["findings"]), pr_detail
     assert any(c["package_name"] == "@fixture/demo" and c["version"] == "1.0.0"
                and c["location"] == "package-lock.json" for c in pr_detail["components"]), pr_detail
     assert any(c["ecosystem"] == "PyPI" and c["package_name"] == "demo-pip"

@@ -299,8 +299,9 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 				return err
 			}
 			report.Findings = append(report.Findings, gitPRFinding{
-				Path:   fmt.Sprintf("%s (%s@%s)", location, packageName, packageVersion),
-				RuleID: "vuln:" + advisory, Severity: severity, Line: 0,
+				Path:     location,
+				RuleID:   "vuln:" + advisory + " (" + packageName + "@" + packageVersion + ")",
+				Severity: severity, Line: 1,
 			})
 		}
 		err = rows.Err()

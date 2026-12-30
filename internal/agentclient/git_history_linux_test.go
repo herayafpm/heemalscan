@@ -207,6 +207,12 @@ func TestCloneGitRepositoryWithBaseAndDiff(t *testing.T) {
 	if !found["second.php"] || !found[".github/workflows/test.yml"] || found["removed.php"] || found["clean.txt"] {
 		t.Fatalf("changed paths = %+v", paths)
 	}
+	deleted, deletedTruncated, err := deletedGitPaths(context.Background(), checkout, base, commit, 100)
+	if err != nil || deletedTruncated || len(deleted) != 1 || deleted[0] != "removed.php" {
+		raw, rawErr := gitLocalCommand(context.Background(), checkout, "diff", "--name-only", "-z",
+			"--diff-filter=D", base, commit).CombinedOutput()
+		t.Fatalf("deletedGitPaths = %+v truncated=%v err=%v raw=%q rawErr=%v", deleted, deletedTruncated, err, raw, rawErr)
+	}
 }
 
 func TestCloneGitRepositoryByCommit(t *testing.T) {

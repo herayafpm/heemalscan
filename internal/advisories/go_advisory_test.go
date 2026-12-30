@@ -2,6 +2,22 @@ package advisories
 
 import "testing"
 
+func TestAdditionalOSVEcosystemSources(t *testing.T) {
+	for name, ecosystem := range map[string]string{
+		"osv-nuget": "NuGet", "osv-crates": "crates.io", "osv-maven": "Maven",
+	} {
+		source, ok := Lookup(name)
+		if !ok || source.Ecosystem != ecosystem || source.ArchiveLimit() != MaxSourceArchiveBytes {
+			t.Fatalf("unexpected source %s: %+v %v", name, source, ok)
+		}
+	}
+	raw := `{"id":"NUGET-2026-1","modified":"2026-03-01T00:00:00Z","affected":[{"package":{"ecosystem":"NuGet","name":"Fixture.Pkg"},"versions":["1.0.0"]}]}`
+	record, err := normalize([]byte(raw), "NuGet", "NUGET-2026-1")
+	if err != nil || record.Affected[0].Package.Name != "fixture.pkg" {
+		t.Fatalf("NuGet normalize = %+v, %v", record, err)
+	}
+}
+
 func TestGoAdvisorySource(t *testing.T) {
 	source, ok := Lookup("osv-go")
 	if !ok || source.Ecosystem != "Go" || source.URL != "https://storage.googleapis.com/osv-vulnerabilities/Go/all.zip" {

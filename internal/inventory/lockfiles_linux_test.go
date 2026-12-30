@@ -45,6 +45,22 @@ name = "uv-pkg"
 version = "2.1.0"
 source = { registry = "https://pypi.org/simple" }
 `,
+		"cargo/Cargo.lock": `[[package]]
+name = "serde"
+version = "1.0.200"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+
+[[package]]
+name = "local-crate"
+version = "0.1.0"
+`,
+		"nuget/packages.lock.json": `{"version":1,"dependencies":{"net8.0":{"Newtonsoft.Json":{"type":"Direct","resolved":"13.0.3"},"Trans.Dep":{"type":"Transitive","resolved":"2.0.0"},"Local.Project":{"type":"Project","resolved":"1.0.0"}}}}`,
+		"maven/pom.xml": `<project><dependencies>
+<dependency><groupId>org.apache.commons</groupId><artifactId>commons-lang3</artifactId><version>3.14.0</version></dependency>
+<dependency><groupId>org.example</groupId><artifactId>test-only</artifactId><version>1.0.0</version><scope>test</scope></dependency>
+<dependency><groupId>org.example</groupId><artifactId>unresolved</artifactId><version>${prop.version}</version></dependency>
+</dependencies></project>`,
+		"gradle/gradle.lockfile": "# fixture\ncom.google.guava:guava:33.0.0-jre=compileClasspath\n",
 	}
 	for file, data := range files {
 		target := filepath.Join(root, filepath.FromSlash(file))
@@ -70,6 +86,11 @@ source = { registry = "https://pypi.org/simple" }
 		{"PyPI", "dev-tool", "2.0.0", "python/Pipfile.lock", "unknown"},
 		{"PyPI", "poetry-pkg", "1.5.0", "poetry/poetry.lock", "unknown"},
 		{"PyPI", "uv-pkg", "2.1.0", "uv/uv.lock", "unknown"},
+		{"crates.io", "serde", "1.0.200", "cargo/Cargo.lock", "unknown"},
+		{"NuGet", "newtonsoft.json", "13.0.3", "nuget/packages.lock.json", "direct"},
+		{"NuGet", "trans.dep", "2.0.0", "nuget/packages.lock.json", "transitive"},
+		{"Maven", "org.apache.commons:commons-lang3", "3.14.0", "maven/pom.xml", "direct"},
+		{"Maven", "com.google.guava:guava", "33.0.0-jre", "gradle/gradle.lockfile", "unknown"},
 	} {
 		if !slices.ContainsFunc(result.Components, func(c agentlink.Component) bool {
 			return c.Ecosystem == want.ecosystem && c.Name == want.name && c.Version == want.version &&
@@ -81,9 +102,14 @@ source = { registry = "https://pypi.org/simple" }
 	if !slices.Contains(result.Issues, "local_dependency") {
 		t.Errorf("editable poetry package did not report local_dependency: %+v", result.Issues)
 	}
-	if slices.ContainsFunc(result.Components, func(c agentlink.Component) bool {
-		return c.Name == "editable-pkg"
-	}) {
-		t.Errorf("local editable package was included: %+v", result.Components)
+	for _, name := range []string{"editable-pkg", "local-crate", "local.project", "test-only", "unresolved"} {
+		if slices.ContainsFunc(result.Components, func(c agentlink.Component) bool {
+			return c.Name == name
+		}) {
+			t.Errorf("local/unsupported package %s was included: %+v", name, result.Components)
+		}
+	}
+	if !slices.Contains(result.Issues, "unpinned_version") {
+		t.Errorf("unresolved Maven version did not report unpinned_version: %+v", result.Issues)
 	}
 }

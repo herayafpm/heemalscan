@@ -3,6 +3,7 @@ package inventory
 import (
 	"bufio"
 	"bytes"
+	"encoding/xml"
 	"regexp"
 	"strings"
 
@@ -275,5 +276,187 @@ func componentFor(ecosystem, name, version, source, location, kind string) agent
 	return agentlink.Component{
 		Ecosystem: ecosystem, Name: name, Version: version, Source: source,
 		Location: location, Kind: kind,
+	}
+}
+
+func (c *collector) cargoLock(data []byte, location string) {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	inPackage := false
+	name, version, source := "", "", ""
+	flush := func() {
+		if !inPackage {
+			return
+		}
+		if name == "" || version == "" {
+			c.issue("unpinned_version")
+		} else if source == "" || !strings.Contains(source, "crates.io") {
+			c.issue("local_dependency")
+		} else if !crateName.MatchString(name) || !semver.MatchString(version) {
+			if crateName.MatchString(name) {
+				c.issue("unpinned_version")
+			} else {
+				c.issue("invalid_metadata")
+			}
+		} else {
+			c.add("crates.io", name, version, "declared", location, "unknown")
+		}
+		name, version, source = "", "", ""
+	}
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if strings.HasPrefix(line, "[[package]]") {
+			flush()
+			inPackage = true
+			continue
+		}
+		if strings.HasPrefix(line, "[") {
+			if inPackage {
+				flush()
+				inPackage = false
+			}
+			continue
+		}
+		if !inPackage {
+			continue
+		}
+		match := tomlString.FindStringSubmatch(line)
+		if len(match) != 3 {
+			continue
+		}
+		switch match[1] {
+		case "name":
+			name = match[2]
+		case "version":
+			version = match[2]
+		case "source":
+			source = match[2]
+		}
+	}
+	if scanner.Err() != nil {
+		c.issue("invalid_metadata")
+		return
+	}
+	flush()
+}
+
+func (c *collector) nugetLock(data []byte, location string) {
+	var lock struct {
+		Dependencies map[string]map[string]struct {
+			Type     string `json:"type"`
+			Resolved string `json:"resolved"`
+		} `json:"dependencies"`
+	}
+	if !c.decode(data, &lock) {
+		return
+	}
+	if len(lock.Dependencies) == 0 {
+		c.issue("invalid_metadata")
+		return
+	}
+	for _, framework := range lock.Dependencies {
+		for name, item := range framework {
+			if strings.EqualFold(item.Type, "Project") {
+				continue
+			}
+			normalized := strings.ToLower(name)
+			if !nugetName.MatchString(normalized) {
+				c.issue("invalid_metadata")
+				continue
+			}
+			if item.Resolved == "" {
+				c.issue("unpinned_version")
+				continue
+			}
+			if !nugetVersion.MatchString(item.Resolved) {
+				c.issue("unpinned_version")
+				continue
+			}
+			kind := "transitive"
+			if strings.EqualFold(item.Type, "Direct") {
+				kind = "direct"
+			}
+			c.add("NuGet", normalized, item.Resolved, "declared", location, kind)
+		}
+	}
+}
+
+func (c *collector) mavenPom(data []byte, location string) {
+	var project struct {
+		Dependencies []struct {
+			GroupID    string `xml:"groupId"`
+			ArtifactID string `xml:"artifactId"`
+			Version    string `xml:"version"`
+			Scope      string `xml:"scope"`
+			Optional   string `xml:"optional"`
+		} `xml:"dependencies>dependency"`
+	}
+	if err := xml.Unmarshal(data, &project); err != nil {
+		c.issue("invalid_metadata")
+		return
+	}
+	if len(project.Dependencies) == 0 {
+		c.issue("no_supported_metadata")
+		return
+	}
+	for _, dep := range project.Dependencies {
+		switch strings.ToLower(strings.TrimSpace(dep.Scope)) {
+		case "", "compile", "runtime":
+		default:
+			continue
+		}
+		name := strings.TrimSpace(dep.GroupID) + ":" + strings.TrimSpace(dep.ArtifactID)
+		version := strings.TrimSpace(dep.Version)
+		if strings.Contains(version, "${") || version == "" {
+			c.issue("unpinned_version")
+			continue
+		}
+		if !mavenName.MatchString(name) || !mavenVersion.MatchString(version) {
+			if mavenName.MatchString(name) {
+				c.issue("unpinned_version")
+			} else {
+				c.issue("invalid_metadata")
+			}
+			continue
+		}
+		c.add("Maven", name, version, "declared", location, "direct")
+	}
+}
+
+func (c *collector) gradleLockfile(data []byte, location string) {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	found := false
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		left, _, _ := strings.Cut(line, "=")
+		parts := strings.Split(strings.TrimSpace(left), ":")
+		if len(parts) != 3 {
+			c.issue("invalid_metadata")
+			continue
+		}
+		name := parts[0] + ":" + parts[1]
+		version := parts[2]
+		if strings.Contains(version, "${") || version == "" {
+			c.issue("unpinned_version")
+			continue
+		}
+		if !mavenName.MatchString(name) || !mavenVersion.MatchString(version) {
+			if mavenName.MatchString(name) {
+				c.issue("unpinned_version")
+			} else {
+				c.issue("invalid_metadata")
+			}
+			continue
+		}
+		found = true
+		c.add("Maven", name, version, "declared", location, "unknown")
+	}
+	if scanner.Err() != nil {
+		c.issue("invalid_metadata")
+	} else if !found {
+		c.issue("no_supported_metadata")
 	}
 }

@@ -45,7 +45,7 @@ func New(db *pgxpool.Pool, policy func(context.Context) (Settings, error), onlin
 func (s *Service) RequireSchema(ctx context.Context) error {
 	var version int
 	return s.db.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
-		WHERE version=17 AND name='0017_ubuntu_image_advisories.sql'`).Scan(&version)
+		WHERE version=31 AND name='0031_advisory_ecosystems.sql'`).Scan(&version)
 }
 
 type lease struct {

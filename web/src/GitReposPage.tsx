@@ -18,6 +18,7 @@ type GitScan = Schema['GitScan']
 type GitScanDetail = Schema['GitScanDetail']
 type GitScanSummary = Schema['GitScanSummary']
 type GitWebhookConfig = Schema['GitWebhookConfig']
+type GitWebhookResult = Schema['GitWebhookResult']
 type Agent = Schema['AgentPage']['items'][number]
 
 const scanLabels: Record<GitScan['status'], [string, string]> = {
@@ -67,6 +68,10 @@ export default function GitReposPage() {
   const [rotating, setRotating] = useState('')
   const [confirmRevoke, setConfirmRevoke] = useState('')
   const [confirmDisable, setConfirmDisable] = useState('')
+  const [editingRepository, setEditingRepository] = useState('')
+  const [webhookDeliveries, setWebhookDeliveries] = useState<
+    Record<string, Schema['GitWebhookDelivery'][]>
+  >({})
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -413,6 +418,88 @@ export default function GitReposPage() {
       await loadScans(repositoryID, { status })
     } catch (cause) {
       setError(message(cause, tr))
+    }
+  }
+
+  async function updateRepository(
+    event: FormEvent<HTMLFormElement>,
+    repository: Repository,
+  ) {
+    event.preventDefault()
+    if (session?.role !== 'admin') return
+    const fields = new FormData(event.currentTarget)
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const updated = await apiRequest<Repository>(
+        `git/repositories/${repository.id}`,
+        {
+          method: 'PUT',
+          csrf: session.csrf_token,
+          body: {
+            name: String(fields.get('name')),
+            url: String(fields.get('url')),
+            credential_id: String(fields.get('credential') ?? ''),
+            default_branch: String(fields.get('branch') ?? ''),
+            scan_interval_minutes: Number(fields.get('interval') ?? 0),
+            history_commit_limit: Number(fields.get('history_limit') ?? 100),
+            scan_retention_days: Number(fields.get('retention') ?? 0),
+          },
+        },
+      )
+      setEditingRepository('')
+      setNotice(
+        tr(
+          `Repositori ${updated.name} diperbarui.`,
+          `Repository ${updated.name} updated.`,
+        ),
+      )
+      await load()
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function loadWebhooks(repositoryID: string) {
+    setError('')
+    try {
+      const result = await apiRequest<Schema['GitWebhookDeliveryList']>(
+        `git/repositories/${repositoryID}/webhooks?limit=20`,
+      )
+      setWebhookDeliveries((current) => ({
+        ...current,
+        [repositoryID]: result.items,
+      }))
+    } catch (cause) {
+      setError(message(cause, tr))
+    }
+  }
+
+  async function retryWebhook(repositoryID: string, deliveryID: string) {
+    if (session?.role !== 'admin') return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await apiRequest<GitWebhookResult>(
+        `git/repositories/${repositoryID}/webhooks/${encodeURIComponent(deliveryID)}/retry`,
+        { method: 'POST', csrf: session.csrf_token },
+      )
+      setNotice(
+        tr(
+          `Webhook diantrikan ulang sebagai scan ${result.scan_id}.`,
+          `Webhook retried as scan ${result.scan_id}.`,
+        ),
+      )
+      await load()
+      await loadWebhooks(repositoryID)
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -1019,7 +1106,166 @@ export default function GitReposPage() {
                   >
                     {tr('Uji koneksi', 'Test connection')}
                   </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      setEditingRepository(
+                        editingRepository === repository.id
+                          ? ''
+                          : repository.id,
+                      )
+                    }
+                  >
+                    {tr('Ubah', 'Edit')}
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void loadWebhooks(repository.id)}
+                  >
+                    {tr('Log webhook', 'Webhook log')}
+                  </button>
                 </form>
+                {editingRepository === repository.id && (
+                  <form
+                    className="settings-editor"
+                    onSubmit={(event) =>
+                      void updateRepository(event, repository)
+                    }
+                  >
+                    <label>
+                      {tr('Nama repositori', 'Repository name')}
+                      <input
+                        name="name"
+                        required
+                        maxLength={128}
+                        defaultValue={repository.name}
+                        placeholder="Aplikasi utama"
+                      />
+                    </label>
+                    <label>
+                      {tr('URL HTTPS/SSH', 'HTTPS/SSH URL')}
+                      <input
+                        name="url"
+                        required
+                        maxLength={2048}
+                        defaultValue={repository.url}
+                        placeholder="https://github.com/owner/repo.git"
+                      />
+                    </label>
+                    <label>
+                      {tr('Kredensial (opsional)', 'Credential (optional)')}
+                      <select
+                        name="credential"
+                        defaultValue={repository.credential_id}
+                      >
+                        <option value="">
+                          {tr('Tanpa kredensial', 'No credential')}
+                        </option>
+                        {credentials.map((credential) => (
+                          <option key={credential.id} value={credential.id}>
+                            {credential.name} ({credential.kind})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {tr('Branch default', 'Default branch')}
+                      <input
+                        name="branch"
+                        maxLength={255}
+                        defaultValue={repository.default_branch}
+                        placeholder="main"
+                      />
+                    </label>
+                    <label>
+                      {tr(
+                        'Interval scan otomatis (menit, 0=nonaktif)',
+                        'Auto scan interval (minutes, 0=off)',
+                      )}
+                      <input
+                        name="interval"
+                        type="number"
+                        min={0}
+                        max={10080}
+                        defaultValue={repository.scan_interval_minutes}
+                        placeholder="0"
+                      />
+                    </label>
+                    <label>
+                      {tr(
+                        'Batas riwayat commit (1-100)',
+                        'Commit history limit (1-100)',
+                      )}
+                      <input
+                        name="history_limit"
+                        type="number"
+                        min={1}
+                        max={100}
+                        defaultValue={repository.history_commit_limit}
+                        placeholder="100"
+                      />
+                    </label>
+                    <label>
+                      {tr(
+                        'Retensi scan (hari, 0=global)',
+                        'Scan retention (days, 0=global)',
+                      )}
+                      <input
+                        name="retention"
+                        type="number"
+                        min={0}
+                        max={3650}
+                        defaultValue={repository.scan_retention_days}
+                        placeholder="0"
+                      />
+                    </label>
+                    <button
+                      className="button button-primary"
+                      type="submit"
+                      disabled={busy}
+                    >
+                      {tr('Simpan perubahan', 'Save changes')}
+                    </button>
+                  </form>
+                )}
+                {webhookDeliveries[repository.id] && (
+                  <div className="settings-audit">
+                    <h4>
+                      {tr(
+                        'Pengiriman webhook terbaru',
+                        'Recent webhook deliveries',
+                      )}
+                    </h4>
+                    {webhookDeliveries[repository.id].length === 0 && (
+                      <p>{tr('Belum ada pengiriman.', 'No deliveries yet.')}</p>
+                    )}
+                    {webhookDeliveries[repository.id].map((delivery) => (
+                      <p key={delivery.delivery_id}>
+                        <code>{delivery.delivery_id}</code> - {delivery.event} -{' '}
+                        {delivery.ref || '-'} - {delivery.outcome}
+                        {delivery.ref && (
+                          <button
+                            className="button button-secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void retryWebhook(
+                                repository.id,
+                                delivery.delivery_id,
+                              )
+                            }
+                          >
+                            {tr('Ulangi', 'Retry')}
+                          </button>
+                        )}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 <label>
                   {tr('Filter status scan', 'Scan status filter')}
                   <select

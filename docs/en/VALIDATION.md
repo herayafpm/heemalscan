@@ -675,3 +675,7 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - Release `v0.7.0` (commit `c77f4b6`): `Release assets` (`52690623755`), `Release gate Ubuntu 26.04` (`52690624197`), `Foundation checks` on the tag (`52690624288`) and `main` (`52690607714`) passed; local verification: 22 checksums OK, `cosign` Verified OK, attestation passed, catalog `2026.12.30` valid with engine `0.7.0`, SBOMs valid.
 - Operational note: three temporary private webhook fixture repositories (`herayafpm/heemalscan-webhook-fixture-1798608479308`, `-1798608534102`, `-1798608599662`) are archived and need deletion after authorizing the `gh` token with the `delete_repo` scope. Full real-time PR analysis remains a non-goal.
 - Release announcement: Discussions #60 (https://github.com/herayafpm/heemalscan/discussions/60).
+
+## Release 0.9.0 validation 30 December 2026
+
+- Release 0.9.0 adds the repository edit form, webhook log/retry, and Git finding triage in /temuan. The 0.8.0 Debian 13 VM validation covered HTTPS token clone (GIT_ASKPASS), SSH known_hosts UI clone, history/commit scans, the malicious repository, and GitHub/GitLab/Bitbucket webhooks plus replay. Not yet validated: live PR checks/comments, lockfile vulnerability matching, and Git remediation plans.

@@ -675,3 +675,7 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Rilis `v0.7.0` (commit `c77f4b6`): `Release assets` (`52690623755`), `Release gate Ubuntu 26.04` (`52690624197`), `Foundation checks` tag (`52690624288`) dan `main` (`52690607714`) lulus; verifikasi lokal: 22 checksum OK, `cosign` Verified OK, attestation lulus, katalog `2026.12.30` valid dengan engine `0.7.0`, SBOM valid.
 - Sisa catatan operasional: tiga repositori fixture webhook privat sementara (`herayafpm/heemalscan-webhook-fixture-1798608479308`, `-1798608534102`, `-1798608599662`) berstatus arsip dan perlu dihapus setelah token `gh` memiliki scope `delete_repo`. Analisis PR real-time penuh tetap non-tujuan.
 - Pengumuman rilis: Discussions #60 (https://github.com/herayafpm/heemalscan/discussions/60).
+
+## Validasi rilis 0.9.0 30 Desember 2026
+
+- Rilis 0.9.0 menambahkan form edit repositori, log/retry webhook, dan triase temuan Git di /temuan. Validasi VM Debian 13 0.8.0 mencakup clone HTTPS token (GIT_ASKPASS), clone SSH known_hosts UI, scan riwayat/commit, repo jahat, serta webhook GitHub/GitLab/Bitbucket + replay; log lengkap tersedia di riwayat rilis. Belum divalidasi: check/komentar PR live, pencocokan kerentanan lockfile, dan rencana perbaikan Git.

@@ -76,7 +76,7 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	viewer.call("GET", base, nil, "", 403)
 
 	webhook := notify.Input{Kind: "webhook", Name: "Tim keamanan", Enabled: true, MinSeverity: "high",
-		Events:   []string{"finding", "quarantine", "agent", "vulnerability", "license"},
+		Events:   []string{"finding", "quarantine", "agent", "vulnerability", "license", "git"},
 		Settings: notify.Settings{URL: receiver.URL + "/hook", LinkBase: "https://dash.example.test"}}
 	invalid := webhook
 	invalid.Settings.URL = "http://insecure.example.test/hook"
@@ -137,6 +137,14 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_repositories(agent_id,name,url,normalized_url)
+		VALUES ($1,'Notify git','https://example.invalid/notify.git','https://example.invalid/notify.git')`, agent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_repository_scans(repository_id,ref,status,error_code,finished_at)
+		SELECT id,'main','failed','git_clone_failed',now() FROM heemalscan.git_repositories WHERE name='Notify git'`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.notifications(user_id,dedup_key,kind) VALUES ($1,'license|7|fixture','license.expiry.7')`,
 		session.UserID); err != nil {
 		t.Fatal(err)
@@ -147,7 +155,7 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	if err := service.Collect(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if sent, err := service.Dispatch(ctx); err != nil || sent != 5 {
+	if sent, err := service.Dispatch(ctx); err != nil || sent != 6 {
 		t.Fatalf("pengiriman awal = %d, %v", sent, err)
 	}
 	mu.Lock()
@@ -165,10 +173,14 @@ func TestOutboundNotificationsOverHTTPSWithPostgres(t *testing.T) {
 	}
 	hooks = nil
 	mu.Unlock()
-	for _, event := range []string{"finding.detected", "quarantine.contained", "agent.late", "vulnerability.detected", "license.expiry.7"} {
+	for _, event := range []string{"finding.detected", "quarantine.contained", "agent.late", "vulnerability.detected", "license.expiry.7", "git.scan_failed"} {
 		if events[event] == nil {
 			t.Fatalf("peristiwa %s tidak terkirim: %v", event, events)
 		}
+	}
+	if failed := events["git.scan_failed"]; failed["link"] != "https://dash.example.test/git" ||
+		failed["details"].(map[string]any)["error_code"] != "git_clone_failed" {
+		t.Fatalf("payload kegagalan scan Git salah: %v", failed)
 	}
 	finding := events["finding.detected"]
 	details := finding["details"].(map[string]any)

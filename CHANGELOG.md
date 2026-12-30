@@ -2,6 +2,22 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.6.0] - 2026-12-30
+
+### English
+
+- Git integration stage 3: added commit-history scanning (`include_history: true`) for up to 100 commits with a `--depth=101` clone, bounded commit/tree/blob processing, content-addressed blob cache keyed by blob SHA and extension, per-commit findings with persisted timeline order, partial/failed coverage reporting, and a per-commit timeline in `/git`.
+- Added branch/tag/commit SHA ref support (commit refs are fetched with bounded depth and checked out detached) and migration `0024_git_operations.sql`.
+- Git integration stage 4: `GET /api/v1/git/summary` metrics, `git` outbound-notification event for failed/partial scans (with UI label), retention of terminal Git scan history using `storage.scan_detail_retention_days`, and HMAC-signed incoming PR/push webhooks (`POST/GET/DELETE` management, secret shown once, active-scan deduplication).
+- Added local integration tests for HTTPS and SSH clones (in-process Git HTTP/SSH servers), commit SHA cloning, a synthetic malicious repository (hooks, `file://` submodule, escaping symlink, `.git`), tree/history parser limits, webhook HMAC/dedup and HTTP agent mTLS scan claim/result endpoints; the full worker history test runs in the Linux security suite. Full packaged-VM validation for these Git scenarios remains to be run.
+
+### Bahasa Indonesia
+
+- Integrasi Git tahap 3: menambahkan pemindaian riwayat commit (`include_history: true`) hingga 100 commit dengan clone `--depth=101`, pemrosesan commit/pohon/blob yang dibatasi, cache blob content-addressed berdasarkan SHA blob dan ekstensi, temuan per commit dengan urutan timeline tersimpan, status cakupan parsial/gagal, dan timeline per commit di `/git`.
+- Menambahkan dukungan ref branch/tag/commit SHA (ref commit diambil dengan kedalaman terbatas lalu checkout detached) dan migrasi `0024_git_operations.sql`.
+- Integrasi Git tahap 4: metrik `GET /api/v1/git/summary`, peristiwa notifikasi keluar `git` untuk scan gagal/parsial (dengan label UI), retensi riwayat scan Git terminal memakai `storage.scan_detail_retention_days`, dan webhook PR/push masuk bertanda tangan HMAC (manajemen `POST/GET/DELETE`, secret ditampilkan sekali, dedup scan aktif).
+- Menambahkan uji integrasi lokal untuk clone HTTPS dan SSH (server Git HTTP/SSH dalam proses), clone commit SHA, repositori jahat sintetis (hook, submodule `file://`, symlink keluar root, `.git`), batas parser pohon/riwayat, HMAC/dedup webhook, dan endpoint agent mTLS klaim/hasil scan; uji riwayat dengan worker penuh berjalan di suite keamanan Linux. Validasi VM paket penuh untuk skenario Git ini masih perlu dijalankan.
+
 ## [0.5.0] - 2026-12-30
 
 ### English

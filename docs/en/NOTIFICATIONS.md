@@ -6,7 +6,7 @@ The central server can send alerts to an HTTPS webhook or email (SMTP) without a
 
 ## Setup
 
-1. Apply migration `0019_outbound_notifications.sql`. The central server refuses to start if the migration has not been applied.
+1. Apply migration `0019_outbound_notifications.sql` (and `0024_git_operations.sql` for the `git` event). The central server refuses to start if the migration has not been applied.
 2. Sign in as administrator and open **Notifications** (`/notifikasi`).
 3. Select **Add channel**, fill in the type, name, events, and minimum severity, then save.
 4. For webhooks, copy the signing key that appears once after the channel is created. If lost, select **Create new key**; the old key immediately becomes invalid.
@@ -24,6 +24,7 @@ Channel secrets (webhook HMAC key and SMTP password) are encrypted with AES-GCM 
 | Vulnerability | `vulnerability.detected` | Highest in the group | New vulnerabilities are summarized per target per hour. |
 | Remediation plan | `remediation.*` | medium or high | Deadline passed, risk acceptance ended or changed. |
 | License | `license.expiry.30`, `.7`, `.1` | high or critical | License expiry reminders. |
+| Git repository scan | `git.scan_failed` | high | Failed or partial Git repository scans; one message per scan with repository name, status, error code, and ref. |
 
 The channel minimum severity only filters agent findings and vulnerabilities. Events are sent only if they occurred after the channel was created and within the last 24 hours, so enabling a channel does not resend old history.
 

@@ -18,7 +18,7 @@ export async function apiRequest<T>(
     body?: object
     csrf?: string
     idempotency?: string
-    method?: 'POST' | 'PUT'
+    method?: 'POST' | 'PUT' | 'DELETE'
     signal?: AbortSignal
   } = {},
 ): Promise<T> {

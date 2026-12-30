@@ -3,6 +3,11 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -122,16 +127,61 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 	if scan.Status != "queued" || scan.Ref != "main" {
 		t.Fatalf("created scan = %+v", scan)
 	}
-	admin.call("POST", "/api/v1/git/repositories/"+public.ID+"/scans",
-		map[string]any{"include_history": true}, csrf, 400)
+	historyScan := valueOf[gitrepos.Scan](t, admin.call("POST", "/api/v1/git/repositories/"+public.ID+"/scans",
+		map[string]any{"include_history": true}, csrf, 202))
+	if !historyScan.IncludeHistory {
+		t.Fatalf("history scan = %+v", historyScan)
+	}
 	scans := valueOf[gitrepos.ScanList](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/scans", nil, "", 200))
-	if len(scans.Items) != 1 || scans.Items[0].ID != scan.ID {
+	if len(scans.Items) != 2 || scans.Items[0].ID != historyScan.ID || scans.Items[1].ID != scan.ID {
 		t.Fatalf("scan list = %+v", scans)
 	}
 	detail := valueOf[gitrepos.ScanDetail](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/scans/"+scan.ID, nil, "", 200))
 	if detail.ID != scan.ID || len(detail.Findings) != 0 {
 		t.Fatalf("scan detail = %+v", detail)
 	}
+	summary := valueOf[gitrepos.ScanSummary](t, admin.call("GET", "/api/v1/git/summary", nil, "", 200))
+	if summary.Queued != 2 || summary.Completed != 0 {
+		t.Fatalf("scan summary = %+v", summary)
+	}
+	webhook := valueOf[gitrepos.WebhookConfig](t, admin.call("POST", "/api/v1/git/repositories/"+public.ID+"/webhook", nil, csrf, 200))
+	if !webhook.Enabled || webhook.Secret == "" || webhook.Path == "" {
+		t.Fatalf("webhook config = %+v", webhook)
+	}
+	hookBody := []byte(`{"ref":"refs/heads/feature/pr"}`)
+	sendHook := func(signature string, status int) string {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, backend.URL+webhook.Path, bytes.NewReader(hookBody))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-HeemalScan-Signature", signature)
+		resp, err := admin.client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != status {
+			t.Fatalf("webhook status = %d (%s), want %d", resp.StatusCode, data, status)
+		}
+		return string(data)
+	}
+	mac := hmac.New(sha256.New, []byte(webhook.Secret))
+	mac.Write(hookBody)
+	signature := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	sendHook("sha256="+strings.Repeat("0", 64), 401)
+	hookResult := valueOf[gitrepos.WebhookResult](t, apiResult{body: []byte(sendHook(signature, 202))})
+	if !hookResult.Queued || hookResult.Ref != "feature/pr" {
+		t.Fatalf("webhook result = %+v", hookResult)
+	}
+	scans = valueOf[gitrepos.ScanList](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/scans", nil, "", 200))
+	if len(scans.Items) != 3 {
+		t.Fatalf("scan list after webhook = %+v", scans)
+	}
+	admin.call("DELETE", "/api/v1/git/repositories/"+public.ID+"/webhook", nil, csrf, 204)
+	sendHook(signature, 404)
 	got := valueOf[gitrepos.Repository](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID, nil, "", 200))
 	if got.ID != public.ID || got.CredentialID != "" {
 		t.Fatalf("get repository = %+v", got)

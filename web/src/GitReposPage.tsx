@@ -16,6 +16,8 @@ type Credential = Schema['GitCredential']
 type Repository = Schema['GitRepository']
 type GitScan = Schema['GitScan']
 type GitScanDetail = Schema['GitScanDetail']
+type GitScanSummary = Schema['GitScanSummary']
+type GitWebhookConfig = Schema['GitWebhookConfig']
 type Agent = Schema['AgentPage']['items'][number]
 
 const scanLabels: Record<GitScan['status'], [string, string]> = {
@@ -46,6 +48,12 @@ export default function GitReposPage() {
   const [scanDetails, setScanDetails] = useState<Record<string, GitScanDetail>>(
     {},
   )
+  const [summary, setSummary] = useState<GitScanSummary>()
+  const [webhookSecret, setWebhookSecret] = useState<{
+    repositoryID: string
+    path: string
+    secret: string
+  }>()
   const [allowlistAgent, setAllowlistAgent] = useState('')
   const [allowlist, setAllowlist] = useState('')
   const [rotating, setRotating] = useState('')
@@ -59,14 +67,19 @@ export default function GitReposPage() {
   >(window.location.protocol === 'https:' ? 'loading' : 'inactive')
 
   async function load(signal?: AbortSignal) {
-    const [credentialPage, repositoryPage, agentPage] = await Promise.all([
-      apiRequest<Schema['GitCredentialList']>('git/credentials', { signal }),
-      apiRequest<Schema['GitRepositoryList']>('git/repositories', { signal }),
-      apiRequest<Schema['AgentPage']>('agents?limit=100', { signal }),
-    ])
+    const [credentialPage, repositoryPage, agentPage, summaryResult] =
+      await Promise.all([
+        apiRequest<Schema['GitCredentialList']>('git/credentials', { signal }),
+        apiRequest<Schema['GitRepositoryList']>('git/repositories', {
+          signal,
+        }),
+        apiRequest<Schema['AgentPage']>('agents?limit=100', { signal }),
+        apiRequest<GitScanSummary>('git/summary', { signal }),
+      ])
     setCredentials(credentialPage.items)
     setRepositories(repositoryPage.items)
     setAgents(agentPage.items.filter((agent) => !agent.revoked_at))
+    setSummary(summaryResult)
     const entries = await Promise.all(
       repositoryPage.items.map(async (repository) => {
         const page = await apiRequest<Schema['GitScanList']>(
@@ -213,8 +226,8 @@ export default function GitReposPage() {
       })
       setNotice(
         tr(
-          `Repositori ${repository.name} terdaftar. Clone dan pemindaian belum tersedia pada tahap ini.`,
-          `Repository ${repository.name} registered. Clone and scan are not available in this stage.`,
+          `Repositori ${repository.name} terdaftar dan siap dipindai.`,
+          `Repository ${repository.name} registered and ready to scan.`,
         ),
       )
       form.reset()
@@ -237,6 +250,7 @@ export default function GitReposPage() {
     setError('')
     setNotice('')
     try {
+      const includeHistory = fields.get('include_history') === 'on'
       const scan = await apiRequest<GitScan>(
         `git/repositories/${repository.id}/scans`,
         {
@@ -244,15 +258,20 @@ export default function GitReposPage() {
           csrf: session.csrf_token,
           body: {
             ref: String(fields.get('ref') ?? ''),
-            include_history: false,
+            include_history: includeHistory,
           },
         },
       )
       setNotice(
-        tr(
-          `Scan ${scan.id} diantrikan. Agent akan melakukan clone terisolasi dan memindai pohon terkini.`,
-          `Scan ${scan.id} queued. The agent will clone in isolation and scan the current tree.`,
-        ),
+        includeHistory
+          ? tr(
+              `Scan riwayat ${scan.id} diantrikan (maksimal 100 commit). Agent akan clone terisolasi dan memindai blob unik per commit.`,
+              `History scan ${scan.id} queued (up to 100 commits). The agent will clone in isolation and scan unique blobs per commit.`,
+            )
+          : tr(
+              `Scan ${scan.id} diantrikan. Agent akan melakukan clone terisolasi dan memindai pohon terkini.`,
+              `Scan ${scan.id} queued. The agent will clone in isolation and scan the current tree.`,
+            ),
       )
       await load()
     } catch (cause) {
@@ -341,13 +360,63 @@ export default function GitReposPage() {
     }
   }
 
+  async function enableWebhook(repository: Repository) {
+    if (session?.role !== 'admin') return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setWebhookSecret(undefined)
+    try {
+      const result = await apiRequest<GitWebhookConfig>(
+        `git/repositories/${repository.id}/webhook`,
+        { method: 'POST', csrf: session.csrf_token },
+      )
+      setWebhookSecret({
+        repositoryID: repository.id,
+        path: result.path ?? '',
+        secret: result.secret ?? '',
+      })
+      setNotice(
+        tr(
+          'Webhook PR diaktifkan. Simpan secret sekarang; secret tidak ditampilkan lagi.',
+          'PR webhook enabled. Save the secret now; it is not shown again.',
+        ),
+      )
+      await load()
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function disableWebhook(repository: Repository) {
+    if (session?.role !== 'admin') return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setWebhookSecret(undefined)
+    try {
+      await apiRequest<void>(`git/repositories/${repository.id}/webhook`, {
+        method: 'DELETE',
+        csrf: session.csrf_token,
+      })
+      setNotice(tr('Webhook PR dinonaktifkan.', 'PR webhook disabled.'))
+      await load()
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <AdminLayout page="git">
       <h1>{tr('Repositori Git', 'Git repositories')}</h1>
       <p className="settings-description">
         {tr(
-          'Tahap ini menyimpan kredensial terenkripsi, metadata repositori, dan allowlist host agent. Clone, pemindaian riwayat commit, dan eksekusi kode belum diaktifkan.',
-          'This stage stores encrypted credentials, repository metadata, and the agent host allowlist. Clone, commit-history scanning, and code execution are not enabled yet.',
+          'Agent melakukan clone terisolasi lalu memindai pohon terkini atau hingga 100 commit riwayat melalui worker sandbox. Kode repositori, hook, submodule, LFS, dan symlink tidak dieksekusi.',
+          'The agent clones in isolation and scans the current tree or up to 100 commits of history through the worker sandbox. Repository code, hooks, submodules, LFS, and symlinks are never executed.',
         )}
       </p>
       {access === 'loading' && (
@@ -386,6 +455,30 @@ export default function GitReposPage() {
         <p role="status" className="settings-notice">
           {notice}
         </p>
+      )}
+      {webhookSecret && (
+        <section className="settings-card" role="status">
+          <h2>{tr('Secret webhook PR', 'PR webhook secret')}</h2>
+          <p className="settings-description">
+            {tr(
+              'Kirim event push atau pull_request GitHub ke URL berikut dengan header X-HeemalScan-Signature: sha256=<HMAC-SHA256(body, secret)>. Secret hanya ditampilkan sekali.',
+              'Send GitHub push or pull_request events to the URL below with header X-HeemalScan-Signature: sha256=<HMAC-SHA256(body, secret)>. The secret is shown only once.',
+            )}
+          </p>
+          <p>
+            <code>{`${window.location.origin}${webhookSecret.path}`}</code>
+          </p>
+          <p>
+            <code>{webhookSecret.secret}</code>
+          </p>
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={() => setWebhookSecret(undefined)}
+          >
+            {tr('Sudah disimpan', 'Saved')}
+          </button>
+        </section>
       )}
       {access === 'ready' && session?.role === 'admin' && (
         <>
@@ -561,6 +654,18 @@ export default function GitReposPage() {
 
           <section className="settings-card">
             <h2>{tr('Repositori terdaftar', 'Registered repositories')}</h2>
+            {summary && (
+              <p className="settings-description">
+                {tr('Ringkasan scan', 'Scan summary')}: {summary.queued}{' '}
+                {tr('menunggu', 'queued')} · {summary.running}{' '}
+                {tr('berjalan', 'running')} · {summary.completed}{' '}
+                {tr('selesai', 'completed')} · {summary.partial}{' '}
+                {tr('parsial', 'partial')} · {summary.failed}{' '}
+                {tr('gagal', 'failed')} · {summary.findings}{' '}
+                {tr('temuan', 'findings')} · {summary.failed_last_24h}{' '}
+                {tr('gagal/parsial 24 jam', 'failed/partial in 24h')}
+              </p>
+            )}
             {agents.length ? (
               <form
                 className="settings-editor"
@@ -673,12 +778,19 @@ export default function GitReposPage() {
                       placeholder={tr('contoh: main', 'e.g. main')}
                     />
                   </label>
+                  <label>
+                    <input name="include_history" type="checkbox" />{' '}
+                    {tr(
+                      'Pindai riwayat commit (maks. 100 commit)',
+                      'Scan commit history (up to 100 commits)',
+                    )}
+                  </label>
                   <button
                     className="button button-secondary"
                     type="submit"
                     disabled={busy}
                   >
-                    {tr('Pindai pohon terkini', 'Scan current tree')}
+                    {tr('Mulai scan', 'Start scan')}
                   </button>
                 </form>
                 {scans[repository.id]?.length ? (
@@ -690,10 +802,16 @@ export default function GitReposPage() {
                           <code>
                             {scan.ref || repository.default_branch || 'default'}
                           </code>
+                          {` · ${
+                            scan.include_history
+                              ? tr('riwayat', 'history')
+                              : tr('pohon terkini', 'current tree')
+                          }`}
                           {scan.resolved_commit &&
                             ` · ${scan.resolved_commit.slice(0, 12)}`}
                           {` · ${scan.files_processed} ${tr('file', 'files')}`}
                           {` · ${scan.findings_count} ${tr('temuan', 'findings')}`}
+                          {scan.coverage && ` · ${scan.coverage}`}
                           {scan.error_code && ` · ${scan.error_code}`}
                         </p>
                         {(scan.status === 'completed' ||
@@ -711,21 +829,50 @@ export default function GitReposPage() {
                           )}
                         {scanDetails[scan.id] && (
                           <div>
-                            {scanDetails[scan.id].findings.map(
-                              (finding, index) => (
-                                <p
-                                  key={`${finding.path}-${finding.rule_id}-${finding.line}-${index}`}
-                                >
-                                  <code>{finding.path}</code>
-                                  {finding.line > 0 &&
-                                    `:${finding.line}`} — {finding.rule_id} (
-                                  {finding.severity}/{finding.confidence}){' '}
-                                  <code>
-                                    {finding.blob_sha256.slice(0, 12)}
-                                  </code>
-                                </p>
-                              ),
-                            )}
+                            {(() => {
+                              const grouped = new Map<
+                                string,
+                                GitScanDetail['findings']
+                              >()
+                              for (const finding of scanDetails[scan.id]
+                                .findings) {
+                                const key =
+                                  finding.commit_sha ||
+                                  scan.resolved_commit ||
+                                  ''
+                                const list = grouped.get(key) ?? []
+                                list.push(finding)
+                                grouped.set(key, list)
+                              }
+                              return [...grouped.entries()].map(
+                                ([commit, findings]) => (
+                                  <div key={commit || 'current'}>
+                                    <p>
+                                      <strong>
+                                        {tr('Commit', 'Commit')}{' '}
+                                        <code>
+                                          {commit.slice(0, 12) || 'HEAD'}
+                                        </code>
+                                      </strong>
+                                    </p>
+                                    {findings.map((finding, index) => (
+                                      <p
+                                        key={`${commit}-${finding.path}-${finding.rule_id}-${finding.line}-${index}`}
+                                      >
+                                        <code>{finding.path}</code>
+                                        {finding.line > 0 &&
+                                          `:${finding.line}`}{' '}
+                                        - {finding.rule_id} ({finding.severity}/
+                                        {finding.confidence}){' '}
+                                        <code>
+                                          {finding.blob_sha256.slice(0, 12)}
+                                        </code>
+                                      </p>
+                                    ))}
+                                  </div>
+                                ),
+                              )
+                            })()}
                           </div>
                         )}
                       </div>
@@ -739,6 +886,39 @@ export default function GitReposPage() {
                     )}
                   </p>
                 )}
+                <p>
+                  {repository.webhook_enabled
+                    ? tr(
+                        `Webhook PR aktif di ${window.location.origin}/api/v1/git/webhooks/${repository.id}`,
+                        `PR webhook active at ${window.location.origin}/api/v1/git/webhooks/${repository.id}`,
+                      )
+                    : tr(
+                        'Webhook PR belum aktif.',
+                        'PR webhook is not enabled.',
+                      )}
+                </p>
+                <div className="settings-actions">
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void enableWebhook(repository)}
+                  >
+                    {repository.webhook_enabled
+                      ? tr('Buat ulang kunci webhook', 'Rotate webhook key')
+                      : tr('Aktifkan webhook PR', 'Enable PR webhook')}
+                  </button>
+                  {repository.webhook_enabled && (
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void disableWebhook(repository)}
+                    >
+                      {tr('Nonaktifkan webhook', 'Disable webhook')}
+                    </button>
+                  )}
+                </div>
                 {confirmDisable === repository.id ? (
                   <div className="settings-actions">
                     <button

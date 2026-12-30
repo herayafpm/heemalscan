@@ -788,7 +788,7 @@ export interface paths {
         /** Daftar scan repositori Git */
         get: operations["listGitScans"];
         put?: never;
-        /** Antrikan scan pohon terkini repositori Git */
+        /** Antrikan scan pohon terkini atau riwayat commit repositori Git */
         post: operations["createGitScan"];
         delete?: never;
         options?: never;
@@ -807,6 +807,58 @@ export interface paths {
         get: operations["getGitScan"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aktifkan atau rotasi kunci webhook PR repositori Git */
+        post: operations["enableGitWebhook"];
+        /** Nonaktifkan webhook PR repositori Git */
+        delete: operations["disableGitWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ringkasan metrik scan repositori Git */
+        get: operations["getGitScanSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Terima webhook push atau pull_request bertanda tangan HMAC */
+        post: operations["receiveGitWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1763,6 +1815,7 @@ export interface components {
             name: string;
             updated_at: components["schemas"]["DateTime"];
             url: string;
+            webhook_enabled: boolean;
         };
         GitRepositoryCreate: {
             agent_id: components["schemas"]["Id"];
@@ -1844,6 +1897,29 @@ export interface components {
         };
         /** @enum {string} */
         GitScanStatus: "queued" | "running" | "completed" | "partial" | "failed" | "canceled";
+        GitScanSummary: {
+            canceled: number;
+            completed: number;
+            failed: number;
+            failed_last_24h: number;
+            findings: number;
+            partial: number;
+            queued: number;
+            running: number;
+        };
+        GitWebhookConfig: {
+            enabled: boolean;
+            path?: string;
+            repository_id: components["schemas"]["Id"];
+            secret?: string;
+        };
+        GitWebhookResult: {
+            duplicate: boolean;
+            ignored: boolean;
+            queued: boolean;
+            ref?: string;
+            scan_id?: components["schemas"]["Id"];
+        };
         Heartbeat: {
             capabilities?: string[];
             /** @enum {string} */
@@ -4370,6 +4446,124 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    enableGitWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitWebhookConfig"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    disableGitWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil tanpa isi respons. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getGitScanSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScanSummary"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    receiveGitWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Webhook diterima. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitWebhookResult"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            413: components["responses"]["Error413"];
+            429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
     };

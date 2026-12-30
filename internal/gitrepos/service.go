@@ -30,6 +30,7 @@ import (
 var (
 	ErrInvalid            = errors.New("invalid git input")
 	ErrForbidden          = errors.New("git access denied")
+	ErrUnauthorized       = errors.New("git webhook signature invalid")
 	ErrNotFound           = errors.New("git resource not found")
 	ErrConflict           = errors.New("git state conflict")
 	ErrHostNotAllowed     = errors.New("git host requires allowlist")
@@ -77,15 +78,16 @@ type RotateCredentialRequest struct {
 }
 
 type Repository struct {
-	ID            string     `json:"id"`
-	AgentID       string     `json:"agent_id"`
-	Name          string     `json:"name"`
-	URL           string     `json:"url"`
-	DefaultBranch string     `json:"default_branch"`
-	CredentialID  string     `json:"credential_id"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
-	DisabledAt    *time.Time `json:"disabled_at,omitempty"`
+	ID             string     `json:"id"`
+	AgentID        string     `json:"agent_id"`
+	Name           string     `json:"name"`
+	URL            string     `json:"url"`
+	DefaultBranch  string     `json:"default_branch"`
+	CredentialID   string     `json:"credential_id"`
+	WebhookEnabled bool       `json:"webhook_enabled"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+	DisabledAt     *time.Time `json:"disabled_at,omitempty"`
 }
 
 type CreateRepositoryRequest struct {
@@ -142,7 +144,7 @@ func New(db *pgxpool.Pool, installationKey []byte) (*Service, error) {
 func (s *Service) RequireSchema(ctx context.Context) error {
 	var version int
 	return s.db.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
-		WHERE version=23 AND name='0023_git_scans.sql'`).Scan(&version)
+		WHERE version=24 AND name='0024_git_operations.sql'`).Scan(&version)
 }
 
 func activeAdmin(ctx context.Context, tx pgx.Tx, actor auth.Principal) error {
@@ -407,7 +409,7 @@ func scanRepository(row pgx.Row) (Repository, error) {
 	var item Repository
 	var disabled *time.Time
 	err := row.Scan(&item.ID, &item.AgentID, &item.Name, &item.URL, &item.DefaultBranch,
-		&item.CredentialID, &item.CreatedAt, &item.UpdatedAt, &disabled)
+		&item.CredentialID, &item.WebhookEnabled, &item.CreatedAt, &item.UpdatedAt, &disabled)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Repository{}, ErrNotFound
 	}
@@ -633,7 +635,7 @@ func (s *Service) CreateRepository(ctx context.Context, actor auth.Principal, re
 		result, err = scanRepository(tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repositories
 			(agent_id,name,url,normalized_url,credential_id,default_branch,created_by)
 			VALUES($1,$2,$3,$4,$5,$6,$7)
-			RETURNING id::text,agent_id::text,name,url,default_branch,COALESCE(credential_id::text,''),created_at,updated_at,disabled_at`,
+			RETURNING id::text,agent_id::text,name,url,default_branch,COALESCE(credential_id::text,''),webhook_enabled,created_at,updated_at,disabled_at`,
 			request.AgentID, name, request.URL, parsed.NormalizedURL, credentialID, branch, actor.UserID))
 		var postgres *pgconn.PgError
 		if errors.As(err, &postgres) && postgres.Code == "23505" {
@@ -655,7 +657,7 @@ func (s *Service) ListRepositories(ctx context.Context, actor auth.Principal) (R
 		return RepositoryList{}, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT id::text,agent_id::text,name,url,default_branch,COALESCE(credential_id::text,''),
-		created_at,updated_at,disabled_at FROM heemalscan.git_repositories
+		webhook_enabled,created_at,updated_at,disabled_at FROM heemalscan.git_repositories
 		WHERE disabled_at IS NULL ORDER BY created_at DESC, id`)
 	if err != nil {
 		return RepositoryList{}, err
@@ -680,7 +682,7 @@ func (s *Service) GetRepository(ctx context.Context, actor auth.Principal, id st
 		return Repository{}, ErrInvalid
 	}
 	return scanRepository(s.db.QueryRow(ctx, `SELECT id::text,agent_id::text,name,url,default_branch,
-		COALESCE(credential_id::text,''),created_at,updated_at,disabled_at
+		COALESCE(credential_id::text,''),webhook_enabled,created_at,updated_at,disabled_at
 		FROM heemalscan.git_repositories WHERE id=$1`, id))
 }
 

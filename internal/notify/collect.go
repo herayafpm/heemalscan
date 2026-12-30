@@ -45,6 +45,19 @@ var collectors = []string{
 	WHERE q.status='quarantined' AND q.created_at>statement_timestamp()-interval '24 hours'
 	ON CONFLICT (channel_id,event_key) DO NOTHING`,
 
+	// Scan repositori Git yang gagal atau parsial, satu peristiwa per scan.
+	`INSERT INTO heemalscan.notification_deliveries(channel_id,event_key,event,severity,payload)
+	SELECT c.id,'git|'||s.id,'git.scan_failed','high',
+		jsonb_build_object('title','Scan Git '||s.status||' untuk repositori '||r.name,'occurred_at',s.finished_at,
+			'link_path','/git','details',jsonb_build_object('repository_id',r.id::text,'repository',r.name,
+				'status',s.status,'error_code',COALESCE(s.error_code,''),'ref',s.ref))
+	FROM heemalscan.git_repository_scans s
+	JOIN heemalscan.git_repositories r ON r.id=s.repository_id
+	JOIN heemalscan.notification_channels c ON c.enabled AND 'git'=ANY(c.events) AND s.finished_at>c.created_at
+	WHERE s.status IN ('failed','partial') AND s.finished_at IS NOT NULL
+		AND s.finished_at>statement_timestamp()-interval '24 hours'
+	ON CONFLICT (channel_id,event_key) DO NOTHING`,
+
 	// Agent yang melewati batas heartbeat, memakai ambang yang sama dengan halaman Server & agent.
 	`INSERT INTO heemalscan.notification_deliveries(channel_id,event_key,event,severity,payload)
 	SELECT c.id,'agent|'||a.id||'|'||a.last_heartbeat_at,'agent.late','high',

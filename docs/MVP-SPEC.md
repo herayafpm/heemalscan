@@ -12,7 +12,7 @@ MVP mencakup Ubuntu Server 26.04 LTS amd64. Satu instalasi melayani satu organis
 
 | Termasuk MVP | Tahap lanjutan |
 | --- | --- |
-| File/folder, upload untuk pemeriksaan lewat dashboard, dan direktori proyek | Koneksi repository Git dan pemindaian riwayat commit |
+| File/folder, upload untuk pemeriksaan lewat dashboard, dan direktori proyek | (Di luar gate MVP; integrasi repository Git tahap 1-4 tersedia terpisah) |
 | Signature, hash, aturan pola, deteksi secret, indikator obfuscation | Analisis aliran data lintas fungsi/file yang mendalam |
 | Deteksi dasar PHP, JS/TS, Python, dan aturan lintas bahasa | Analisis semantik khusus bahasa tambahan |
 | Inventaris dependency dan runtime untuk ekosistem yang didukung | Audit menyeluruh paket OS, konfigurasi VPS, layanan, dan kernel |

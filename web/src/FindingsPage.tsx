@@ -11,6 +11,7 @@ type Page = components['schemas']['ScanObservationPage']
 type Item = components['schemas']['ScanObservation']
 type Finding = components['schemas']['ObservationFinding']
 type GitFinding = components['schemas']['GitFinding']
+type GitFindingOccurrence = components['schemas']['GitFindingOccurrence']
 
 const coverage: Record<Item['coverage'], readonly [string, string]> = {
   complete: ['Pemeriksaan tercakup', 'Full coverage'],
@@ -95,6 +96,9 @@ export default function FindingsPage() {
   const [gitTotal, setGitTotal] = useState(0)
   const [gitStatus, setGitStatus] = useState('')
   const [gitSeverity, setGitSeverity] = useState('')
+  const [gitOccurrences, setGitOccurrences] = useState<
+    Record<string, GitFindingOccurrence[]>
+  >({})
   const [csrf, setCsrf] = useState('')
   const secure = window.location.protocol === 'https:'
 
@@ -176,6 +180,35 @@ export default function FindingsPage() {
         cause instanceof AuthRequestError
           ? cause.message
           : tr('Temuan Git gagal dimuat.', 'Failed to load Git findings.'),
+      )
+    }
+  }
+
+  async function toggleOccurrences(findingID: string) {
+    if (gitOccurrences[findingID]) {
+      setGitOccurrences((current) => {
+        const next = { ...current }
+        delete next[findingID]
+        return next
+      })
+      return
+    }
+    try {
+      const result = await apiRequest<
+        components['schemas']['GitFindingOccurrenceList']
+      >(`git/findings/${findingID}/occurrences?limit=20`)
+      setGitOccurrences((current) => ({
+        ...current,
+        [findingID]: result.items,
+      }))
+    } catch (cause) {
+      setError(
+        cause instanceof AuthRequestError
+          ? cause.message
+          : tr(
+              'Riwayat occurrence gagal dimuat.',
+              'Failed to load occurrence history.',
+            ),
       )
     }
   }
@@ -364,6 +397,41 @@ export default function FindingsPage() {
                     {tr('Rencana', 'Plan')}: {finding.plan.status}
                     {finding.plan.owner && ` · ${finding.plan.owner}`}
                   </p>
+                )}{' '}
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => void toggleOccurrences(finding.id)}
+                >
+                  {gitOccurrences[finding.id]
+                    ? tr('Sembunyikan occurrence', 'Hide occurrences')
+                    : tr('Lihat occurrence', 'View occurrences')}
+                </button>
+                {gitOccurrences[finding.id] && (
+                  <ul className="settings-values">
+                    {gitOccurrences[finding.id].length === 0 && (
+                      <li>
+                        {tr('Belum ada occurrence.', 'No occurrences yet.')}
+                      </li>
+                    )}
+                    {gitOccurrences[finding.id].map((occurrence) => (
+                      <li key={occurrence.id}>
+                        <code>
+                          {occurrence.scan_ref || occurrence.scan_status}
+                        </code>{' '}
+                        ·{' '}
+                        <code>
+                          {occurrence.commit_sha
+                            ? occurrence.commit_sha.slice(0, 12)
+                            : occurrence.scan_status}
+                        </code>{' '}
+                        · {occurrence.path}
+                        {occurrence.line > 0
+                          ? `:${occurrence.line}`
+                          : ''} · {formatDate(occurrence.occurred_at)}
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </article>
             ))}

@@ -264,6 +264,21 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 	if plan.Status != "planned" || plan.Version != 1 || plan.OwnerID != session.UserID {
 		t.Fatalf("Git plan = %+v", plan)
 	}
+	grants := valueOf[gitrepos.GitGrantList](t, admin.call("GET",
+		"/api/v1/git/repositories/"+public.ID+"/grants", nil, "", 200))
+	if len(grants.Items) != 0 {
+		t.Fatalf("Git grants = %+v", grants)
+	}
+	grants = valueOf[gitrepos.GitGrantList](t, admin.call("PUT",
+		"/api/v1/git/repositories/"+public.ID+"/grants", map[string]any{"items": []any{}}, csrf, 200))
+	if len(grants.Items) != 0 {
+		t.Fatalf("updated Git grants = %+v", grants)
+	}
+	occurrences := valueOf[gitrepos.GitFindingOccurrenceList](t, admin.call("GET",
+		"/api/v1/git/findings/"+finding.ID+"/occurrences?limit=10", nil, "", 200))
+	if occurrences.Total < 1 || len(occurrences.Items) != 1 || occurrences.Items[0].Path != "fixture.php" {
+		t.Fatalf("Git finding occurrences = %+v", occurrences)
+	}
 	notices := valueOf[struct {
 		Items []gitrepos.GitPlanNotice `json:"items"`
 	}](t, admin.call("GET", "/api/v1/git/notifications?limit=10", nil, "", 200))

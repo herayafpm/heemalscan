@@ -125,7 +125,7 @@ func (s *Service) UpdateRepository(ctx context.Context, actor auth.Principal, id
 		return Repository{}, ErrInvalid
 	}
 	branch, ok := normalizeBranch(request.DefaultBranch)
-	if !ok {
+	if !ok || !validPRProvider(request.PRProvider) {
 		return Repository{}, ErrInvalid
 	}
 	if request.CredentialID != "" && !agentlink.IDPattern.MatchString(request.CredentialID) {
@@ -184,14 +184,18 @@ func (s *Service) UpdateRepository(ctx context.Context, actor auth.Principal, id
 		if request.CredentialID != "" {
 			credentialID = request.CredentialID
 		}
+		provider := request.PRProvider
+		if provider == "" {
+			provider = "auto"
+		}
 		result, err = scanRepository(tx.QueryRow(ctx, `UPDATE heemalscan.git_repositories
-			SET name=$2,url=$3,normalized_url=$4,credential_id=$5,default_branch=$6,
-			    scan_interval_minutes=$7,history_commit_limit=$8,scan_retention_days=$9,
+			SET name=$2,url=$3,normalized_url=$4,credential_id=$5,default_branch=$6,pr_provider=$7,
+			    scan_interval_minutes=$8,history_commit_limit=$9,scan_retention_days=$10,
 			    updated_at=clock_timestamp()
 			WHERE id=$1 AND disabled_at IS NULL
 			RETURNING id::text,agent_id::text,name,url,default_branch,COALESCE(credential_id::text,''),
-				webhook_enabled,scan_interval_minutes,history_commit_limit,scan_retention_days,created_at,updated_at,disabled_at`,
-			id, name, request.URL, parsed.NormalizedURL, credentialID, branch,
+				pr_provider,webhook_enabled,scan_interval_minutes,history_commit_limit,scan_retention_days,created_at,updated_at,disabled_at`,
+			id, name, request.URL, parsed.NormalizedURL, credentialID, branch, provider,
 			request.ScanIntervalMin, request.HistoryCommitLimit, request.ScanRetentionDays))
 		var postgres *pgconn.PgError
 		if errors.As(err, &postgres) && postgres.Code == "23505" {
@@ -440,8 +444,8 @@ func scanGitFinding(row pgx.Row) (GitFinding, error) {
 }
 
 func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, findingID string, input GitPlanInput, version int, correlation string) (GitPlan, error) {
-	if err := requireAdmin(actor); err != nil {
-		return GitPlan{}, err
+	if actor.Role != auth.Admin && actor.Role != auth.Operator {
+		return GitPlan{}, ErrForbidden
 	}
 	input.Reason = strings.TrimSpace(input.Reason)
 	if !agentlink.IDPattern.MatchString(findingID) || version < 0 || len(input.Reason) > 2048 {
@@ -468,20 +472,17 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 	}
 	var result GitPlan
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := activeAdmin(ctx, tx, actor); err != nil {
+		repoID, err := gitFindingRepository(ctx, tx, findingID)
+		if err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM heemalscan.git_repository_findings WHERE id=$1)`, findingID).Scan(&exists); err != nil {
+		if err := authorizeGitRepo(ctx, tx, actor, repoID, true); err != nil {
 			return err
-		}
-		if !exists {
-			return ErrNotFound
 		}
 		var current int
 		var currentStatus string
 		var oldDue, oldRisk, oldRequested *time.Time
-		err := tx.QueryRow(ctx, `SELECT version,status,due_at,risk_expires_at,verification_requested_at
+		err = tx.QueryRow(ctx, `SELECT version,status,due_at,risk_expires_at,verification_requested_at
 			FROM heemalscan.git_remediation_plans WHERE finding_id=$1 FOR UPDATE`, findingID).
 			Scan(&current, &currentStatus, &oldDue, &oldRisk, &oldRequested)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -567,8 +568,8 @@ func (s *Service) SaveGitPlan(ctx context.Context, actor auth.Principal, finding
 }
 
 func (s *Service) ListGitFindings(ctx context.Context, actor auth.Principal, query GitFindingQuery) (GitFindingList, error) {
-	if err := requireAdmin(actor); err != nil {
-		return GitFindingList{}, err
+	if actor.Role != auth.Admin && actor.Role != auth.Operator {
+		return GitFindingList{}, ErrForbidden
 	}
 	if query.Limit == 0 {
 		query.Limit = 50
@@ -591,6 +592,11 @@ func (s *Service) ListGitFindings(ctx context.Context, actor auth.Principal, que
 	}
 	filters := []string{"true"}
 	var args []any
+	accessFilter, err := s.gitFindingAccessFilter(ctx, actor, "f", &args)
+	if err != nil {
+		return GitFindingList{}, err
+	}
+	filters = append(filters, accessFilter)
 	if query.Status != "" {
 		args = append(args, query.Status)
 		filters = append(filters, "f.status=$"+itoaArg(len(args)))
@@ -646,8 +652,8 @@ func (s *Service) ListGitFindings(ctx context.Context, actor auth.Principal, que
 }
 
 func (s *Service) UpdateGitFindingStatus(ctx context.Context, actor auth.Principal, id, status string, version int, correlation string) (GitFinding, error) {
-	if err := requireAdmin(actor); err != nil {
-		return GitFinding{}, err
+	if actor.Role != auth.Admin && actor.Role != auth.Operator {
+		return GitFinding{}, ErrForbidden
 	}
 	if !agentlink.IDPattern.MatchString(id) || version < 1 {
 		return GitFinding{}, ErrInvalid
@@ -659,10 +665,13 @@ func (s *Service) UpdateGitFindingStatus(ctx context.Context, actor auth.Princip
 	}
 	var result GitFinding
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := activeAdmin(ctx, tx, actor); err != nil {
+		repoID, err := gitFindingRepository(ctx, tx, id)
+		if err != nil {
 			return err
 		}
-		var err error
+		if err := authorizeGitRepo(ctx, tx, actor, repoID, true); err != nil {
+			return err
+		}
 		result, err = scanGitFinding(tx.QueryRow(ctx, `UPDATE heemalscan.git_repository_findings f
 			SET status=$2,version=version+1
 			FROM heemalscan.git_repositories r

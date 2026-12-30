@@ -2,6 +2,22 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.12.0] - 2026-12-30
+
+### English
+
+- PR providers: per-repository choice of auto/GitHub/GitLab/Bitbucket Cloud/Bitbucket Server, self-hosted API base derivation, GitLab and Bitbucket inline comments, and inline comment deduplication across scans by repository+finding.
+- Notifications: outbound `git` notification when PR reports fail permanently after five attempts.
+- Access control and evidence: per-repository operator grants (`read`/`triage`) with admin API/UI, operator access to granted Git findings/plans/notifications, and Git finding occurrence history API/UI in `/temuan`.
+- Migration `0030_git_pr_rbac.sql`; validation via local integration tests and VM Git/backup-restore checks. Remaining: live provider account delivery, refreshed `/git` screenshot, deleted-file PR diff scanning, and additional OSV ecosystems (NuGet/Cargo/Maven).
+
+### Bahasa Indonesia
+
+- Provider PR: pilihan per repositori auto/GitHub/GitLab/Bitbucket Cloud/Bitbucket Server, penurunan API base self-hosted, komentar inline GitLab/Bitbucket, dan deduplikasi komentar inline lintas scan berdasarkan repositori+temuan.
+- Notifikasi: notifikasi keluar `git` saat laporan PR gagal permanen setelah lima percobaan.
+- Kontrol akses dan bukti: grant operator per repositori (`read`/`triage`) lewat API/UI admin, akses operator ke temuan/rencana/notifikasi Git yang diberikan, serta API/UI riwayat occurrence temuan Git di `/temuan`.
+- Migrasi `0030_git_pr_rbac.sql`; validasi lewat uji integrasi lokal dan pemeriksaan VM Git/backup-restore. Sisa: pengiriman ke akun provider live, refresh screenshot `/git`, scan file terhapus pada diff PR, dan ekosistem OSV tambahan (NuGet/Cargo/Maven).
+
 ## [0.11.0] - 2026-12-30
 
 ### English

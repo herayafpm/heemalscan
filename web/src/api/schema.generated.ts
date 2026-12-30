@@ -761,6 +761,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/git/findings/{id}/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat occurrence temuan Git */
+        get: operations["listGitFindingOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/git/findings/{id}/plan": {
         parameters: {
             query?: never;
@@ -876,6 +893,24 @@ export interface paths {
         put?: never;
         /** Nonaktifkan repositori Git */
         post: operations["disableGitRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar hak akses operator repositori Git */
+        get: operations["listGitGrants"];
+        /** Atur hak akses operator repositori Git */
+        put: operations["setGitGrants"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2071,6 +2106,22 @@ export interface components {
             owners: components["schemas"]["GitFindingOwner"][];
             total: number;
         };
+        GitFindingOccurrence: {
+            commit_sha?: string;
+            id: components["schemas"]["Id"];
+            line: number;
+            occurred_at: components["schemas"]["DateTime"];
+            path: string;
+            scan_id: components["schemas"]["Id"];
+            scan_ref: string;
+            scan_status: components["schemas"]["GitScanStatus"];
+        };
+        GitFindingOccurrenceList: {
+            items: components["schemas"]["GitFindingOccurrence"][];
+            limit: number;
+            offset: number;
+            total: number;
+        };
         GitFindingOwner: {
             id: components["schemas"]["Id"];
             login: string;
@@ -2079,6 +2130,21 @@ export interface components {
             /** @enum {string} */
             status: "new" | "reviewed" | "ignored";
             version: number;
+        };
+        GitGrant: {
+            /** @enum {string} */
+            capability: "" | "read" | "triage";
+            login: string;
+            role: string;
+            user_id: components["schemas"]["Id"];
+        };
+        GitGrantInput: {
+            /** @enum {string} */
+            capability: "" | "read" | "triage";
+            user_id: components["schemas"]["Id"];
+        };
+        GitGrantList: {
+            items: components["schemas"]["GitGrant"][];
         };
         GitKnownHosts: {
             agent_id: components["schemas"]["Id"];
@@ -2142,6 +2208,8 @@ export interface components {
             history_commit_limit: number;
             id: components["schemas"]["Id"];
             name: string;
+            /** @enum {string} */
+            pr_provider: "auto" | "github" | "gitlab" | "bitbucket_cloud" | "bitbucket_server";
             scan_interval_minutes: number;
             scan_retention_days: number;
             updated_at: components["schemas"]["DateTime"];
@@ -2154,6 +2222,8 @@ export interface components {
             default_branch?: string;
             history_commit_limit?: number;
             name: string;
+            /** @enum {string} */
+            pr_provider?: "auto" | "github" | "gitlab" | "bitbucket_cloud" | "bitbucket_server";
             scan_interval_minutes?: number;
             scan_retention_days?: number;
             url: string;
@@ -2166,6 +2236,8 @@ export interface components {
             default_branch: string;
             history_commit_limit?: number;
             name: string;
+            /** @enum {string} */
+            pr_provider?: "auto" | "github" | "gitlab" | "bitbucket_cloud" | "bitbucket_server";
             scan_interval_minutes?: number;
             scan_retention_days?: number;
             url: string;
@@ -2870,6 +2942,9 @@ export interface components {
         TargetValidationReason: "path_unavailable" | "access_denied" | "sandbox_unavailable" | "disk_limit" | "worker_limit";
         /** @description Nilai rahasia untuk operasi terkait. Jangan sertakan dalam log atau rekaman replay umum. */
         Token: string;
+        UpdateGitGrantsRequest: {
+            items: components["schemas"]["GitGrantInput"][];
+        };
         UpdateManifest: {
             channel: string;
             data_at?: components["schemas"]["DateTime"];
@@ -4739,6 +4814,37 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    listGitFindingOccurrences: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitFindingOccurrenceList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
     saveGitFindingPlan: {
         parameters: {
             query?: never;
@@ -4992,6 +5098,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listGitGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitGrantList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    setGitGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGitGrantsRequest"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitGrantList"];
+                };
             };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];

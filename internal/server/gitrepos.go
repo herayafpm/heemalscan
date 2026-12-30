@@ -27,6 +27,17 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		}
 		return session, true
 	}
+	operator := func(w http.ResponseWriter, r *http.Request, csrf bool) (auth.Session, bool) {
+		session, ok := a.requireSession(w, r, csrf)
+		if !ok {
+			return auth.Session{}, false
+		}
+		if session.Role != auth.Admin && session.Role != auth.Operator {
+			writeGitError(w, gitrepos.ErrForbidden)
+			return auth.Session{}, false
+		}
+		return session, true
+	}
 	mux.HandleFunc("POST /api/v1/git/credentials", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
 		if !ok || !limitGitMutation(w, r, service, "credential.create", 20) {
@@ -320,7 +331,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		writeJSON(w, http.StatusAccepted, result)
 	})
 	a.register(mux, "/api/v1/git/notifications", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
-		session, ok := admin(w, r, false)
+		session, ok := operator(w, r, false)
 		if !ok {
 			return
 		}
@@ -336,7 +347,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		writeJSON(w, http.StatusOK, map[string]any{"items": result})
 	})
 	a.register(mux, "/api/v1/git/notifications/{id}/read", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
-		session, ok := admin(w, r, true)
+		session, ok := operator(w, r, true)
 		if !ok {
 			return
 		}
@@ -347,7 +358,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.WriteHeader(http.StatusNoContent)
 	})
 	a.register(mux, "/api/v1/git/findings", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
-		session, ok := admin(w, r, false)
+		session, ok := operator(w, r, false)
 		if !ok {
 			return
 		}
@@ -369,8 +380,28 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		}
 		writeJSON(w, http.StatusOK, result)
 	})
+	a.register(mux, "/api/v1/git/findings/{id}/occurrences", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := operator(w, r, false)
+		if !ok {
+			return
+		}
+		limit, _, valid := parseOptionalQueryInt(w, r, "limit")
+		if !valid {
+			return
+		}
+		offset, _, valid := parseOptionalQueryInt(w, r, "offset")
+		if !valid {
+			return
+		}
+		result, err := repositories.ListGitFindingOccurrences(r.Context(), session.Principal, r.PathValue("id"), limit, offset)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
 	mux.HandleFunc("POST /api/v1/git/findings/{id}/status", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
-		session, ok := admin(w, r, true)
+		session, ok := operator(w, r, true)
 		if !ok || !limitGitMutation(w, r, service, "finding.status", 20) {
 			return
 		}
@@ -391,7 +422,7 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		writeJSON(w, http.StatusOK, result)
 	}))
 	mux.HandleFunc("PUT /api/v1/git/findings/{id}/plan", a.protect(http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
-		session, ok := admin(w, r, true)
+		session, ok := operator(w, r, true)
 		if !ok || !limitGitMutation(w, r, service, "finding.plan", 20) {
 			return
 		}
@@ -404,6 +435,36 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		}
 		correlation := newCorrelationID()
 		result, err := repositories.SaveGitPlan(r.Context(), session.Principal, r.PathValue("id"), input.GitPlanInput, input.Version, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	}))
+	a.register(mux, "/api/v1/git/repositories/{id}/grants", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.ListGitGrants(r.Context(), session.Principal, r.PathValue("id"))
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	mux.HandleFunc("PUT /api/v1/git/repositories/{id}/grants", a.protect(http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "grants.update", 20) {
+			return
+		}
+		var input gitrepos.UpdateGitGrantsRequest
+		if !readJSONBody(w, r, &input, 16384) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.SetGitGrants(r.Context(), session.Principal, r.PathValue("id"), input, correlation)
 		if err != nil {
 			writeGitError(w, err)
 			return

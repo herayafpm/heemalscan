@@ -434,8 +434,7 @@ func (s *Service) sendGitPRReport(ctx context.Context, token string, report gitP
 		commentID, inline, err := s.sendBitbucketPRReport(ctx, token, report)
 		return commentID, inline, err
 	case providerBitbucketServer:
-		commentID, err := s.sendBitbucketServerPRReport(ctx, token, report)
-		return commentID, nil, err
+		return s.sendBitbucketServerPRReport(ctx, token, report)
 	default:
 		return 0, nil, errors.New("unsupported_provider")
 	}
@@ -525,8 +524,13 @@ func (s *Service) sendGitHubPRReport(ctx context.Context, token string, report g
 		}
 	}
 	inline := map[int]int64{}
+	diff, _ := s.fetchPRDiff(ctx, client, token, report)
 	for index, finding := range report.Findings {
 		if finding.Line <= 0 || finding.Path == "" {
+			continue
+		}
+		position, ok := diff.position(finding.Path, finding.Line)
+		if !ok {
 			continue
 		}
 		body := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
@@ -546,9 +550,13 @@ func (s *Service) sendGitHubPRReport(ctx context.Context, token string, report g
 			}
 			continue
 		}
+		side := "RIGHT"
+		if position.Old {
+			side = "LEFT"
+		}
 		payload := map[string]any{
-			"body": body, "commit_id": report.Commit, "path": finding.Path,
-			"line": finding.Line, "side": "RIGHT",
+			"body": body, "commit_id": report.Commit, "path": position.Path,
+			"line": position.Line, "side": side,
 		}
 		if err := doJSONRequest(ctx, client, http.MethodPost,
 			fmt.Sprintf("%s/repos/%s/%s/pulls/%d/comments", base, url.PathEscape(report.Target.Owner),
@@ -606,8 +614,13 @@ func (s *Service) sendGitLabPRReport(ctx context.Context, token string, report g
 	if head == "" {
 		head = report.Commit
 	}
+	diff, _ := s.fetchPRDiff(ctx, client, token, report)
 	for index, finding := range report.Findings {
 		if finding.Line <= 0 || finding.Path == "" || report.BaseSHA == "" || head == "" {
+			continue
+		}
+		position, ok := diff.position(finding.Path, finding.Line)
+		if !ok {
 			continue
 		}
 		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this merge request was flagged by rule `%s`.",
@@ -628,13 +641,16 @@ func (s *Service) sendGitLabPRReport(ctx context.Context, token string, report g
 			}
 			continue
 		}
-		payload := map[string]any{
-			"body": inlineBody,
-			"position": map[string]any{
-				"position_type": "text", "base_sha": report.BaseSHA, "start_sha": report.BaseSHA,
-				"head_sha": head, "new_path": finding.Path, "new_line": finding.Line,
-			},
+		positionPayload := map[string]any{
+			"position_type": "text", "base_sha": report.BaseSHA, "start_sha": report.BaseSHA,
+			"head_sha": head, "old_path": position.Path, "new_path": position.Path,
 		}
+		if position.Old {
+			positionPayload["old_line"] = position.Line
+		} else {
+			positionPayload["new_line"] = position.Line
+		}
+		payload := map[string]any{"body": inlineBody, "position": positionPayload}
 		if err := doJSONRequest(ctx, client, http.MethodPost,
 			fmt.Sprintf("%s/projects/%s/merge_requests/%d/discussions", base, project, report.PullRequest),
 			headers, payload, &inlineResponse); err == nil {
@@ -691,8 +707,13 @@ func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, repor
 		}
 	}
 	inline := map[int]int64{}
+	diff, _ := s.fetchPRDiff(ctx, client, token, report)
 	for index, finding := range report.Findings {
 		if finding.Line <= 0 || finding.Path == "" {
+			continue
+		}
+		position, ok := diff.position(finding.Path, finding.Line)
+		if !ok {
 			continue
 		}
 		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
@@ -712,9 +733,15 @@ func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, repor
 			}
 			continue
 		}
+		inlineLocation := map[string]any{"path": position.Path}
+		if position.Old {
+			inlineLocation["from"] = position.Line
+		} else {
+			inlineLocation["to"] = position.Line
+		}
 		inlinePayload := map[string]any{
 			"content": map[string]string{"raw": inlineBody},
-			"inline":  map[string]any{"path": finding.Path, "to": finding.Line},
+			"inline":  inlineLocation,
 		}
 		if err := doJSONRequest(ctx, client, http.MethodPost,
 			fmt.Sprintf("%s/repositories/%s/pullrequests/%d/comments", base, repository, report.PullRequest),
@@ -725,7 +752,20 @@ func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, repor
 	return response.ID, inline, nil
 }
 
-func (s *Service) sendBitbucketServerPRReport(ctx context.Context, token string, report gitPRReport) (int64, error) {
+func (s *Service) bitbucketServerCommentVersion(ctx context.Context, client *http.Client,
+	headers map[string]string, base, project, repository string, pullRequest int, commentID int64) (int, error) {
+	var response struct {
+		Version int `json:"version"`
+	}
+	endpoint := fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments/%d", base, project,
+		repository, pullRequest, commentID)
+	if err := doJSONRequest(ctx, client, http.MethodGet, endpoint, headers, nil, &response); err != nil {
+		return 0, err
+	}
+	return response.Version, nil
+}
+
+func (s *Service) sendBitbucketServerPRReport(ctx context.Context, token string, report gitPRReport) (int64, map[int]int64, error) {
 	client := s.prHTTPClient()
 	state, description := prStatus(report)
 	bitbucketState := "SUCCESSFUL"
@@ -741,7 +781,7 @@ func (s *Service) sendBitbucketServerPRReport(ctx context.Context, token string,
 		fmt.Sprintf("%s/rest/build-status/1.0/commits/%s", root, report.Commit), headers,
 		map[string]any{"key": "heemalscan/git-scan", "state": bitbucketState,
 			"name": "HeemalScan Git scan", "description": description, "url": ""}, nil); err != nil {
-		return 0, err
+		return 0, nil, err
 	}
 	base := s.providerAPIBase(report.Target)
 	project := url.PathEscape(strings.ToUpper(report.Target.Owner))
@@ -751,27 +791,83 @@ func (s *Service) sendBitbucketServerPRReport(ctx context.Context, token string,
 		ID int64 `json:"id"`
 	}
 	if report.CommentID != nil && *report.CommentID > 0 {
+		version, err := s.bitbucketServerCommentVersion(ctx, client, headers, base, project, repository,
+			report.PullRequest, *report.CommentID)
+		if err != nil {
+			return 0, nil, err
+		}
 		if err := doJSONRequest(ctx, client, http.MethodPut,
 			fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments/%d", base, project,
 				repository, report.PullRequest, *report.CommentID),
-			headers, map[string]string{"text": body}, &response); err != nil {
-			return 0, err
+			headers, map[string]any{"text": body, "version": version}, &response); err != nil {
+			return 0, nil, err
 		}
 		if response.ID == 0 {
 			response.ID = *report.CommentID
 		}
-		return response.ID, nil
+	} else {
+		if err := doJSONRequest(ctx, client, http.MethodPost,
+			fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments", base, project,
+				repository, report.PullRequest),
+			headers, map[string]string{"text": body}, &response); err != nil {
+			return 0, nil, err
+		}
+		if response.ID <= 0 {
+			return 0, nil, errors.New("bitbucket_server_comment_response_invalid")
+		}
 	}
-	if err := doJSONRequest(ctx, client, http.MethodPost,
-		fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments", base, project,
-			repository, report.PullRequest),
-		headers, map[string]string{"text": body}, &response); err != nil {
-		return 0, err
+	inline := map[int]int64{}
+	diff, _ := s.fetchPRDiff(ctx, client, token, report)
+	for index, finding := range report.Findings {
+		if finding.Line <= 0 || finding.Path == "" {
+			continue
+		}
+		position, ok := diff.position(finding.Path, finding.Line)
+		if !ok {
+			continue
+		}
+		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
+			finding.Severity, finding.Line, finding.RuleID)
+		var inlineResponse struct {
+			ID int64 `json:"id"`
+		}
+		if existing := report.InlineComments[index]; existing > 0 {
+			version, err := s.bitbucketServerCommentVersion(ctx, client, headers, base, project, repository,
+				report.PullRequest, existing)
+			if err != nil {
+				continue
+			}
+			if err := doJSONRequest(ctx, client, http.MethodPut,
+				fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments/%d", base, project,
+					repository, report.PullRequest, existing),
+				headers, map[string]any{"text": inlineBody, "version": version}, &inlineResponse); err == nil {
+				if inlineResponse.ID == 0 {
+					inlineResponse.ID = existing
+				}
+				inline[index] = inlineResponse.ID
+			}
+			continue
+		}
+		fileType := "TO"
+		if position.Old {
+			fileType = "FROM"
+		}
+		inlinePayload := map[string]any{
+			"text":     inlineBody,
+			"severity": "NORMAL",
+			"anchor": map[string]any{
+				"diffType": "EFFECTIVE", "path": position.Path, "line": position.Line,
+				"lineType": position.LineType, "fileType": fileType,
+			},
+		}
+		if err := doJSONRequest(ctx, client, http.MethodPost,
+			fmt.Sprintf("%s/projects/%s/repos/%s/pull-requests/%d/comments", base, project,
+				repository, report.PullRequest),
+			headers, inlinePayload, &inlineResponse); err == nil && inlineResponse.ID > 0 {
+			inline[index] = inlineResponse.ID
+		}
 	}
-	if response.ID <= 0 {
-		return 0, errors.New("bitbucket_server_comment_response_invalid")
-	}
-	return response.ID, nil
+	return response.ID, inline, nil
 }
 
 func (s *Service) prHTTPClient() *http.Client {

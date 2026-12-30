@@ -178,7 +178,7 @@ func isInventoryInput(name string) bool {
 		"composer.json", "composer.lock", "vendor", "go.mod", "package.json", "package-lock.json", "npm-shrinkwrap.json",
 		"node_modules", ".venv", ".python-version", "yarn.lock", "pnpm-lock.yaml",
 		"pyproject.toml", "requirements.in", "Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock",
-		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile",
+		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile", "Gemfile.lock",
 	}, name)
 }
 
@@ -302,6 +302,7 @@ func (t *projectTree) project(dir string, markers map[string]bool, requirements 
 		{"packages.lock.json", t.nugetLock},
 		{"pom.xml", t.mavenPom},
 		{"gradle.lockfile", t.gradleLockfile},
+		{"Gemfile.lock", t.bundlerLock},
 	} {
 		if !markers[item.marker] {
 			continue

@@ -2,6 +2,24 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.14.0] - 2026-12-30
+
+### English
+
+- RubyGems advisory support: OSV source `osv-rubygems`, `Gemfile.lock` parser (platform suffixes stripped), RubyGems version comparator, and migration `0032_rubygems_advisories.sql`.
+- PR inline comments now fetch the provider diff and only comment on lines present in a changed hunk; deleted-file findings use the old side. Bitbucket Server supports anchored inline comments and versioned comment updates.
+- Bounded data-flow detection (request/CLI input assignments and aliases reaching dangerous sinks across lines) added to baseline rules `1.3.0`.
+- Central Git blob cache load check (500 entries) and 30-day retention prune test; refreshed `/git` dashboard screenshot in documentation and landing page.
+- Validation includes VM upgrade/rollback fixtures and migration `0032`. Live GitHub/GitLab/Bitbucket account delivery remains unvalidated because disposable credentials/repositories were unavailable.
+
+### Bahasa Indonesia
+
+- Dukungan advisori RubyGems: sumber OSV `osv-rubygems`, parser `Gemfile.lock` (akhiran platform dihapus), komparator versi RubyGems, dan migrasi `0032_rubygems_advisories.sql`.
+- Komentar inline PR kini mengambil diff provider dan hanya berkomentar pada baris di hunk perubahan; temuan file terhapus memakai sisi lama. Bitbucket Server mendukung komentar inline ber-anchor dan pembaruan komentar berversi.
+- Analisis aliran data identifier terbatas (assignment/alias input request/CLI ke sink berbahaya lintas baris) ditambahkan ke baseline aturan `1.3.0`.
+- Uji beban cache blob Git pusat (500 entri) dan retensi prune 30 hari; screenshot dasbor `/git` diperbarui di dokumentasi dan landing page.
+- Validasi mencakup fixture upgrade/rollback VM dan migrasi `0032`. Pengiriman ke akun live GitHub/GitLab/Bitbucket masih belum tervalidasi karena kredensial/repo sekali pakai tidak tersedia.
+
 ## [0.13.0] - 2026-12-30
 
 ### English

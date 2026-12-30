@@ -128,6 +128,7 @@ func (r *Run) scanLines(input *bufio.Reader, rules []compiledRule, language stri
 			windows[i].masks = make([]uint8, rule.window)
 		}
 	}
+	taint := dataflowTaint{}
 	skipping := false
 	for number := 1; ; {
 		line, err := input.ReadSlice('\n')
@@ -138,6 +139,7 @@ func (r *Run) scanLines(input *bufio.Reader, rules []compiledRule, language stri
 		if !skipping && len(line) != 0 {
 			if utf8.Valid(line) && !bytes.ContainsRune(line, 0) {
 				r.matchLine(line, rules, windows, language, member, number)
+				r.matchDataflow(rules, line, language, member, number, taint)
 			} else {
 				r.unknownText = true
 				r.matchLine(nil, rules, windows, language, member, number)
@@ -162,6 +164,9 @@ func (r *Run) matchLine(line []byte, rules []compiledRule, windows []window, lan
 	comment := len(line) > 0 && (bytes.HasPrefix(line, []byte("//")) || bytes.HasPrefix(line, []byte("/*")) ||
 		((language == "php" || language == "python") && line[0] == '#'))
 	for i, rule := range rules {
+		if rule.Kind == "dataflow" {
+			continue
+		}
 		usable := len(line) > 0 && !(rule.Kind == "pattern" && comment)
 		if rule.window <= 1 {
 			if usable && allMatch(rule.patterns, line) {

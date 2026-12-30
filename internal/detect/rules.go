@@ -93,7 +93,8 @@ func Compile(input []byte) (*Engine, error) {
 			continue
 		}
 		if rule.Hash != "" || len(rule.Signals) < 1 || len(rule.Signals) > 4 || !validLanguages(rule.Languages) ||
-			(rule.Kind == "pattern" && rule.Confidence == "high" && len(rule.Signals) < 2) {
+			(rule.Kind == "pattern" && rule.Confidence == "high" && len(rule.Signals) < 2) ||
+			(rule.Kind == "dataflow" && (len(rule.Signals) != 1 || rule.Window != 0 || rule.Languages[0] == "all")) {
 			return nil, fmt.Errorf("cakupan atau sinyal aturan %s tidak valid", rule.ID)
 		}
 		// Jendela hanya bermakna untuk aturan pola dengan beberapa sinyal. Keyakinan tinggi tetap
@@ -129,6 +130,9 @@ func validMetadata(r rule) bool {
 	switch r.Kind {
 	case "pattern":
 		return (r.Category == "backdoor" || r.Category == "malware") && r.Action == "review"
+	case "dataflow":
+		return r.Category == "backdoor" && r.Action == "review" &&
+			(r.Severity == "high" || r.Severity == "medium") && (r.Confidence == "medium" || r.Confidence == "low")
 	case "obfuscation":
 		return r.Category == "obfuscation" && r.Action == "review" && r.Confidence == "low" &&
 			(r.Severity == "low" || r.Severity == "medium")

@@ -4,7 +4,7 @@ import "testing"
 
 func TestAdditionalOSVEcosystemSources(t *testing.T) {
 	for name, ecosystem := range map[string]string{
-		"osv-nuget": "NuGet", "osv-crates": "crates.io", "osv-maven": "Maven",
+		"osv-nuget": "NuGet", "osv-crates": "crates.io", "osv-maven": "Maven", "osv-rubygems": "RubyGems",
 	} {
 		source, ok := Lookup(name)
 		if !ok || source.Ecosystem != ecosystem || source.ArchiveLimit() != MaxSourceArchiveBytes {

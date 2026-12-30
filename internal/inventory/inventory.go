@@ -27,6 +27,8 @@ var nugetVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+){1,3}(?:-[0-9A-Za-z.-]
 var crateName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 var mavenName = regexp.MustCompile(`^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$`)
 var mavenVersion = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~-]{0,127}$`)
+var rubyGemName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+var rubyGemVersion = regexp.MustCompile(`^[0-9]+(?:\.[0-9A-Za-z]+)*(?:-[0-9A-Za-z.-]+)?$`)
 
 func validRuntimeVersion(name, version string) bool {
 	if name == "python" {
@@ -74,6 +76,8 @@ func ValidComponent(c agentlink.Component) bool {
 		return crateName.MatchString(c.Name) && semver.MatchString(c.Version)
 	case "Maven":
 		return mavenName.MatchString(c.Name) && mavenVersion.MatchString(c.Version)
+	case "RubyGems":
+		return rubyGemName.MatchString(c.Name) && rubyGemVersion.MatchString(c.Version)
 	default:
 		return false
 	}
@@ -97,7 +101,7 @@ func InputPath(relative string) bool {
 	return slices.Contains([]string{"composer.json", "composer.lock", "installed.json", "go.mod", "package.json",
 		"package-lock.json", "npm-shrinkwrap.json", ".python-version", "pyproject.toml", "requirements.in",
 		"Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock", "yarn.lock", "pnpm-lock.yaml",
-		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile"}, name) ||
+		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile", "Gemfile.lock"}, name) ||
 		requirementsName(name) || (name == "METADATA" && strings.HasSuffix(path.Base(path.Dir(relative)), ".dist-info"))
 }
 

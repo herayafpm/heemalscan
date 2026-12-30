@@ -48,6 +48,7 @@ var sources = []Source{
 	{Name: "osv-nuget", Ecosystem: "NuGet", URL: "https://storage.googleapis.com/osv-vulnerabilities/NuGet/all.zip"},
 	{Name: "osv-crates", Ecosystem: "crates.io", URL: "https://storage.googleapis.com/osv-vulnerabilities/crates.io/all.zip"},
 	{Name: "osv-maven", Ecosystem: "Maven", URL: "https://storage.googleapis.com/osv-vulnerabilities/Maven/all.zip"},
+	{Name: "osv-rubygems", Ecosystem: "RubyGems", URL: "https://storage.googleapis.com/osv-vulnerabilities/RubyGems/all.zip"},
 	{Name: ubuntuSource, Ecosystem: inventory.Ubuntu2604, URL: "https://security-metadata.canonical.com/oval/oci.com.ubuntu.resolute.usn.oval.xml.bz2"},
 }
 
@@ -65,7 +66,7 @@ func (s Source) ArchiveLimit() int64 {
 	if s.Name == ubuntuSource {
 		return 8 << 20
 	}
-	if s.Name == "osv-npm" || s.Name == "osv-nuget" || s.Name == "osv-maven" || s.Name == "osv-crates" {
+	if s.Name == "osv-npm" || s.Name == "osv-nuget" || s.Name == "osv-maven" || s.Name == "osv-crates" || s.Name == "osv-rubygems" {
 		return MaxSourceArchiveBytes
 	}
 	return maxArchiveBytes
@@ -237,7 +238,7 @@ func openArchive(reader io.ReaderAt, size int64, source Source) (archive, error)
 		return archive{}, ErrInvalid
 	}
 	limit := maxRecords
-	if source.Name == "osv-npm" || source.Name == "osv-nuget" || source.Name == "osv-maven" || source.Name == "osv-crates" {
+	if source.Name == "osv-npm" || source.Name == "osv-nuget" || source.Name == "osv-maven" || source.Name == "osv-crates" || source.Name == "osv-rubygems" {
 		limit = maxNPMRecords
 	}
 	if len(view.File) > limit {

@@ -50,7 +50,7 @@ func TestBaselineSignalsAndCoverage(t *testing.T) {
 			if err != nil || strings.Contains(string(raw), "fixture-value-for-redaction") || strings.Contains(string(raw), "not-a-real-key") {
 				t.Fatal("report leaked source content")
 			}
-			if result.Status != test.status || result.RuleSetVersion != "1.2.0" || !slices.Equal(ids, test.want) {
+			if result.Status != test.status || result.RuleSetVersion != "1.3.0" || !slices.Equal(ids, test.want) {
 				t.Fatalf("unexpected result %+v", result)
 			}
 		})

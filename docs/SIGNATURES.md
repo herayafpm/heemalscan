@@ -2,7 +2,7 @@
 
 > **Bahasa Indonesia** | [English](en/SIGNATURES.md)
 
-Baseline bawaan (`internal/detect/baseline.json`, versi 1.2.0) hanya berisi heuristik dan satu hash diagnostik sintetis. Signature malware nyata tidak disertakan di repository. Signature dikirim sebagai paket aturan bertanda tangan lewat kanal `baseline` pada fitur lisensi `paid_rules`. Alur penerbitan dan impor ada di [paket pembaruan bertanda tangan](DATABASE-API.md#paket-pembaruan-bertanda-tangan).
+Baseline bawaan (`internal/detect/baseline.json`, versi 1.3.0) hanya berisi heuristik dan satu hash diagnostik sintetis. Signature malware nyata tidak disertakan di repository. Signature dikirim sebagai paket aturan bertanda tangan lewat kanal `baseline` pada fitur lisensi `paid_rules`. Alur penerbitan dan impor ada di [paket pembaruan bertanda tangan](DATABASE-API.md#paket-pembaruan-bertanda-tangan).
 
 ## Batas yang ditegakkan engine
 
@@ -89,7 +89,7 @@ Workflow `Aprensec catalog refresh` berjalan harian pukul 05:15 UTC (setelah fee
 
 ```sh
 heemalscan-update-package verify --package heemalscan-malware-hashes.hsupdate \
-  --trust update-1=heemalscan-update-1.pem --engine 0.13.0
+  --trust update-1=heemalscan-update-1.pem --engine 0.14.0
 ```
 
 Pasang kunci publik `heemalscan-update-1.pem` sebagai `/etc/heemalscan-server/update-trust/update-1.pem` dan pada agent melalui `--update-trust update-1=...`, pastikan lisensi memiliki fitur `paid_rules`, lalu impor `.hsupdate` di menu **Pembaruan**. Pusat memeriksa serial yang meningkat dan versi katalog; artefak harian memakai versi berbasis waktu `YYYY.MMDD.<menit>` dan serial detik Unix agar tetap menaik saat dijalankan berulang pada hari yang sama.
@@ -208,4 +208,4 @@ Checklist pemeliharaan kunci:
 
 ## Menerbitkan
 
-Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.13.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.
+Naikkan `version` JSON dan `serial` rilis pada setiap paket baru. Contoh pengemasan dan verifikasi tercantum pada panduan paket pembaruan. Paket `baseline` 1.2.0 diuji dengan mengemas dan memverifikasinya memakai kunci sementara. Build rilis melaporkan versi engine `0.14.0`; paket dengan `--minimum-engine 0.1.0-dev` tetap kompatibel dengan build tersebut.

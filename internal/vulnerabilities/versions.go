@@ -15,6 +15,7 @@ var composerPattern = regexp.MustCompile(`(?i)^v?([0-9]{1,5}(?:\.[0-9]+){0,3})(?
 var pep440Pattern = regexp.MustCompile(`(?i)^v?(?:([0-9]+)!)?([0-9]+(?:\.[0-9]+)*)(?:[-_.]?(alpha|a|beta|b|preview|pre|c|rc)[-_.]?([0-9]*))?(?:(?:-([0-9]+))|(?:[-_.]?(post|rev|r)[-_.]?([0-9]*)))?(?:[-_.]?(dev)[-_.]?([0-9]*))?$`)
 var nugetPattern = regexp.MustCompile(`(?i)^v?([0-9]+(?:\.[0-9]+){1,3})(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
 var mavenPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+~-]{0,127}$`)
+var rubygemsPattern = regexp.MustCompile(`^[0-9][0-9A-Za-z]*(?:\.[0-9A-Za-z]+)*$`)
 
 func number(a, b string) int {
 	a, b = strings.TrimLeft(a, "0"), strings.TrimLeft(b, "0")
@@ -281,6 +282,92 @@ func maven(a, b string) (int, bool) {
 	return 0, true
 }
 
+func rubySegment(value string) (string, string) {
+	index := 0
+	for index < len(value) && value[index] >= '0' && value[index] <= '9' {
+		index++
+	}
+	return value[:index], strings.ToLower(value[index:])
+}
+
+func compareRubySuffix(a, b string) int {
+	for len(a) > 0 || len(b) > 0 {
+		take := func(value string) string {
+			if value == "" {
+				return ""
+			}
+			digit := value[0] >= '0' && value[0] <= '9'
+			index := 1
+			for index < len(value) && ((value[index] >= '0' && value[index] <= '9') == digit) {
+				index++
+			}
+			return value[:index]
+		}
+		left, right := take(a), take(b)
+		a, b = a[len(left):], b[len(right):]
+		if left == "" || right == "" {
+			return cmp.Compare(len(left), len(right))
+		}
+		lDigit, rDigit := numericPart(left), numericPart(right)
+		switch {
+		case lDigit && rDigit:
+			if order := number(left, right); order != 0 {
+				return order
+			}
+		case lDigit != rDigit:
+			if lDigit {
+				return -1
+			}
+			return 1
+		default:
+			if order := strings.Compare(left, right); order != 0 {
+				return order
+			}
+		}
+	}
+	return 0
+}
+
+func rubygems(a, b string) (int, bool) {
+	if !rubygemsPattern.MatchString(a) || !rubygemsPattern.MatchString(b) {
+		return 0, false
+	}
+	left, right := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < max(len(left), len(right)); i++ {
+		lt, rt := "0", "0"
+		if i < len(left) {
+			lt = left[i]
+		}
+		if i < len(right) {
+			rt = right[i]
+		}
+		lNumber, lSuffix := rubySegment(lt)
+		rNumber, rSuffix := rubySegment(rt)
+		if lNumber == "" {
+			lNumber = "0"
+		}
+		if rNumber == "" {
+			rNumber = "0"
+		}
+		if order := number(lNumber, rNumber); order != 0 {
+			return order, true
+		}
+		if lSuffix == rSuffix {
+			continue
+		}
+		if lSuffix == "" {
+			return 1, true
+		}
+		if rSuffix == "" {
+			return -1, true
+		}
+		if order := compareRubySuffix(lSuffix, rSuffix); order != 0 {
+			return order, true
+		}
+	}
+	return 0, true
+}
+
 func comparator(ecosystem string) compareVersion {
 	switch ecosystem {
 	case "Packagist":
@@ -297,6 +384,8 @@ func comparator(ecosystem string) compareVersion {
 		return nuget
 	case "Maven":
 		return maven
+	case "RubyGems":
+		return rubygems
 	case inventory.Ubuntu2604:
 		return versioncmp.Debian
 	default:

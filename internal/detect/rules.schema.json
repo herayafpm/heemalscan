@@ -33,7 +33,9 @@
       ],
       "properties": {
         "id": { "$ref": "#/$defs/code" },
-        "kind": { "enum": ["sha256", "pattern", "obfuscation", "secret"] },
+        "kind": {
+          "enum": ["sha256", "pattern", "obfuscation", "secret", "dataflow"]
+        },
         "category": {
           "enum": ["malware", "backdoor", "diagnostic", "obfuscation", "secret"]
         },

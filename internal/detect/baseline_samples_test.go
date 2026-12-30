@@ -60,6 +60,15 @@ func TestBaselineRuleSamples(t *testing.T) {
 		{"javascript.child-process-input", "w.js", "const cmd = req.query.cmd;\nexecSync(cmd);", nil},
 		{"python.os-shell-input", "w.py", "cmd = request.args['c']\nos.{system}(cmd)", nil},
 		{"python.dynamic-input", "w.py", "code = input()\n{exec}(code)", nil},
+		{"php.tainted-sink", "taint.php", "<?php $a = {post}['c'];\n$b = $a;\n$c = $b;\n$x = 1;\n$y = 2;\n{system}($c);", []string{
+			"<?php $a = {post}['c'];\n$a = 'safe';\n{system}($a);",
+			"<?php $a = 'safe';\n$b = $a;\n{system}($b);"}},
+		{"javascript.tainted-sink", "taint.mjs", "const a = req.body.cmd;\nconst b = a;\nconst c = b;\nconst x = 1;\nconst y = 2;\n{exec}(c);", []string{
+			"const a = req.body.cmd;\na = 'safe';\n{exec}(a);",
+			"const a = 'safe';\nconst b = a;\n{exec}(b);"}},
+		{"python.tainted-sink", "taint.py", "a = input()\nb = a\nc = b\nx = 1\ny = 2\n{exec}(c)", []string{
+			"a = input()\na = 'safe'\n{exec}(a)",
+			"a = 'safe'\nb = a\n{exec}(b)"}},
 
 		{"php.system-request", "a.php", "<?php {system}({get}['c']);", []string{
 			"<?php $db->{exec}({post}['sql']);", "<?php {system}('uptime');"}},
@@ -194,7 +203,7 @@ func TestBaselineSecretFindingsAreRedactedNotifications(t *testing.T) {
 			if compiled.Action != "notify" || compiled.Category != "secret" {
 				t.Errorf("aturan rahasia %s harus notify", compiled.ID)
 			}
-		case "pattern", "obfuscation":
+		case "pattern", "obfuscation", "dataflow":
 			if compiled.Action != "review" {
 				t.Errorf("aturan %s tidak boleh melebihi review", compiled.ID)
 			}

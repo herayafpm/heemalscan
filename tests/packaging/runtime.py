@@ -309,6 +309,7 @@ def exercise_git(agent, csrf):
     write("package-lock.json", '{"lockfileVersion":3,"packages":{"":{"name":"fixture","version":"1.0.0"},'
                                '"node_modules/@fixture/demo":{"version":"1.0.0"}}}')
     write("Pipfile.lock", '{"default":{"Demo_Pip":{"version":"==1.2.4"}}}')
+    write("Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.0.0)\n\nPLATFORMS\n  ruby\n")
     write("hook.sh", f"#!/bin/sh\ntouch {git_root}/hook-executed\n", executable=True)
     git("-C", str(source), "add", ".")
     git("-C", str(source), "commit", "-q", "-m", "one")
@@ -536,6 +537,9 @@ def exercise_git(agent, csrf):
                and c["location"] == "package-lock.json" for c in pr_detail["components"]), pr_detail
     assert any(c["ecosystem"] == "PyPI" and c["package_name"] == "demo-pip"
                and c["version"] == "1.2.4" and c["location"] == "Pipfile.lock"
+               for c in pr_detail["components"]), pr_detail
+    assert any(c["ecosystem"] == "RubyGems" and c["package_name"] == "rack"
+               and c["version"] == "3.0.0" and c["location"] == "Gemfile.lock"
                for c in pr_detail["components"]), pr_detail
     print("PASS: webhook PR menganalisis diff base-head dan inventaris lockfile Git.", flush=True)
 

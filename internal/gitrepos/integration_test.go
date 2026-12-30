@@ -591,6 +591,27 @@ func TestGitReposWithPostgres(t *testing.T) {
 			r.Header.Get("PRIVATE-TOKEN"), string(body)})
 		callsMu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/pulls/42"):
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("diff --git a/fixture.php b/fixture.php\n--- a/fixture.php\n+++ b/fixture.php\n@@ -1 +1 @@\n+<?php echo 1;\n" +
+				"diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n@@ -1 +1 @@\n+{}\n"))
+			return
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/merge_requests/4/changes"):
+			_, _ = w.Write([]byte(`{"changes":[{"old_path":"feature.php","new_path":"feature.php","diff":"@@ -1 +1 @@\n+<?php echo 1;"}]}`))
+			return
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/pullrequests/5/diff"):
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("--- a/feature.php\n+++ b/feature.php\n@@ -1 +1 @@\n+<?php echo 1;\n"))
+			return
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/pull-requests/9/diff"):
+			_, _ = w.Write([]byte(`{"diffs":[{"source":{"toString":"feature.php"},"destination":{"toString":"feature.php"},` +
+				`"hunks":[{"segments":[{"type":"ADDED","lines":[{"destination":1}]}]}]}]}`))
+			return
+		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/comments/"):
+			_, _ = w.Write([]byte(`{"id":88,"version":3}`))
+			return
+		}
 		id := int64(0)
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/pulls/42/comments") && r.Method == http.MethodPost:
@@ -607,6 +628,9 @@ func TestGitReposWithPostgres(t *testing.T) {
 			id = 77
 		case strings.Contains(r.URL.Path, "/pull-requests/") && strings.HasSuffix(r.URL.Path, "/comments") && r.Method == http.MethodPost:
 			id = 88
+			if strings.Contains(string(body), `"anchor"`) {
+				id = 92
+			}
 		}
 		if strings.HasSuffix(r.URL.Path, "/discussions") && r.Method == http.MethodPost {
 			w.WriteHeader(http.StatusCreated)
@@ -719,7 +743,7 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	recorded := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(recorded) != 4 {
+	if len(recorded) != 5 {
 		t.Fatalf("GitHub API calls = %+v", recorded)
 	}
 	if recorded[0].Method != http.MethodPost || recorded[0].Path != "/repos/owner/pr-repo/statuses/"+headCommit ||
@@ -731,16 +755,19 @@ func TestGitReposWithPostgres(t *testing.T) {
 		!strings.Contains(recorded[1].Body, "fixture.php") || !strings.Contains(recorded[1].Body, "vuln:TEST-IMAGE-1") {
 		t.Fatalf("GitHub comment call = %+v", recorded[1])
 	}
-	if recorded[2].Method != http.MethodPost || recorded[2].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
-		!strings.Contains(recorded[2].Body, `"commit_id":"`+headCommit+`"`) ||
-		!strings.Contains(recorded[2].Body, `"path":"fixture.php"`) ||
-		!strings.Contains(recorded[2].Body, `"line":1`) || !strings.Contains(recorded[2].Body, `"side":"RIGHT"`) {
-		t.Fatalf("GitHub inline comment call = %+v", recorded[2])
+	if recorded[2].Method != http.MethodGet || recorded[2].Path != "/repos/owner/pr-repo/pulls/42" {
+		t.Fatalf("GitHub diff call = %+v", recorded[2])
 	}
 	if recorded[3].Method != http.MethodPost || recorded[3].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
-		!strings.Contains(recorded[3].Body, `"path":"package-lock.json"`) ||
-		!strings.Contains(recorded[3].Body, "vuln:TEST-IMAGE-1") {
-		t.Fatalf("GitHub vulnerability inline comment call = %+v", recorded[3])
+		!strings.Contains(recorded[3].Body, `"commit_id":"`+headCommit+`"`) ||
+		!strings.Contains(recorded[3].Body, `"path":"fixture.php"`) ||
+		!strings.Contains(recorded[3].Body, `"line":1`) || !strings.Contains(recorded[3].Body, `"side":"RIGHT"`) {
+		t.Fatalf("GitHub inline comment call = %+v", recorded[3])
+	}
+	if recorded[4].Method != http.MethodPost || recorded[4].Path != "/repos/owner/pr-repo/pulls/42/comments" ||
+		!strings.Contains(recorded[4].Body, `"path":"package-lock.json"`) ||
+		!strings.Contains(recorded[4].Body, "vuln:TEST-IMAGE-1") {
+		t.Fatalf("GitHub vulnerability inline comment call = %+v", recorded[4])
 	}
 	var reportStatus string
 	var commentID int64
@@ -770,12 +797,12 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	retriedCalls := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(retriedCalls) != 4 || retriedCalls[1].Method != http.MethodPatch ||
+	if len(retriedCalls) != 5 || retriedCalls[1].Method != http.MethodPatch ||
 		retriedCalls[1].Path != "/repos/owner/pr-repo/issues/comments/55" ||
-		retriedCalls[2].Method != http.MethodPatch ||
-		retriedCalls[2].Path != "/repos/owner/pr-repo/pulls/comments/91" ||
-		retriedCalls[3].Method != http.MethodPatch ||
-		retriedCalls[3].Path != "/repos/owner/pr-repo/pulls/comments/91" {
+		retriedCalls[2].Method != http.MethodGet || retriedCalls[3].Method != http.MethodPatch ||
+		retriedCalls[3].Path != "/repos/owner/pr-repo/pulls/comments/91" ||
+		retriedCalls[4].Method != http.MethodPatch ||
+		retriedCalls[4].Path != "/repos/owner/pr-repo/pulls/comments/91" {
 		t.Fatalf("GitHub retry calls = %+v", retriedCalls)
 	}
 
@@ -882,13 +909,14 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	bbCalls := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(bbCalls) != 3 ||
+	if len(bbCalls) != 4 ||
 		bbCalls[0].Path != "/repositories/owner/bb-repo/commit/"+headCommit+"/statuses/build" ||
 		bbCalls[0].Auth != "Bearer bb_fixture_1234567890" || !strings.Contains(bbCalls[0].Body, `"state":"FAILED"`) ||
 		bbCalls[1].Path != "/repositories/owner/bb-repo/pullrequests/5/comments" ||
 		!strings.Contains(bbCalls[1].Body, "feature.php") ||
-		bbCalls[2].Path != "/repositories/owner/bb-repo/pullrequests/5/comments" ||
-		!strings.Contains(bbCalls[2].Body, `"inline"`) || !strings.Contains(bbCalls[2].Body, `"path":"feature.php"`) {
+		bbCalls[2].Method != http.MethodGet || bbCalls[2].Path != "/repositories/owner/bb-repo/pullrequests/5/diff" ||
+		bbCalls[3].Path != "/repositories/owner/bb-repo/pullrequests/5/comments" ||
+		!strings.Contains(bbCalls[3].Body, `"inline"`) || !strings.Contains(bbCalls[3].Body, `"path":"feature.php"`) {
 		t.Fatalf("Bitbucket PR calls = %+v", bbCalls)
 	}
 
@@ -932,12 +960,13 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	selfGLCalls := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(selfGLCalls) != 3 ||
+	if len(selfGLCalls) != 4 ||
 		selfGLCalls[0].Path != "/projects/self%2Fproj/statuses/"+headCommit ||
 		selfGLCalls[1].Path != "/projects/self%2Fproj/merge_requests/4/notes" ||
-		selfGLCalls[2].Path != "/projects/self%2Fproj/merge_requests/4/discussions" ||
-		!strings.Contains(selfGLCalls[2].Body, `"new_path":"feature.php"`) ||
-		!strings.Contains(selfGLCalls[2].Body, `"base_sha":"`+baseCommit+`"`) {
+		selfGLCalls[2].Method != http.MethodGet || selfGLCalls[2].Path != "/projects/self%2Fproj/merge_requests/4/changes" ||
+		selfGLCalls[3].Path != "/projects/self%2Fproj/merge_requests/4/discussions" ||
+		!strings.Contains(selfGLCalls[3].Body, `"new_path":"feature.php"`) ||
+		!strings.Contains(selfGLCalls[3].Body, `"base_sha":"`+baseCommit+`"`) {
 		t.Fatalf("self-hosted GitLab PR calls = %+v", selfGLCalls)
 	}
 
@@ -965,7 +994,12 @@ func TestGitReposWithPostgres(t *testing.T) {
 	bbServerLease := claimSpecificScan(t, service, ctx, agentID, bbServerResult.ScanID, headCommit)
 	if err := service.CompleteScan(ctx, agentID, bbServerResult.ScanID, ScanReport{
 		Attempt: bbServerLease.Attempt, Token: bbServerLease.Token, Status: "completed",
-		Coverage: "complete", ResolvedCommit: headCommit,
+		Coverage: "complete", ResolvedCommit: headCommit, FilesProcessed: 1,
+		Findings: []ScanFinding{{
+			CommitSHA: headCommit, Path: "feature.php", BlobSHA256: strings.Repeat("e", 64),
+			RuleID: "php.dynamic-request", RuleVersion: "1.2.0", Category: "backdoor",
+			Severity: "high", Confidence: "medium", Line: 1,
+		}},
 	}, "00000000-0000-4000-8000-000000000001"); err != nil {
 		t.Fatal(err)
 	}
@@ -978,11 +1012,15 @@ func TestGitReposWithPostgres(t *testing.T) {
 	callsMu.Lock()
 	bbServerCalls := append([]githubCall{}, calls...)
 	callsMu.Unlock()
-	if len(bbServerCalls) != 2 ||
+	if len(bbServerCalls) != 4 ||
 		bbServerCalls[0].Path != "/rest/build-status/1.0/commits/"+headCommit ||
-		!strings.Contains(bbServerCalls[0].Body, `"state":"SUCCESSFUL"`) ||
+		!strings.Contains(bbServerCalls[0].Body, `"state":"FAILED"`) ||
 		bbServerCalls[1].Path != "/rest/api/1.0/projects/PROJ/repos/repo/pull-requests/9/comments" ||
-		!strings.Contains(bbServerCalls[1].Body, `"text"`) {
+		!strings.Contains(bbServerCalls[1].Body, `"text"`) ||
+		bbServerCalls[2].Method != http.MethodGet ||
+		bbServerCalls[2].Path != "/rest/api/1.0/projects/PROJ/repos/repo/pull-requests/9/diff" ||
+		bbServerCalls[3].Path != "/rest/api/1.0/projects/PROJ/repos/repo/pull-requests/9/comments" ||
+		!strings.Contains(bbServerCalls[3].Body, `"anchor"`) || !strings.Contains(bbServerCalls[3].Body, `"lineType":"ADDED"`) {
 		t.Fatalf("Bitbucket Server PR calls = %+v", bbServerCalls)
 	}
 
@@ -1003,6 +1041,47 @@ func TestGitReposWithPostgres(t *testing.T) {
 	}
 	if _, err := service.LookupGitBlobCache(ctx, agentID, []string{"bad key with spaces"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("LookupGitBlobCache(invalid key) error = %v, want ErrInvalid", err)
+	}
+	// Bounded load check for the central blob cache: 500 entries in allowed 100-item batches.
+	loadStart := time.Now()
+	for batch := 0; batch < 5; batch++ {
+		entries := make([]agentlink.GitBlobCacheEntry, 0, 100)
+		for item := 0; item < 100; item++ {
+			key := fmt.Sprintf("load-%03d-%03d|.php|%s|none|0|test", batch, item, strings.Repeat("f", 64))
+			entries = append(entries, agentlink.GitBlobCacheEntry{
+				Key: key, SHA256: strings.Repeat("9", 64), Findings: cacheFindings,
+			})
+		}
+		if err := service.StoreGitBlobCache(ctx, agentID, entries); err != nil {
+			t.Fatalf("StoreGitBlobCache(load batch %d) = %v", batch, err)
+		}
+	}
+	loadLookups := 0
+	for batch := 0; batch < 5; batch++ {
+		keys := make([]string, 0, 100)
+		for item := 0; item < 100; item++ {
+			keys = append(keys, fmt.Sprintf("load-%03d-%03d|.php|%s|none|0|test", batch, item, strings.Repeat("f", 64)))
+		}
+		found, err := service.LookupGitBlobCache(ctx, agentID, keys)
+		if err != nil || len(found) != 100 {
+			t.Fatalf("LookupGitBlobCache(load batch %d) = %d, %v", batch, len(found), err)
+		}
+		loadLookups += len(found)
+	}
+	t.Logf("central blob cache load: stored 500 entries, looked up %d entries in %s", loadLookups, time.Since(loadStart))
+	if _, err := pool.Exec(ctx, `INSERT INTO heemalscan.git_blob_cache(cache_key,sha256,findings,updated_at)
+		VALUES('expired-cache-key',repeat('8',64),'[]'::jsonb,clock_timestamp()-interval '31 days')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.pruneGitBlobCache(ctx); err != nil {
+		t.Fatalf("pruneGitBlobCache = %v", err)
+	}
+	var expiredCount, freshCount int
+	if err := pool.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE cache_key='expired-cache-key'),
+		count(*) FILTER (WHERE cache_key=$1) FROM heemalscan.git_blob_cache`, cacheKey).
+		Scan(&expiredCount, &freshCount); err != nil || expiredCount != 0 || freshCount != 1 {
+		t.Fatalf("cache retention expired=%d fresh=%d err=%v", expiredCount, freshCount, err)
 	}
 
 	// Operator grants limit Git finding access and occurrence history.

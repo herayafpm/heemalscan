@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
-  "version": "1.2.0",
+  "version": "1.3.0",
   "rules": [
+    {
+      "id": "php.tainted-sink",
+      "kind": "dataflow",
+      "languages": ["php"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "tainted_input_reaches_sink",
+      "all_of": [
+        "(?i)\\b(?:eval|assert|system|exec|shell_exec|passthru|popen|proc_open|create_function|call_user_func)\\s*\\("
+      ]
+    },
+    {
+      "id": "javascript.tainted-sink",
+      "kind": "dataflow",
+      "languages": ["javascript", "typescript"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "tainted_input_reaches_sink",
+      "all_of": ["\\b(?:eval|Function|execSync|exec|spawnSync|spawn)\\s*\\("]
+    },
+    {
+      "id": "python.tainted-sink",
+      "kind": "dataflow",
+      "languages": ["python"],
+      "category": "backdoor",
+      "severity": "high",
+      "confidence": "medium",
+      "action": "review",
+      "evidence": "tainted_input_reaches_sink",
+      "all_of": [
+        "\\b(?:eval|exec|__import__|os\\.system|os\\.popen|subprocess\\.(?:run|call|check_call|check_output|Popen))\\s*\\("
+      ]
+    },
     {
       "id": "php.dynamic-request",
       "kind": "pattern",

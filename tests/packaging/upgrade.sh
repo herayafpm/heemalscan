@@ -6,7 +6,7 @@ json_value() {
 
 sign_deb() {
     "$HEEMALSCAN_TEST_UPGRADE/heemalscan-update-package" pack --kind software --channel "$1-linux-amd64" \
-        --version "$2" --serial "$3" --minimum-engine 0.13.0 --released-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        --version "$2" --serial "$3" --minimum-engine 0.14.0 --released-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         --provenance integration/upgrade --key-id fixture --private-key "$work/update.key" --payload "$4" --out "$work/$5.hsupdate"
 }
 
@@ -24,12 +24,12 @@ exercise_upgrade() {
         install -d -m 0700 "$work/snapshots-$role"
         printf 'HEEMALSCAN_BACKUP_DIR=%s/snapshots-%s\nHEEMALSCAN_BACKUP_RECIPIENTS=%s\n' "$work" "$role" "$recipient" > "/etc/heemalscan-$role/backup.env"
     done
-    sign_deb server 0.13.0 1 "$server_deb" previous-server
-    sign_deb agent 0.13.0 1 "$agent_deb" previous-agent
-    sign_deb server 0.13.1-dev 2 "$HEEMALSCAN_TEST_UPGRADE/bad-migration.deb" bad-migration
-    sign_deb server 0.13.1-dev 3 "$HEEMALSCAN_TEST_UPGRADE/next-server.deb" next-server
-    sign_deb agent 0.13.1-dev 2 "$HEEMALSCAN_TEST_UPGRADE/next-agent.deb" next-agent
-    sign_deb server 0.13.2-dev 4 "$HEEMALSCAN_TEST_UPGRADE/bad-health.deb" bad-health
+    sign_deb server 0.14.0 1 "$server_deb" previous-server
+    sign_deb agent 0.14.0 1 "$agent_deb" previous-agent
+    sign_deb server 0.14.1-dev 2 "$HEEMALSCAN_TEST_UPGRADE/bad-migration.deb" bad-migration
+    sign_deb server 0.14.1-dev 3 "$HEEMALSCAN_TEST_UPGRADE/next-server.deb" next-server
+    sign_deb agent 0.14.1-dev 2 "$HEEMALSCAN_TEST_UPGRADE/next-agent.deb" next-agent
+    sign_deb server 0.14.2-dev 4 "$HEEMALSCAN_TEST_UPGRADE/bad-health.deb" bad-health
     pending=$(psql -XqAt -v ON_ERROR_STOP=1 -c "INSERT INTO heemalscan.jobs(target_id,trigger,profile,available_at)
         SELECT id,'manual','quick',now()+interval '10 minutes' FROM heemalscan.targets WHERE name='Package fixture' RETURNING id")
     [[ -n "$pending" ]]
@@ -52,7 +52,7 @@ exercise_upgrade() {
     heemalscan-server-admin upgrade status > "$work/status.json"
     [[ $(json_value "$work/status.json" phase) == rolled_back ]]
     [[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == "$base" ]]
-    [[ $(dpkg-query -W -f='${Version}' heemalscan-server) == 0.13.0 && ! -e "$server_state/.maintenance" ]]
+    [[ $(dpkg-query -W -f='${Version}' heemalscan-server) == 0.14.0 && ! -e "$server_state/.maintenance" ]]
     check_pending
     echo 'PASS: paket rusak ditolak dan kesalahan SQL memulihkan paket lama tanpa kehilangan antrean.'
 
@@ -78,7 +78,7 @@ exercise_upgrade() {
     check_pending
     heemalscan-agent-admin upgrade apply --candidate "$work/next-agent.hsupdate" --previous "$work/previous-agent.hsupdate" > "$work/agent-status.json"
     [[ $(json_value "$work/agent-status.json" phase) == complete && $(agent_identity) == "$identity" ]]
-    [[ $(dpkg-query -W -f='${Version}' heemalscan-agent) == 0.13.1~dev ]]
+    [[ $(dpkg-query -W -f='${Version}' heemalscan-agent) == 0.14.1~dev ]]
     echo 'PASS: interupsi migrasi dapat dilanjutkan dan upgrade agent mempertahankan identitas.'
 
     reject heemalscan-server-admin upgrade apply --candidate "$work/bad-health.hsupdate" --previous "$work/next-server.hsupdate"

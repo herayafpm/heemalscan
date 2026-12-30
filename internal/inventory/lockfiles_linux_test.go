@@ -61,6 +61,7 @@ version = "0.1.0"
 <dependency><groupId>org.example</groupId><artifactId>unresolved</artifactId><version>${prop.version}</version></dependency>
 </dependencies></project>`,
 		"gradle/gradle.lockfile": "# fixture\ncom.google.guava:guava:33.0.0-jre=compileClasspath\n",
+		"ruby/Gemfile.lock":      "GEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.0.0)\n    nokogiri (1.16.0-x86_64-linux)\n      racc (~> 1.4)\n\nPATH\n  remote: .\n  specs:\n    local_gem (0.1.0)\n\nPLATFORMS\n  ruby\n",
 	}
 	for file, data := range files {
 		target := filepath.Join(root, filepath.FromSlash(file))
@@ -91,6 +92,8 @@ version = "0.1.0"
 		{"NuGet", "trans.dep", "2.0.0", "nuget/packages.lock.json", "transitive"},
 		{"Maven", "org.apache.commons:commons-lang3", "3.14.0", "maven/pom.xml", "direct"},
 		{"Maven", "com.google.guava:guava", "33.0.0-jre", "gradle/gradle.lockfile", "unknown"},
+		{"RubyGems", "rack", "3.0.0", "ruby/Gemfile.lock", "unknown"},
+		{"RubyGems", "nokogiri", "1.16.0", "ruby/Gemfile.lock", "unknown"},
 	} {
 		if !slices.ContainsFunc(result.Components, func(c agentlink.Component) bool {
 			return c.Ecosystem == want.ecosystem && c.Name == want.name && c.Version == want.version &&
@@ -102,7 +105,7 @@ version = "0.1.0"
 	if !slices.Contains(result.Issues, "local_dependency") {
 		t.Errorf("editable poetry package did not report local_dependency: %+v", result.Issues)
 	}
-	for _, name := range []string{"editable-pkg", "local-crate", "local.project", "test-only", "unresolved"} {
+	for _, name := range []string{"editable-pkg", "local-crate", "local.project", "test-only", "unresolved", "local_gem", "racc"} {
 		if slices.ContainsFunc(result.Components, func(c agentlink.Component) bool {
 			return c.Name == name
 		}) {

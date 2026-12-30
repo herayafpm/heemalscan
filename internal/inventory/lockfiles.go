@@ -423,6 +423,63 @@ func (c *collector) mavenPom(data []byte, location string) {
 	}
 }
 
+func (c *collector) bundlerLock(data []byte, location string) {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	section := ""
+	inSpecs := false
+	found := false
+	for scanner.Scan() {
+		raw := strings.TrimRight(scanner.Text(), "\r")
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		if !strings.HasPrefix(raw, " ") {
+			section = strings.TrimSpace(raw)
+			inSpecs = false
+			if section == "PATH" {
+				c.issue("local_dependency")
+			}
+			continue
+		}
+		if section != "GEM" {
+			continue
+		}
+		if strings.TrimSpace(raw) == "specs:" {
+			inSpecs = true
+			continue
+		}
+		if !inSpecs || len(raw) < 5 || strings.HasPrefix(strings.TrimPrefix(raw, "    "), " ") {
+			continue
+		}
+		line := strings.TrimSpace(raw)
+		open := strings.LastIndex(line, " (")
+		if open <= 0 || !strings.HasSuffix(line, ")") {
+			continue
+		}
+		name := line[:open]
+		version := strings.TrimSuffix(line[open+2:], ")")
+		if platform := strings.Index(version, "-"); platform > 0 {
+			version = version[:platform]
+		}
+		if !rubyGemName.MatchString(name) || !rubyGemVersion.MatchString(version) {
+			if rubyGemName.MatchString(name) {
+				c.issue("unpinned_version")
+			} else {
+				c.issue("invalid_metadata")
+			}
+			continue
+		}
+		found = true
+		c.add("RubyGems", name, version, "declared", location, "unknown")
+	}
+	if scanner.Err() != nil {
+		c.issue("invalid_metadata")
+	} else if !found {
+		c.issue("no_supported_metadata")
+	}
+}
+
 func (c *collector) gradleLockfile(data []byte, location string) {
 	scanner := bufio.NewScanner(bytes.NewReader(data))
 	found := false

@@ -224,7 +224,8 @@ func (t *projectTree) project(dir string, markers map[string]bool, requirements 
 		if data := t.metadata(jsManifest, false); data != nil {
 			npmDirect = t.npmProject(data, jsManifest)
 		}
-		if !markers["package-lock.json"] && !markers["npm-shrinkwrap.json"] && len(npmDirect) != 0 {
+		if !markers["package-lock.json"] && !markers["npm-shrinkwrap.json"] &&
+			!markers["yarn.lock"] && !markers["pnpm-lock.yaml"] && len(npmDirect) != 0 {
 			t.issue("unpinned_version")
 		}
 	}
@@ -237,6 +238,20 @@ func (t *projectTree) project(dir string, markers map[string]bool, requirements 
 		name := path.Join(dir, lock)
 		if data := t.metadata(name, false); data != nil {
 			t.npm(data, name, npmDirect)
+		}
+	}
+	if markers["yarn.lock"] {
+		t.discovered = true
+		name := path.Join(dir, "yarn.lock")
+		if data := t.metadata(name, false); data != nil {
+			t.yarnLock(data, name, npmDirect)
+		}
+	}
+	if markers["pnpm-lock.yaml"] {
+		t.discovered = true
+		name := path.Join(dir, "pnpm-lock.yaml")
+		if data := t.metadata(name, false); data != nil {
+			t.pnpmLock(data, name, npmDirect)
 		}
 	}
 	if markers["node_modules"] {
@@ -260,10 +275,26 @@ func (t *projectTree) project(dir string, markers map[string]bool, requirements 
 	if markers[".venv"] && environment == "" {
 		t.pythonEnvironment(path.Join(dir, ".venv"), false)
 	}
-	for _, name := range []string{"yarn.lock", "pnpm-lock.yaml", "Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock"} {
-		if markers[name] {
-			t.issue("unsupported_format")
+	for _, item := range []struct {
+		marker, file string
+		parse        func([]byte, string)
+	}{
+		{"Pipfile.lock", "Pipfile.lock", t.pipfileLock},
+		{"poetry.lock", "poetry.lock", t.pythonLock},
+		{"pdm.lock", "pdm.lock", t.pythonLock},
+		{"uv.lock", "uv.lock", t.pythonLock},
+	} {
+		if !markers[item.marker] {
+			continue
 		}
+		t.discovered = true
+		name := path.Join(dir, item.file)
+		if data := t.metadata(name, false); data != nil {
+			item.parse(data, name)
+		}
+	}
+	if markers["Pipfile"] {
+		t.issue("unsupported_format")
 	}
 	if (markers["pyproject.toml"] || markers["requirements.in"]) && len(requirements) == 0 {
 		t.issue("unsupported_format")

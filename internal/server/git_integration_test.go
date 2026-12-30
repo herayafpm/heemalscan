@@ -264,6 +264,19 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 	if plan.Status != "planned" || plan.Version != 1 || plan.OwnerID != session.UserID {
 		t.Fatalf("Git plan = %+v", plan)
 	}
+	notices := valueOf[struct {
+		Items []gitrepos.GitPlanNotice `json:"items"`
+	}](t, admin.call("GET", "/api/v1/git/notifications?limit=10", nil, "", 200))
+	if len(notices.Items) != 0 {
+		t.Fatalf("Git notifications = %+v", notices)
+	}
+	reports := valueOf[struct {
+		Items []gitrepos.GitPRReportSummary `json:"items"`
+	}](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/pr-reports?limit=10", nil, "", 200))
+	if len(reports.Items) != 0 {
+		t.Fatalf("PR reports = %+v", reports)
+	}
+	admin.call("POST", "/api/v1/git/repositories/"+public.ID+"/pr-reports/"+scan.ID+"/retry", nil, csrf, 404)
 	admin.call("DELETE", "/api/v1/git/repositories/"+public.ID+"/webhook", nil, csrf, 204)
 	sendHook(signature, 404)
 	got := valueOf[gitrepos.Repository](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID, nil, "", 200))

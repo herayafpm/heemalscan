@@ -308,7 +308,8 @@ func maintainGitSchedules(ctx context.Context, service *gitrepos.Service, gate *
 		if _, err := gate.Work(func() (bool, error) {
 			reports, reportErr := service.ProcessGitPRReports(ctx, 5)
 			count, scanErr := service.RunScheduledScans(ctx)
-			return reports+count > 0, errors.Join(reportErr, scanErr)
+			planErr := service.RefreshGitPlanNotifications(ctx)
+			return reports+count > 0, errors.Join(reportErr, scanErr, planErr)
 		}); err != nil && ctx.Err() == nil {
 			slog.Warn("Penjadwalan scan Git atau laporan PR tertunda", "error", err)
 		}

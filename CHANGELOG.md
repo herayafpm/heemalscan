@@ -2,6 +2,24 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.11.0] - 2026-12-30
+
+### English
+
+- Git remediation plans now emit dashboard/outbound `remediation.*` notifications (deadline changed/reached, risk changed/expired, verified, reopened), expire risk acceptance automatically, auto-verify `awaiting_verification` plans on a complete later scan without the finding, and reopen `verified_fixed` plans when the finding reappears; `/perbaikan` lists Git plan notices with mark-read.
+- PR reporting: GitHub inline comments per finding (updated on retry), GitLab MR status/notes, Bitbucket PR build status/comments, PR report log with manual retry in the API and `/git` UI. Migration `0029_git_plans_pr_reports.sql`.
+- Lockfile inventory: added yarn.lock, pnpm-lock.yaml, Pipfile.lock, poetry.lock, pdm.lock, and uv.lock parsers (with local/editable dependency detection); central blob cache is now used for current-tree and PR diff scans as well as history.
+- Findings UI: Git findings in `/temuan` have triage/severity filters, pagination, and OSV links for vulnerability details.
+- Validation: VM Git and cross-host backup/restore tests with Git rows, local PostgreSQL/Go/API tests for plan verification/notifications, PR provider mocks, lockfile parsers, and central cache. Live GitHub PR check/comment delivery still uses a mock API in tests (no live-account run).
+
+### Bahasa Indonesia
+
+- Rencana perbaikan Git kini mengirim notifikasi `remediation.*` (tenggat berubah/tercapai, risiko berubah/berakhir, terverifikasi, reopen), mengakhiri penerimaan risiko otomatis, memverifikasi `awaiting_verification` pada scan lengkap berikutnya yang tidak lagi menemukan temuan, dan membuka kembali `verified_fixed` saat temuan muncul lagi; `/perbaikan` menampilkan notifikasi rencana Git dengan tandai dibaca.
+- Pelaporan PR: komentar inline GitHub per temuan (diperbarui saat retry), status/catatan MR GitLab, status build/komentar PR Bitbucket, log laporan PR dengan retry manual di API dan UI `/git`. Migrasi `0029_git_plans_pr_reports.sql`.
+- Inventaris lockfile: parser yarn.lock, pnpm-lock.yaml, Pipfile.lock, poetry.lock, pdm.lock, dan uv.lock (termasuk deteksi dependency lokal/editable); cache blob pusat kini dipakai untuk scan pohon terkini dan diff PR selain riwayat.
+- UI temuan: temuan Git di `/temuan` memiliki filter triase/severity, paginasi, dan tautan OSV untuk detail kerentanan.
+- Validasi: VM Git dan backup/restore lintas host dengan baris tabel Git, uji lokal PostgreSQL/Go/API untuk verifikasi/notifikasi rencana, mock provider PR, parser lockfile, dan cache pusat. Pengiriman check/komentar PR GitHub live masih memakai API tiruan di pengujian (belum dijalankan ke akun live).
+
 ## [0.10.0] - 2026-12-30
 
 ### English

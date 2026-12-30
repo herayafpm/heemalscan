@@ -54,6 +54,8 @@ type Service struct {
 	db           *pgxpool.Pool
 	aead         cipher.AEAD
 	githubAPI    string
+	gitlabAPI    string
+	bitbucketAPI string
 	githubClient *http.Client
 }
 
@@ -158,15 +160,20 @@ func New(db *pgxpool.Pool, installationKey []byte) (*Service, error) {
 		return nil, err
 	}
 	return &Service{db: db, aead: aead, githubAPI: defaultGitHubAPI,
+		gitlabAPI: defaultGitLabAPI, bitbucketAPI: defaultBitbucketAPI,
 		githubClient: &http.Client{Timeout: 10 * time.Second}}, nil
 }
 
-const defaultGitHubAPI = "https://api.github.com"
+const (
+	defaultGitHubAPI    = "https://api.github.com"
+	defaultGitLabAPI    = "https://gitlab.com/api/v4"
+	defaultBitbucketAPI = "https://api.bitbucket.org/2.0"
+)
 
 func (s *Service) RequireSchema(ctx context.Context) error {
 	var version int
 	return s.db.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
-		WHERE version=28 AND name='0028_git_pr_inventory_cache.sql'`).Scan(&version)
+		WHERE version=29 AND name='0029_git_plans_pr_reports.sql'`).Scan(&version)
 }
 
 func activeAdmin(ctx context.Context, tx pgx.Tx, actor auth.Principal) error {

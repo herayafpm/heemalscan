@@ -286,6 +286,66 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.Header().Set("X-Correlation-ID", correlation)
 		writeJSON(w, http.StatusAccepted, result)
 	})
+	a.register(mux, "/api/v1/git/repositories/{id}/pr-reports", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		limit, _, valid := parseOptionalQueryInt(w, r, "limit")
+		if !valid {
+			return
+		}
+		if limit == 0 {
+			limit = 20
+		}
+		result, err := repositories.ListGitPRReports(r.Context(), session.Principal, r.PathValue("id"), limit)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"items": result})
+	})
+	a.register(mux, "/api/v1/git/repositories/{id}/pr-reports/{scanId}/retry", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "pr_report.retry", 20) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.RetryGitPRReport(r.Context(), session.Principal, r.PathValue("id"), r.PathValue("scanId"), correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusAccepted, result)
+	})
+	a.register(mux, "/api/v1/git/notifications", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		limit, _, valid := parseOptionalQueryInt(w, r, "limit")
+		if !valid {
+			return
+		}
+		result, err := repositories.ListGitPlanNotices(r.Context(), session.Principal, limit)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"items": result})
+	})
+	a.register(mux, "/api/v1/git/notifications/{id}/read", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok {
+			return
+		}
+		if err := repositories.ReadGitPlanNotice(r.Context(), session.Principal, r.PathValue("id")); err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	a.register(mux, "/api/v1/git/findings", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, false)
 		if !ok {

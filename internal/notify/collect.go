@@ -123,6 +123,8 @@ var collectors = []string{
 				WHEN 'remediation.deadline_reached' THEN 'Tenggat perbaikan terlewati'
 				WHEN 'remediation.deadline_changed' THEN 'Tenggat perbaikan diubah'
 				WHEN 'remediation.risk_changed' THEN 'Penerimaan risiko diubah'
+				WHEN 'remediation.verified' THEN 'Perbaikan terverifikasi'
+				WHEN 'remediation.reopened' THEN 'Temuan muncul kembali'
 				WHEN 'license.expiry.30' THEN 'Lisensi berakhir dalam 30 hari'
 				WHEN 'license.expiry.7' THEN 'Lisensi berakhir dalam 7 hari'
 				WHEN 'license.expiry.1' THEN 'Lisensi berakhir dalam 1 hari'

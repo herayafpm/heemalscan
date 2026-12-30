@@ -77,6 +77,7 @@ SQL
         done
         install -m 0600 -- "$work/key-new" "$work/recovery-fixture.json" "$HEEMALSCAN_TEST_EXPORT/"
         printf '%s %s\n' "$HEEMALSCAN_FIXTURE_WEB_PORT" "$HEEMALSCAN_FIXTURE_AGENT_PORT" > "$HEEMALSCAN_TEST_EXPORT/ports"
+        if [[ ${HEEMALSCAN_TEST_GIT:-} == 1 ]]; then : > "$HEEMALSCAN_TEST_EXPORT/git"; fi
     fi
     echo 'PASS: backup terjadwal, rotasi dua penerima, kehilangan kunci, retensi, dan kegagalan parsial.'
 }

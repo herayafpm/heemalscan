@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -212,7 +213,7 @@ func collectGitTree(ctx context.Context, checkout, commit string, limit int64, m
 	return blobs, skipped, nil
 }
 
-func (s *Scanner) scanGitHistory(ctx context.Context, checkout, resolvedCommit string, rules []byte,
+func (s *Scanner) scanGitHistory(ctx context.Context, state State, client *http.Client, checkout, resolvedCommit string, rules []byte,
 	signatures *detect.SignatureSet, limits agentlink.WorkerLimits, report agentlink.GitScanReport, historyLimit int) agentlink.GitScanReport {
 	fail := func(code string) agentlink.GitScanReport {
 		report.Status, report.ErrorCode, report.Coverage = "failed", code, "failed"
@@ -248,6 +249,8 @@ func (s *Scanner) scanGitHistory(ctx context.Context, checkout, resolvedCommit s
 	}
 	defer blobRoot.Close()
 	cache := make(map[string]gitBlobScan)
+	remoteChecked := make(map[string]bool)
+	var uploads []agentlink.GitBlobCacheEntry
 	entries := 0
 	stop := false
 	maxBlobBytes := int64(limits.FileMiB) * filepipe.MiB
@@ -266,6 +269,30 @@ func (s *Scanner) scanGitHistory(ctx context.Context, checkout, resolvedCommit s
 		if skipped {
 			partial = true
 		}
+		pending := make(map[string]string)
+		var lookupKeys []string
+		for _, blob := range blobs {
+			ext := gitBlobExtension(blob.path)
+			localKey := blob.oid + "|" + ext
+			if _, cached := cache[localKey]; cached {
+				continue
+			}
+			fullKey := gitBlobCacheKey(blob.oid, ext, rules, signatures)
+			if remoteChecked[fullKey] {
+				continue
+			}
+			remoteChecked[fullKey] = true
+			pending[fullKey] = localKey
+			lookupKeys = append(lookupKeys, fullKey)
+		}
+		if len(lookupKeys) > 0 {
+			shared := s.lookupGitBlobCache(ctx, state, client, lookupKeys)
+			for fullKey, localKey := range pending {
+				if entry, ok := shared[fullKey]; ok {
+					cache[localKey] = gitBlobScan{sha: entry.SHA256, findings: entry.Findings, ok: true}
+				}
+			}
+		}
 		for _, blob := range blobs {
 			entries++
 			if entries > maxGitFiles {
@@ -283,6 +310,16 @@ func (s *Scanner) scanGitHistory(ctx context.Context, checkout, resolvedCommit s
 				}
 				scanned = s.materializeGitBlob(ctx, checkout, blobsDir, blobRoot, blob, ext, rules, signatures, limits)
 				cache[key] = scanned
+				if scanned.ok {
+					findings := scanned.findings
+					if findings == nil {
+						findings = []agentlink.GitScanFinding{}
+					}
+					uploads = append(uploads, agentlink.GitBlobCacheEntry{
+						Key:    gitBlobCacheKey(blob.oid, ext, rules, signatures),
+						SHA256: scanned.sha, Findings: findings,
+					})
+				}
 			}
 			if !scanned.ok {
 				partial = true
@@ -301,9 +338,16 @@ func (s *Scanner) scanGitHistory(ctx context.Context, checkout, resolvedCommit s
 				break
 			}
 		}
+		if len(uploads) >= gitBlobStoreBatch {
+			s.storeGitBlobCache(ctx, state, client, uploads)
+			uploads = uploads[:0]
+		}
 		if stop {
 			break
 		}
+	}
+	if len(uploads) > 0 {
+		s.storeGitBlobCache(ctx, state, client, uploads)
 	}
 	if ctx.Err() != nil {
 		return fail("scan_timeout")

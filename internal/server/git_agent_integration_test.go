@@ -121,4 +121,21 @@ func TestGitAgentEndpointsOverHTTPSWithPostgres(t *testing.T) {
 		len(detail.Findings) != 1 || detail.Findings[0].Path != "fixture.php" || detail.Findings[0].CommitSHA != commit {
 		t.Fatalf("completed scan detail = %+v", detail)
 	}
+	cacheKey := strings.Repeat("a", 40) + "|.php|" + strings.Repeat("f", 64) + "|none|0|test"
+	entry := agentlink.GitBlobCacheEntry{
+		Key: cacheKey, SHA256: strings.Repeat("9", 64),
+		Findings: []agentlink.GitScanFinding{{
+			RuleID: "php.dynamic-request", RuleVersion: "1.2.0", Category: "backdoor",
+			Severity: "high", Confidence: "medium", Line: 2,
+		}},
+	}
+	agent.call("POST", "/agent/v1/git/blobs/store", agentlink.GitBlobCacheStore{Items: []agentlink.GitBlobCacheEntry{entry}}, "", 204)
+	lookup := valueOf[agentlink.GitBlobCacheResponse](t, agent.call("POST", "/agent/v1/git/blobs/lookup",
+		agentlink.GitBlobCacheLookup{Keys: []string{cacheKey}}, "", 200))
+	if len(lookup.Items) != 1 || lookup.Items[0].Key != cacheKey || len(lookup.Items[0].Findings) != 1 ||
+		lookup.Items[0].Findings[0].RuleID != "php.dynamic-request" {
+		t.Fatalf("blob cache lookup = %+v", lookup)
+	}
+	agent.call("POST", "/agent/v1/git/blobs/lookup", agentlink.GitBlobCacheLookup{Keys: []string{"bad key"}}, "", 400)
+	plain.call("POST", "/agent/v1/git/blobs/lookup", agentlink.GitBlobCacheLookup{Keys: []string{cacheKey}}, "", 401)
 }

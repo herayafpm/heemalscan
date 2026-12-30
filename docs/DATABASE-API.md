@@ -38,7 +38,7 @@ Pusat menyimpan tanda terima event agent berdasarkan ID agent dan ID event. Pusa
 
 ## Pembaruan data advisori
 
-Terapkan seluruh migrasi hingga `0025_git_operations_2.sql` sebelum menjalankan pusat versi ini. Aktifkan `--advisory-online` pada konfigurasi pusat atau set `HEEMALSCAN_ADVISORY_ONLINE=true` pada konfigurasi paket `.deb` untuk menjadwalkan pengunduhan HTTPS dari dump OSV Packagist, PyPI, npm, dan Go serta feed OVAL image Ubuntu 26.04 dari Canonical. Instalasi offline dapat mengimpor paket bertanda tangan. [Dump OSV per ekosistem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Feed OVAL Canonical](https://security-metadata.canonical.com/oval/)
+Terapkan seluruh migrasi hingga `0028_git_pr_inventory_cache.sql` sebelum menjalankan pusat versi ini. Aktifkan `--advisory-online` pada konfigurasi pusat atau set `HEEMALSCAN_ADVISORY_ONLINE=true` pada konfigurasi paket `.deb` untuk menjadwalkan pengunduhan HTTPS dari dump OSV Packagist, PyPI, npm, dan Go serta feed OVAL image Ubuntu 26.04 dari Canonical. Instalasi offline dapat mengimpor paket bertanda tangan. [Dump OSV per ekosistem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Feed OVAL Canonical](https://security-metadata.canonical.com/oval/)
 
 Administrator dapat mengatur interval pemeriksaan dan ambang usang melalui pengaturan global. Default-nya satu jam dengan jitter dan ambang 24 jam sejak pemeriksaan yang berhasil. Pusat mencatat ETag sesudah promosi berhasil dan melakukan backoff per sumber dengan menghormati `Retry-After`. Halaman **Advisori** menampilkan waktu data hulu, pemeriksaan terakhir, kegagalan, dan dataset aktif. Permintaan ke penyedia feed tidak menyertakan inventaris atau identitas target. URL dari isi advisori tidak diikuti.
 
@@ -72,6 +72,14 @@ Runtime mengambil data dari OSV dan build HeemalScan tidak menyertakan dump advi
 Buat rencana melalui `POST /api/v1/remediation-plans` dengan ID temuan dan `Idempotency-Key`. Lihat rencana, notifikasi penerima, dan panduan melalui `GET /api/v1/targets/{id}/remediation-plans`. Parameter `finding` memilih temuan dan `cursor` mengambil halaman lanjutan. Ubah rencana melalui `PUT /api/v1/targets/{id}/remediation-plans/{finding}` dengan versi yang terakhir dibaca. HTTP 409 menandakan versi rencana berubah.
 
 Semua operasi memakai sesi HTTPS. Perubahan memerlukan CSRF dan izin baca serta triase pada target. Penerima dapat menandai notifikasi pribadi melalui `POST /api/v1/targets/{id}/remediation-notifications/{notice}/read`. Hanya hasil verifikasi berbasis inventaris yang menetapkan status `verified_fixed`. [Kontrak OpenAPI](../api/openapi.json)
+
+## Git, temuan, dan cache pusat
+
+Migrasi Git mencakup `0022_git_repositories.sql` sampai `0028_git_pr_inventory_cache.sql`. Tabel utama: `git_credentials`, `git_repositories`, `git_agent_allowed_hosts`, `git_agent_known_hosts`, `git_repository_scans`, `git_scan_findings`, `git_webhook_deliveries`, `git_repository_findings`, `git_finding_occurrences`, `git_remediation_plans`, `git_scan_components`, `git_scan_vulnerabilities`, `git_pr_reports`, dan `git_blob_cache`.
+
+Endpoint Git admin: `GET/PUT /api/v1/git/repositories/{id}`, `POST .../test`, `GET .../webhooks`, `POST .../webhooks/{deliveryId}/retry`, `GET /api/v1/git/findings`, `POST /api/v1/git/findings/{id}/status`, dan `PUT /api/v1/git/findings/{id}/plan`. Endpoint agent mTLS: `/agent/v1/git/scans/claim`, `/agent/v1/git/scans/{id}/result`, `/agent/v1/git/blobs/lookup`, dan `/agent/v1/git/blobs/store`.
+
+Pencocokan lockfile Git memakai dataset advisori aktif yang sama dengan target dan menyimpan hasil `affected`/`unknown` per scan; temuan `affected` masuk `git_repository_findings` dengan kategori `vulnerability` dan detail JSON. Laporan PR GitHub memakai antrean `git_pr_reports` dan kredensial token terenkripsi. [Kontrak OpenAPI](../api/openapi.json)
 
 ## Lisensi
 

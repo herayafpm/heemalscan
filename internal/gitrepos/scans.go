@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,25 +13,55 @@ import (
 
 	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"github.com/herayafpm/heemalscan/internal/auth"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 	"github.com/herayafpm/heemalscan/internal/targetpath"
+	"github.com/herayafpm/heemalscan/internal/vulnerabilities"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type Scan struct {
-	ID             string     `json:"id"`
-	RepositoryID   string     `json:"repository_id"`
-	Ref            string     `json:"ref"`
-	IncludeHistory bool       `json:"include_history"`
-	Status         string     `json:"status"`
-	ErrorCode      string     `json:"error_code,omitempty"`
-	ResolvedCommit string     `json:"resolved_commit,omitempty"`
-	Coverage       string     `json:"coverage,omitempty"`
-	FilesProcessed int64      `json:"files_processed"`
-	FindingsCount  int        `json:"findings_count"`
-	CreatedAt      time.Time  `json:"created_at"`
-	StartedAt      *time.Time `json:"started_at,omitempty"`
-	FinishedAt     *time.Time `json:"finished_at,omitempty"`
+	ID                string     `json:"id"`
+	RepositoryID      string     `json:"repository_id"`
+	Ref               string     `json:"ref"`
+	BaseRef           string     `json:"base_ref,omitempty"`
+	BaseSHA           string     `json:"base_sha,omitempty"`
+	HeadSHA           string     `json:"head_sha,omitempty"`
+	PullRequestNumber int        `json:"pull_request_number,omitempty"`
+	IncludeHistory    bool       `json:"include_history"`
+	Status            string     `json:"status"`
+	ErrorCode         string     `json:"error_code,omitempty"`
+	ResolvedCommit    string     `json:"resolved_commit,omitempty"`
+	Coverage          string     `json:"coverage,omitempty"`
+	FilesProcessed    int64      `json:"files_processed"`
+	FindingsCount     int        `json:"findings_count"`
+	CreatedAt         time.Time  `json:"created_at"`
+	StartedAt         *time.Time `json:"started_at,omitempty"`
+	FinishedAt        *time.Time `json:"finished_at,omitempty"`
+}
+
+type ScanComponent struct {
+	Ecosystem      string `json:"ecosystem"`
+	PackageName    string `json:"package_name"`
+	Version        string `json:"version"`
+	Location       string `json:"location"`
+	DependencyKind string `json:"dependency_kind"`
+	EvidenceSource string `json:"evidence_source"`
+}
+
+type ScanVulnerability struct {
+	Ecosystem      string   `json:"ecosystem"`
+	PackageName    string   `json:"package_name"`
+	PackageVersion string   `json:"package_version"`
+	Location       string   `json:"location"`
+	DependencyKind string   `json:"dependency_kind"`
+	AdvisoryID     string   `json:"advisory_id"`
+	Aliases        []string `json:"aliases"`
+	Summary        string   `json:"summary"`
+	Severity       string   `json:"severity"`
+	Applicability  string   `json:"applicability"`
+	Confidence     string   `json:"confidence"`
+	FixedVersion   string   `json:"fixed_version,omitempty"`
 }
 
 type ScanFinding struct {
@@ -74,41 +105,50 @@ type FindingQuery struct {
 
 type ScanDetail struct {
 	Scan
-	Findings      []ScanFinding `json:"findings"`
-	TotalFindings int           `json:"total_findings"`
-	Limit         int           `json:"limit"`
-	Offset        int           `json:"offset"`
+	Findings        []ScanFinding       `json:"findings"`
+	TotalFindings   int                 `json:"total_findings"`
+	Limit           int                 `json:"limit"`
+	Offset          int                 `json:"offset"`
+	Components      []ScanComponent     `json:"components"`
+	Vulnerabilities []ScanVulnerability `json:"vulnerabilities"`
 }
 
 type ScanReport struct {
-	Attempt        int           `json:"attempt"`
-	Token          string        `json:"token"`
-	Status         string        `json:"status"`
-	ErrorCode      string        `json:"error_code,omitempty"`
-	ResolvedCommit string        `json:"resolved_commit"`
-	Coverage       string        `json:"coverage,omitempty"`
-	FilesProcessed int64         `json:"files_processed"`
-	Findings       []ScanFinding `json:"findings"`
+	Attempt           int                   `json:"attempt"`
+	Token             string                `json:"token"`
+	Status            string                `json:"status"`
+	ErrorCode         string                `json:"error_code,omitempty"`
+	ResolvedCommit    string                `json:"resolved_commit"`
+	Coverage          string                `json:"coverage,omitempty"`
+	FilesProcessed    int64                 `json:"files_processed"`
+	Findings          []ScanFinding         `json:"findings"`
+	Components        []agentlink.Component `json:"components,omitempty"`
+	InventoryIssues   []string              `json:"inventory_issues,omitempty"`
+	InventoryCoverage string                `json:"inventory_coverage,omitempty"`
 }
 
 type ScanLease struct {
-	ScanID         string    `json:"scan_id"`
-	RepositoryID   string    `json:"repository_id"`
-	Name           string    `json:"name"`
-	URL            string    `json:"url"`
-	DefaultBranch  string    `json:"default_branch"`
-	Ref            string    `json:"ref"`
-	IncludeHistory bool      `json:"include_history"`
-	HistoryLimit   int       `json:"history_limit"`
-	CredentialKind string    `json:"credential_kind,omitempty"`
-	Username       string    `json:"username,omitempty"`
-	Secret         string    `json:"secret,omitempty"`
-	KnownHosts     string    `json:"known_hosts,omitempty"`
-	AllowPrivate   bool      `json:"allow_private"`
-	Attempt        int       `json:"attempt"`
-	Token          string    `json:"token"`
-	ExpiresAt      time.Time `json:"lease_expires_at"`
-	Deadline       time.Time `json:"deadline"`
+	ScanID            string    `json:"scan_id"`
+	RepositoryID      string    `json:"repository_id"`
+	Name              string    `json:"name"`
+	URL               string    `json:"url"`
+	DefaultBranch     string    `json:"default_branch"`
+	Ref               string    `json:"ref"`
+	BaseRef           string    `json:"base_ref,omitempty"`
+	BaseSHA           string    `json:"base_sha,omitempty"`
+	HeadSHA           string    `json:"head_sha,omitempty"`
+	PullRequestNumber int       `json:"pull_request_number,omitempty"`
+	IncludeHistory    bool      `json:"include_history"`
+	HistoryLimit      int       `json:"history_limit"`
+	CredentialKind    string    `json:"credential_kind,omitempty"`
+	Username          string    `json:"username,omitempty"`
+	Secret            string    `json:"secret,omitempty"`
+	KnownHosts        string    `json:"known_hosts,omitempty"`
+	AllowPrivate      bool      `json:"allow_private"`
+	Attempt           int       `json:"attempt"`
+	Token             string    `json:"token"`
+	ExpiresAt         time.Time `json:"lease_expires_at"`
+	Deadline          time.Time `json:"deadline"`
 }
 
 type gitScanQuerier interface {
@@ -160,12 +200,22 @@ func validFinding(item ScanFinding) bool {
 	}) < 0
 }
 
+const scanColumns = `id::text,repository_id::text,ref,include_history,status,COALESCE(error_code,''),
+	resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at,
+	base_ref,base_sha,head_sha,COALESCE(pull_request_number,0)`
+
+const scanColumnsAliased = `s.id::text,s.repository_id::text,s.ref,s.include_history,s.status,
+	COALESCE(s.error_code,''),s.resolved_commit,s.coverage,s.files_processed,s.findings_count,
+	s.created_at,s.started_at,s.finished_at,s.base_ref,s.base_sha,s.head_sha,
+	COALESCE(s.pull_request_number,0)`
+
 func scanFromRow(row pgx.Row) (Scan, error) {
 	var item Scan
 	var started, finished *time.Time
 	err := row.Scan(&item.ID, &item.RepositoryID, &item.Ref, &item.IncludeHistory, &item.Status,
 		&item.ErrorCode, &item.ResolvedCommit, &item.Coverage, &item.FilesProcessed,
-		&item.FindingsCount, &item.CreatedAt, &started, &finished)
+		&item.FindingsCount, &item.CreatedAt, &started, &finished,
+		&item.BaseRef, &item.BaseSHA, &item.HeadSHA, &item.PullRequestNumber)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Scan{}, ErrNotFound
 	}
@@ -220,8 +270,7 @@ func (s *Service) CreateScan(ctx context.Context, actor auth.Principal, reposito
 		result, err = scanFromRow(tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_scans
 			(repository_id,requested_by,ref,include_history)
 			VALUES($1,$2,$3,$4)
-			RETURNING id::text,repository_id::text,ref,include_history,status,COALESCE(error_code,''),
-				resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at`,
+			RETURNING `+scanColumns,
 			repositoryID, actor.UserID, ref, request.IncludeHistory))
 		if err != nil {
 			return err
@@ -295,8 +344,7 @@ func (s *Service) ListScansQuery(ctx context.Context, actor auth.Principal, repo
 		return ScanList{}, err
 	}
 	args = append(args, query.Limit, query.Offset)
-	rows, err := s.db.Query(ctx, `SELECT id::text,repository_id::text,ref,include_history,status,
-		COALESCE(error_code,''),resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at
+	rows, err := s.db.Query(ctx, `SELECT `+scanColumns+`
 		FROM heemalscan.git_repository_scans WHERE `+where+`
 		ORDER BY created_at DESC, id DESC LIMIT $`+fmt.Sprint(len(args)-1)+` OFFSET $`+fmt.Sprint(len(args)), args...)
 	if err != nil {
@@ -353,8 +401,7 @@ func (s *Service) GetScanQuery(ctx context.Context, actor auth.Principal, reposi
 	if err != nil {
 		return ScanDetail{}, err
 	}
-	scan, err := scanFromRow(s.db.QueryRow(ctx, `SELECT id::text,repository_id::text,ref,include_history,status,
-		COALESCE(error_code,''),resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at
+	scan, err := scanFromRow(s.db.QueryRow(ctx, `SELECT `+scanColumns+`
 		FROM heemalscan.git_repository_scans WHERE id=$1 AND repository_id=$2`, scanID, repositoryID))
 	if err != nil {
 		return ScanDetail{}, err
@@ -374,7 +421,8 @@ func (s *Service) GetScanQuery(ctx context.Context, actor auth.Principal, reposi
 		filters = append(filters, fmt.Sprintf("commit_sha=$%d", len(args)))
 	}
 	where := strings.Join(filters, " AND ")
-	detail := ScanDetail{Scan: scan, Findings: []ScanFinding{}, Limit: query.Limit, Offset: query.Offset}
+	detail := ScanDetail{Scan: scan, Findings: []ScanFinding{}, Limit: query.Limit, Offset: query.Offset,
+		Components: []ScanComponent{}, Vulnerabilities: []ScanVulnerability{}}
 	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM heemalscan.git_scan_findings WHERE `+where, args...).Scan(&detail.TotalFindings); err != nil {
 		return ScanDetail{}, err
 	}
@@ -385,16 +433,57 @@ func (s *Service) GetScanQuery(ctx context.Context, actor auth.Principal, reposi
 	if err != nil {
 		return ScanDetail{}, err
 	}
-	defer rows.Close()
 	for rows.Next() {
 		var item ScanFinding
 		if err := rows.Scan(&item.CommitSHA, &item.Path, &item.BlobSHA256, &item.RuleID, &item.RuleVersion,
 			&item.Category, &item.Severity, &item.Confidence, &item.Line); err != nil {
+			rows.Close()
 			return ScanDetail{}, err
 		}
 		detail.Findings = append(detail.Findings, item)
 	}
-	return detail, rows.Err()
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return ScanDetail{}, err
+	}
+	componentRows, err := s.db.Query(ctx, `SELECT ecosystem,package_name,version,location,dependency_kind,evidence_source
+		FROM heemalscan.git_scan_components WHERE scan_id=$1 ORDER BY ecosystem,package_name,version,location`, scanID)
+	if err != nil {
+		return ScanDetail{}, err
+	}
+	for componentRows.Next() {
+		var item ScanComponent
+		if err := componentRows.Scan(&item.Ecosystem, &item.PackageName, &item.Version, &item.Location,
+			&item.DependencyKind, &item.EvidenceSource); err != nil {
+			componentRows.Close()
+			return ScanDetail{}, err
+		}
+		detail.Components = append(detail.Components, item)
+	}
+	err = componentRows.Err()
+	componentRows.Close()
+	if err != nil {
+		return ScanDetail{}, err
+	}
+	vulnerabilityRows, err := s.db.Query(ctx, `SELECT ecosystem,package_name,package_version,location,dependency_kind,
+		advisory_id,aliases,summary,severity,applicability,confidence,fixed_version
+		FROM heemalscan.git_scan_vulnerabilities WHERE scan_id=$1
+		ORDER BY applicability,severity,package_name,package_version,location,advisory_id`, scanID)
+	if err != nil {
+		return ScanDetail{}, err
+	}
+	defer vulnerabilityRows.Close()
+	for vulnerabilityRows.Next() {
+		var item ScanVulnerability
+		if err := vulnerabilityRows.Scan(&item.Ecosystem, &item.PackageName, &item.PackageVersion, &item.Location,
+			&item.DependencyKind, &item.AdvisoryID, &item.Aliases, &item.Summary, &item.Severity,
+			&item.Applicability, &item.Confidence, &item.FixedVersion); err != nil {
+			return ScanDetail{}, err
+		}
+		detail.Vulnerabilities = append(detail.Vulnerabilities, item)
+	}
+	return detail, vulnerabilityRows.Err()
 }
 
 func (s *Service) CancelScan(ctx context.Context, actor auth.Principal, repositoryID, scanID, correlation string) (Scan, error) {
@@ -416,8 +505,7 @@ func (s *Service) CancelScan(ctx context.Context, actor auth.Principal, reposito
 			FROM heemalscan.git_repositories r
 			WHERE s.id=$1 AND s.repository_id=$2 AND r.id=s.repository_id
 			  AND s.status IN ('queued','running')
-			RETURNING s.id::text,s.repository_id::text,s.ref,s.include_history,s.status,COALESCE(s.error_code,''),
-				s.resolved_commit,s.coverage,s.files_processed,s.findings_count,s.created_at,s.started_at,s.finished_at`,
+			RETURNING `+scanColumnsAliased,
 			scanID, repositoryID))
 		if errors.Is(err, ErrNotFound) {
 			var exists bool
@@ -454,11 +542,13 @@ func (s *Service) RetryScan(ctx context.Context, actor auth.Principal, repositor
 		if err := activeAdmin(ctx, tx, actor); err != nil {
 			return err
 		}
-		var ref, status string
+		var ref, baseRef, baseSHA, headSHA, status string
 		var includeHistory bool
-		err := tx.QueryRow(ctx, `SELECT ref,include_history,status FROM heemalscan.git_repository_scans
+		var pullRequestNumber int
+		err := tx.QueryRow(ctx, `SELECT ref,base_ref,base_sha,head_sha,COALESCE(pull_request_number,0),
+			include_history,status FROM heemalscan.git_repository_scans
 			WHERE id=$1 AND repository_id=$2 FOR SHARE`, scanID, repositoryID).
-			Scan(&ref, &includeHistory, &status)
+			Scan(&ref, &baseRef, &baseSHA, &headSHA, &pullRequestNumber, &includeHistory, &status)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -496,10 +586,10 @@ func (s *Service) RetryScan(ctx context.Context, actor auth.Principal, repositor
 			}
 		}
 		result, err = scanFromRow(tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_scans
-			(repository_id,requested_by,ref,include_history) VALUES($1,$2,$3,$4)
-			RETURNING id::text,repository_id::text,ref,include_history,status,COALESCE(error_code,''),
-				resolved_commit,coverage,files_processed,findings_count,created_at,started_at,finished_at`,
-			repositoryID, actor.UserID, ref, includeHistory))
+			(repository_id,requested_by,ref,include_history,base_ref,base_sha,head_sha,pull_request_number)
+			VALUES($1,$2,$3,$4,$5,$6,$7,NULLIF($8,0))
+			RETURNING `+scanColumns,
+			repositoryID, actor.UserID, ref, includeHistory, baseRef, baseSHA, headSHA, pullRequestNumber))
 		if err != nil {
 			return err
 		}
@@ -532,18 +622,21 @@ func (s *Service) ClaimScan(ctx context.Context, agentID string) (ScanLease, err
 			  AND s.lease_expires_at IS NOT NULL AND s.lease_expires_at<=clock_timestamp()`, agentID); err != nil {
 			return err
 		}
-		var scanID, repoID, name, rawURL, branch, ref string
+		var scanID, repoID, name, rawURL, branch, ref, baseRef, baseSHA, headSHA string
 		var includeHistory bool
-		var historyLimit int
+		var historyLimit, pullRequestNumber int
 		err := tx.QueryRow(ctx, `SELECT s.id::text,s.repository_id::text,r.name,r.normalized_url,r.default_branch,
-			COALESCE(NULLIF(s.ref,''),r.default_branch),s.include_history,r.history_commit_limit
+			COALESCE(NULLIF(s.head_sha,''),NULLIF(s.ref,''),r.default_branch),
+			s.include_history,r.history_commit_limit,s.base_ref,s.base_sha,s.head_sha,
+			COALESCE(s.pull_request_number,0)
 			FROM heemalscan.git_repository_scans s
 			JOIN heemalscan.git_repositories r ON r.id=s.repository_id
 			JOIN heemalscan.agents a ON a.id=r.agent_id
 			WHERE r.agent_id=$1 AND r.disabled_at IS NULL AND a.revoked_at IS NULL
 			  AND s.status='queued' AND s.deadline_at>clock_timestamp()
 			ORDER BY s.created_at,s.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED`, agentID).
-			Scan(&scanID, &repoID, &name, &rawURL, &branch, &ref, &includeHistory, &historyLimit)
+			Scan(&scanID, &repoID, &name, &rawURL, &branch, &ref, &includeHistory, &historyLimit,
+				&baseRef, &baseSHA, &headSHA, &pullRequestNumber)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -592,7 +685,8 @@ func (s *Service) ClaimScan(ctx context.Context, agentID string) (ScanLease, err
 		}
 		lease = ScanLease{
 			ScanID: scanID, RepositoryID: repoID, Name: name, URL: rawURL,
-			DefaultBranch: branch, Ref: ref, IncludeHistory: includeHistory, HistoryLimit: historyLimit,
+			DefaultBranch: branch, Ref: ref, BaseRef: baseRef, BaseSHA: baseSHA, HeadSHA: headSHA,
+			PullRequestNumber: pullRequestNumber, IncludeHistory: includeHistory, HistoryLimit: historyLimit,
 			AllowPrivate: parsedURL.RequiresAllowlist, KnownHosts: knownHosts,
 			Attempt: attempt, Token: tokenText, ExpiresAt: expires, Deadline: deadline,
 		}
@@ -632,7 +726,7 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 	if report.ResolvedCommit != "" && !scanCommit(report.ResolvedCommit) {
 		return ErrInvalid
 	}
-	if len(report.Findings) > 5000 {
+	if len(report.Findings) > 5000 || len(report.Components) > agentlink.MaxInventoryComponents {
 		return ErrInvalid
 	}
 	for _, finding := range report.Findings {
@@ -640,17 +734,35 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 			return ErrInvalid
 		}
 	}
+	for _, component := range report.Components {
+		if !inventory.ValidComponent(component) {
+			return ErrInvalid
+		}
+	}
+	var matches []vulnerabilities.ComponentMatch
+	if len(report.Components) > 0 {
+		var err error
+		matches, err = vulnerabilities.MatchComponents(ctx, s.db, report.Components)
+		if err != nil {
+			return err
+		}
+	}
 	tokenHash := sha256.Sum256([]byte(report.Token))
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var repositoryID string
 		var currentAttempt int
 		var leaseHash []byte
-		err := tx.QueryRow(ctx, `SELECT s.repository_id::text,s.attempt,s.lease_token_hash
+		var pullRequestNumber int
+		var normalizedURL, credentialKind string
+		err := tx.QueryRow(ctx, `SELECT s.repository_id::text,s.attempt,s.lease_token_hash,
+			COALESCE(s.pull_request_number,0),r.normalized_url,COALESCE(c.kind,'')
 			FROM heemalscan.git_repository_scans s
 			JOIN heemalscan.git_repositories r ON r.id=s.repository_id
+			LEFT JOIN heemalscan.git_credentials c ON c.id=r.credential_id AND c.revoked_at IS NULL
 			WHERE s.id=$1 AND r.agent_id=$2 AND s.status='running'
 			  AND s.deadline_at>clock_timestamp() AND s.lease_expires_at>clock_timestamp()
-			FOR UPDATE OF s`, scanID, agentID).Scan(&repositoryID, &currentAttempt, &leaseHash)
+			FOR UPDATE OF s`, scanID, agentID).
+			Scan(&repositoryID, &currentAttempt, &leaseHash, &pullRequestNumber, &normalizedURL, &credentialKind)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrConflict
 		}
@@ -670,16 +782,17 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 		if err != nil {
 			return err
 		}
+		commit := report.ResolvedCommit
 		for index, finding := range report.Findings {
-			commit := finding.CommitSHA
-			if commit == "" {
-				commit = report.ResolvedCommit
+			findingCommit := finding.CommitSHA
+			if findingCommit == "" {
+				findingCommit = commit
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_scan_findings
 				(scan_id,repository_id,commit_sha,path,blob_sha256,rule_id,rule_version,
 				 category,severity,confidence,line,ordinal)
 				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-				scanID, repositoryID, commit, finding.Path, finding.BlobSHA256,
+				scanID, repositoryID, findingCommit, finding.Path, finding.BlobSHA256,
 				finding.RuleID, finding.RuleVersion, finding.Category, finding.Severity,
 				finding.Confidence, finding.Line, index); err != nil {
 				return err
@@ -695,7 +808,7 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 					rule_version=EXCLUDED.rule_version,severity=EXCLUDED.severity,confidence=EXCLUDED.confidence,
 					last_commit_sha=EXCLUDED.last_commit_sha,last_seen_at=clock_timestamp()
 				RETURNING id::text`, repositoryID, fingerprint[:], finding.Path, finding.RuleID,
-				finding.RuleVersion, finding.Category, finding.Severity, finding.Confidence, commit).
+				finding.RuleVersion, finding.Category, finding.Severity, finding.Confidence, findingCommit).
 				Scan(&findingID); err != nil {
 				return err
 			}
@@ -703,15 +816,84 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 				(finding_id,repository_id,scan_id,commit_sha,path,line)
 				VALUES($1,$2,$3,$4,$5,$6)
 				ON CONFLICT (scan_id,finding_id,commit_sha,path) DO NOTHING`,
-				findingID, repositoryID, scanID, commit, finding.Path, finding.Line); err != nil {
+				findingID, repositoryID, scanID, findingCommit, finding.Path, finding.Line); err != nil {
+				return err
+			}
+		}
+		for _, component := range report.Components {
+			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_scan_components
+				(scan_id,repository_id,ecosystem,package_name,version,location,dependency_kind,evidence_source)
+				VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
+				scanID, repositoryID, component.Ecosystem, component.Name, component.Version,
+				component.Location, component.Kind, component.Source); err != nil {
+				return err
+			}
+		}
+		for _, match := range matches {
+			aliases := match.Aliases
+			if aliases == nil {
+				aliases = []string{}
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_scan_vulnerabilities
+				(scan_id,repository_id,ecosystem,package_name,package_version,location,dependency_kind,
+				 advisory_id,aliases,summary,severity,applicability,confidence,fixed_version)
+				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+				ON CONFLICT DO NOTHING`,
+				scanID, repositoryID, match.Ecosystem, match.PackageName, match.PackageVersion,
+				match.Location, match.DependencyKind, match.AdvisoryID, aliases, match.Summary,
+				match.Severity, match.Applicability, match.Confidence, match.FixedVersion); err != nil {
+				return err
+			}
+			if match.Applicability != "affected" || match.AdvisoryID == "" || !targetpath.Relative(match.Location) {
+				continue
+			}
+			ruleID := "vuln:" + match.AdvisoryID
+			if len(ruleID) > 128 {
+				ruleID = ruleID[:128]
+			}
+			details, err := json.Marshal(map[string]any{
+				"ecosystem": match.Ecosystem, "package_name": match.PackageName,
+				"version": match.PackageVersion, "location": match.Location,
+				"advisory_id": match.AdvisoryID, "aliases": aliases,
+				"summary": match.Summary, "fixed_version": match.FixedVersion,
+			})
+			if err != nil {
+				return err
+			}
+			fingerprint := sha256.Sum256([]byte("gitfinding|" + repositoryID + "|" + match.Location + "|" +
+				ruleID + "|vulnerability"))
+			var findingID string
+			if err := tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_findings
+				(repository_id,fingerprint,path,rule_id,rule_version,category,severity,confidence,
+				 first_commit_sha,last_commit_sha,first_seen_at,last_seen_at,details)
+				VALUES($1,$2,$3,$4,'osv','vulnerability',$5,$6,$7,$7,clock_timestamp(),clock_timestamp(),$8::jsonb)
+				ON CONFLICT (repository_id,fingerprint) DO UPDATE SET
+					rule_version=EXCLUDED.rule_version,severity=EXCLUDED.severity,confidence=EXCLUDED.confidence,
+					last_commit_sha=EXCLUDED.last_commit_sha,last_seen_at=clock_timestamp(),details=EXCLUDED.details
+				RETURNING id::text`, repositoryID, fingerprint[:], match.Location, ruleID,
+				match.Severity, match.Confidence, commit, string(details)).Scan(&findingID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_finding_occurrences
+				(finding_id,repository_id,scan_id,commit_sha,path,line)
+				VALUES($1,$2,$3,$4,$5,0)
+				ON CONFLICT (scan_id,finding_id,commit_sha,path) DO NOTHING`,
+				findingID, repositoryID, scanID, commit, match.Location); err != nil {
+				return err
+			}
+		}
+		if pullRequestNumber > 0 && credentialKind == "token" && isGitHubRepositoryURL(normalizedURL) {
+			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_pr_reports
+				(scan_id,repository_id,pull_request_number) VALUES($1,$2,$3)
+				ON CONFLICT(scan_id) DO NOTHING`, scanID, repositoryID, pullRequestNumber); err != nil {
 				return err
 			}
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO heemalscan.audit_events
 			(correlation_id,agent_id,action,object_type,object_id,outcome,redacted_details)
 			VALUES($1,$2,'git.scan.completed','git_repository',$3,'success',
-			       jsonb_build_object('status',$4::text,'findings',$5::integer))`,
-			correlation, agentID, repositoryID, report.Status, len(report.Findings))
+			       jsonb_build_object('status',$4::text,'findings',$5::integer,'vulnerabilities',$6::integer,'components',$7::integer))`,
+			correlation, agentID, repositoryID, report.Status, len(report.Findings), len(matches), len(report.Components))
 		return err
 	})
 }

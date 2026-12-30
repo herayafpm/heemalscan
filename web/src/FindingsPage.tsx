@@ -222,6 +222,15 @@ export default function FindingsPage() {
                 {finding.severity}/{finding.confidence}) ·{' '}
                 {tr('kemunculan', 'occurrences')} {finding.occurrences}
               </p>
+              {finding.details?.summary && (
+                <p>
+                  {finding.details.package_name &&
+                    `${finding.details.package_name}@${finding.details.version || ''} · `}
+                  {finding.details.summary}
+                  {finding.details.fixed_version &&
+                    ` · ${tr('perbaikan', 'fix')} ${finding.details.fixed_version}`}
+                </p>
+              )}
               <label>
                 {tr('Triase', 'Triage')}
                 <select
@@ -234,7 +243,21 @@ export default function FindingsPage() {
                   <option value="reviewed">{tr('Ditinjau', 'Reviewed')}</option>
                   <option value="ignored">{tr('Diabaikan', 'Ignored')}</option>
                 </select>
-              </label>
+              </label>{' '}
+              <a
+                className="account-link"
+                href={`/perbaikan?git_finding=${finding.id}`}
+              >
+                {finding.plan
+                  ? tr('Lihat rencana perbaikan', 'View remediation plan')
+                  : tr('Buat rencana perbaikan', 'Create remediation plan')}
+              </a>
+              {finding.plan && (
+                <p>
+                  {tr('Rencana', 'Plan')}: {finding.plan.status}
+                  {finding.plan.owner && ` · ${finding.plan.owner}`}
+                </p>
+              )}
             </article>
           ))}
         </section>

@@ -211,6 +211,59 @@ func TestGitReposOverHTTPSWithPostgres(t *testing.T) {
 	if loadedKnown.KnownHosts != known.KnownHosts {
 		t.Fatalf("loaded known hosts = %+v", loadedKnown)
 	}
+	updated := valueOf[gitrepos.Repository](t, admin.call("PUT", "/api/v1/git/repositories/"+public.ID, map[string]any{
+		"name": "public-updated", "url": public.URL, "default_branch": "main",
+		"scan_interval_minutes": 15, "history_commit_limit": 20, "scan_retention_days": 30,
+	}, csrf, 200))
+	if updated.Name != "public-updated" || updated.ScanIntervalMin != 15 || updated.HistoryCommitLimit != 20 || updated.ScanRetentionDays != 30 {
+		t.Fatalf("updated repository = %+v", updated)
+	}
+	testScan := admin.call("POST", "/api/v1/git/repositories/"+public.ID+"/test", nil, csrf, 202)
+	if valueOf[gitrepos.Scan](t, testScan).Status != "queued" {
+		t.Fatalf("test scan = %s", testScan.body)
+	}
+	deliveryPage := valueOf[struct {
+		Items []gitrepos.WebhookDelivery `json:"items"`
+	}](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID+"/webhooks?limit=20", nil, "", 200))
+	if len(deliveryPage.Items) == 0 || deliveryPage.Items[0].DeliveryID != hookDelivery {
+		t.Fatalf("webhook deliveries = %+v", deliveryPage)
+	}
+	retryWebhook := valueOf[gitrepos.WebhookResult](t, admin.call("POST",
+		"/api/v1/git/repositories/"+public.ID+"/webhooks/"+hookDelivery+"/retry", nil, csrf, 202))
+	if !retryWebhook.Queued || retryWebhook.Ref != "feature/pr" || retryWebhook.ScanID == "" {
+		t.Fatalf("retry webhook = %+v", retryWebhook)
+	}
+	completedLease, err := repositories.ClaimScan(ctx, agentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commit := strings.Repeat("c", 40)
+	if err := repositories.CompleteScan(ctx, agentID, completedLease.ScanID, gitrepos.ScanReport{
+		Attempt: completedLease.Attempt, Token: completedLease.Token, Status: "completed",
+		Coverage: "complete", ResolvedCommit: commit, FilesProcessed: 1,
+		Findings: []gitrepos.ScanFinding{{
+			CommitSHA: commit, Path: "fixture.php", BlobSHA256: strings.Repeat("d", 64),
+			RuleID: "php.dynamic-request", RuleVersion: "1.2.0", Category: "backdoor",
+			Severity: "high", Confidence: "medium", Line: 1,
+		}},
+	}, "00000000-0000-4000-8000-000000000002"); err != nil {
+		t.Fatal(err)
+	}
+	findingPage := valueOf[gitrepos.GitFindingList](t, admin.call("GET", "/api/v1/git/findings?limit=10", nil, "", 200))
+	if findingPage.Total != 1 || len(findingPage.Items) != 1 || len(findingPage.Owners) == 0 {
+		t.Fatalf("Git findings = %+v", findingPage)
+	}
+	finding := findingPage.Items[0]
+	reviewed := valueOf[gitrepos.GitFinding](t, admin.call("POST", "/api/v1/git/findings/"+finding.ID+"/status",
+		map[string]any{"status": "reviewed", "version": finding.Version}, csrf, 200))
+	if reviewed.Status != "reviewed" || reviewed.Version != finding.Version+1 {
+		t.Fatalf("reviewed finding = %+v", reviewed)
+	}
+	plan := valueOf[gitrepos.GitPlan](t, admin.call("PUT", "/api/v1/git/findings/"+finding.ID+"/plan",
+		map[string]any{"status": "planned", "owner_id": session.UserID, "reason": "upgrade", "version": 0}, csrf, 200))
+	if plan.Status != "planned" || plan.Version != 1 || plan.OwnerID != session.UserID {
+		t.Fatalf("Git plan = %+v", plan)
+	}
 	admin.call("DELETE", "/api/v1/git/repositories/"+public.ID+"/webhook", nil, csrf, 204)
 	sendHook(signature, 404)
 	got := valueOf[gitrepos.Repository](t, admin.call("GET", "/api/v1/git/repositories/"+public.ID, nil, "", 200))

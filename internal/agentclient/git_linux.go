@@ -18,6 +18,7 @@ import (
 	"unicode"
 
 	"github.com/herayafpm/heemalscan/internal/agentlink"
+	"github.com/herayafpm/heemalscan/internal/inventory"
 	"github.com/herayafpm/heemalscan/internal/targetpath"
 	"github.com/herayafpm/heemalscan/internal/targetwatch"
 	"github.com/herayafpm/heemalscan/internal/workerbox"
@@ -52,7 +53,7 @@ func runGitScan(ctx context.Context, spool *Spool, state State, scanner *Scanner
 		return nil
 	}
 	scanCtx, cancel := context.WithDeadline(ctx, lease.Deadline)
-	report := scanner.scanGit(scanCtx, state, lease)
+	report := scanner.scanGit(scanCtx, state, lease, client)
 	cancel()
 	lease.Secret = ""
 	report.Attempt, report.Token = lease.Attempt, lease.Token
@@ -302,6 +303,28 @@ func (s *Scanner) cloneGitRepository(ctx context.Context, lease agentlink.GitSca
 		cleanup()
 		return "", "", nil, errors.New("commit Git tidak valid")
 	}
+	if lease.BaseSHA != "" {
+		if !gitCommitPattern.MatchString(lease.BaseSHA) {
+			cleanup()
+			return "", "", nil, errors.New("commit dasar Git tidak valid")
+		}
+		fetchBase := append(append([]string{}, hardened...), "-C", checkout, "fetch",
+			"--depth=1", "--no-tags", "origin", lease.BaseSHA)
+		if err := runGit(fetchBase...); err != nil {
+			cleanup()
+			if ctx.Err() != nil {
+				return "", "", nil, ctx.Err()
+			}
+			return "", "", nil, errors.New("commit dasar Git gagal diambil")
+		}
+		baseRev := exec.CommandContext(ctx, "git", "-C", checkout, "rev-parse", "FETCH_HEAD")
+		baseRev.Env = env
+		baseOutput, err := baseRev.Output()
+		if err != nil || strings.TrimSpace(string(baseOutput)) != lease.BaseSHA {
+			cleanup()
+			return "", "", nil, errors.New("commit dasar Git tidak cocok")
+		}
+	}
 	if err := prepareGitTree(checkout); err != nil {
 		cleanup()
 		return "", "", nil, err
@@ -327,7 +350,7 @@ func prepareGitTree(root string) error {
 	})
 }
 
-func (s *Scanner) scanGit(ctx context.Context, state State, lease agentlink.GitScanLease) agentlink.GitScanReport {
+func (s *Scanner) scanGit(ctx context.Context, state State, lease agentlink.GitScanLease, client *http.Client) agentlink.GitScanReport {
 	report := agentlink.GitScanReport{Findings: []agentlink.GitScanFinding{}}
 	fail := func(code string) agentlink.GitScanReport {
 		report.Status, report.ErrorCode, report.Coverage = "failed", code, "failed"
@@ -372,12 +395,19 @@ func (s *Scanner) scanGit(ctx context.Context, state State, lease agentlink.GitS
 	if err != nil {
 		return fail("rules_unavailable")
 	}
+	inventoryReport := inventory.Collect(int(root.Fd()), []string{".git"}, "")
+	report.Components = inventoryReport.Components
+	report.InventoryIssues = inventoryReport.Issues
+	report.InventoryCoverage = inventoryReport.Coverage
+	if lease.BaseSHA != "" {
+		return s.scanGitDiff(ctx, checkout, root, commit, lease.BaseSHA, rules, signatures, limits, report)
+	}
 	if lease.IncludeHistory {
 		historyLimit := lease.HistoryLimit
 		if historyLimit < 1 || historyLimit > maxGitHistoryCommits {
 			historyLimit = maxGitHistoryCommits
 		}
-		return s.scanGitHistory(ctx, checkout, commit, rules, signatures, limits, report, historyLimit)
+		return s.scanGitHistory(ctx, state, client, checkout, commit, rules, signatures, limits, report, historyLimit)
 	}
 	var files int64
 	partial := false

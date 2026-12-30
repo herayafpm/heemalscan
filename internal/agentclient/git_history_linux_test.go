@@ -168,6 +168,47 @@ func startGitHTTPSFixture(t *testing.T, fixture gitTestRepo) *httptest.Server {
 	return server
 }
 
+func TestParseChangedGitPaths(t *testing.T) {
+	output := []byte("second.php\x00../escape.php\x00.git/config\x00second.php\x00new file.txt\x00")
+	paths, truncated := parseChangedGitPaths(output, 10)
+	if truncated || len(paths) != 2 || paths[0] != "second.php" || paths[1] != "new file.txt" {
+		t.Fatalf("parseChangedGitPaths = %+v truncated=%v", paths, truncated)
+	}
+	paths, truncated = parseChangedGitPaths(output, 1)
+	if !truncated || len(paths) != 1 || paths[0] != "second.php" {
+		t.Fatalf("parseChangedGitPaths(limit) = %+v truncated=%v", paths, truncated)
+	}
+}
+
+func TestCloneGitRepositoryWithBaseAndDiff(t *testing.T) {
+	fixture := buildGitTestRepo(t)
+	server := startGitHTTPSFixture(t, fixture)
+	defer server.Close()
+	scanner := &Scanner{}
+	base, head := fixture.commits[0], fixture.commits[2]
+	checkout, commit, cleanup, err := scanner.cloneGitRepository(context.Background(), agentlink.GitScanLease{
+		URL: server.URL + "/repo.git", Ref: head, BaseSHA: base, AllowPrivate: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cleanup()
+	if commit != head {
+		t.Fatalf("commit = %q, want %q", commit, head)
+	}
+	paths, truncated, err := changedGitPaths(context.Background(), checkout, base, commit, 100)
+	if err != nil || truncated {
+		t.Fatalf("changedGitPaths = %+v truncated=%v err=%v", paths, truncated, err)
+	}
+	found := map[string]bool{}
+	for _, path := range paths {
+		found[path] = true
+	}
+	if !found["second.php"] || !found[".github/workflows/test.yml"] || found["removed.php"] || found["clean.txt"] {
+		t.Fatalf("changed paths = %+v", paths)
+	}
+}
+
 func TestCloneGitRepositoryByCommit(t *testing.T) {
 	fixture := buildGitTestRepo(t)
 	server := startGitHTTPSFixture(t, fixture)
@@ -234,7 +275,7 @@ func TestGitHistoryScanWithWorker(t *testing.T) {
 	report := scanner.scanGit(ctx, State{}, agentlink.GitScanLease{
 		ScanID: agentlink.NewID(), RepositoryID: agentlink.NewID(),
 		URL: server.URL + "/repo.git", IncludeHistory: true, AllowPrivate: true,
-	})
+	}, nil)
 	// The fixture contains .gitmodules, which the worker reports as unsupported
 	// rather than analyzed; the scan must therefore expose partial coverage.
 	if report.Status != "completed" &&

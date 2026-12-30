@@ -71,6 +71,10 @@ func post(ctx context.Context, address, path string, client *http.Client, input,
 }
 
 func exchange(ctx context.Context, address, method, path string, client *http.Client, input, output any) (int, error) {
+	return exchangeLimit(ctx, address, method, path, client, input, output, 128*1024)
+}
+
+func exchangeLimit(ctx context.Context, address, method, path string, client *http.Client, input, output any, limit int64) (int, error) {
 	address, err := HTTPSOrigin(address)
 	if err != nil {
 		return 0, err
@@ -108,8 +112,12 @@ func exchange(ctx context.Context, address, method, path string, client *http.Cl
 		_ = json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&body)
 		return response.StatusCode, HTTPError{Status: response.StatusCode, Code: body.Code}
 	}
-	contents, err := io.ReadAll(io.LimitReader(response.Body, 128*1024+1))
-	if err != nil || len(contents) > 128*1024 || json.Unmarshal(contents, output) != nil {
+	if output == nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, limit+1))
+		return response.StatusCode, nil
+	}
+	contents, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil || int64(len(contents)) > limit || json.Unmarshal(contents, output) != nil {
 		return response.StatusCode, errors.New("respons dari pusat tidak valid")
 	}
 	return response.StatusCode, nil

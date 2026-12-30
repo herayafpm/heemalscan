@@ -2,6 +2,22 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.10.0] - 2026-12-30
+
+### English
+
+- Git repositories: full edit endpoint/UI (name, URL, credential, branch, auto-scan interval, history limit, retention), connection test button/endpoint, periodic scan scheduler, and webhook delivery history with retry.
+- Git findings and remediation: stable deduplicated findings/occurrences, triage status, Git remediation plans in the API and /perbaikan UI (owner, deadline, reason, risk acceptance, verification), and per-finding `finding.detected` notifications.
+- Pull requests and compliance: GitHub/GitLab/Bitbucket PR metadata and base-head diff analysis, GitHub commit status and summary comment reporting for token-authenticated PRs (queued/retried), lockfile dependency inventory with active OSV advisory matching and vulnerability findings/details, plus a shared central blob cache across agents with 30-day cleanup. Migration `0028_git_pr_inventory_cache.sql`.
+- Validation: Debian 13 VM coverage extended with PR diff scan and Git lockfile inventory; backup/restore verifies Git rows (repositories, scans, credentials, known_hosts, webhook deliveries, findings, plan); local integration tests cover edit/test, scheduled scans, webhook retry, triage/plan, GitHub status/comment API against a local fixture, advisory matching, and central blob cache endpoints. Remaining gap: GitHub PR status/comment delivery is tested against a mock API, not a live GitHub account; live provider checks use signed webhook requests.
+
+### Bahasa Indonesia
+
+- Repositori Git: endpoint/UI edit lengkap (nama, URL, kredensial, branch, interval scan otomatis, batas riwayat, retensi), tombol/endpoint uji koneksi, penjadwal scan periodik, serta riwayat pengiriman webhook dengan retry.
+- Temuan dan perbaikan Git: temuan stabil terdeduplikasi beserta occurrence, triase, rencana perbaikan Git di API dan UI /perbaikan (owner, tenggat, alasan, penerimaan risiko, verifikasi), dan notifikasi `finding.detected` per temuan stabil.
+- Pull request dan kepatuhan: metadata PR GitHub/GitLab/Bitbucket dan analisis diff base-head, laporan status commit dan komentar ringkasan GitHub untuk PR bertoken (antre/retry), inventaris dependency lockfile dengan pencocokan advisori OSV aktif dan temuan/detail kerentanan, serta cache blob pusat bersama lintas agent dengan pembersihan 30 hari. Migrasi `0028_git_pr_inventory_cache.sql`.
+- Validasi: cakupan VM Debian 13 diperluas dengan scan diff PR dan inventaris lockfile Git; backup/restore memverifikasi baris Git (repositori, scan, kredensial, known_hosts, webhook delivery, temuan, rencana); uji integrasi lokal mencakup edit/uji koneksi, scan terjadwal, retry webhook, triase/rencana, API status/komentar GitHub terhadap fixture lokal, pencocokan advisori, dan endpoint cache blob pusat. Sisa celah: pengiriman status/komentar PR GitHub diuji terhadap API tiruan, bukan akun GitHub live; pemeriksaan provider live memakai request webhook bertanda tangan.
+
 ## [0.9.0] - 2026-12-30
 
 ### English

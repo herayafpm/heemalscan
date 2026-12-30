@@ -1304,6 +1304,10 @@ export default function GitReposPage() {
                             }`}
                             {scan.resolved_commit &&
                               ` · ${scan.resolved_commit.slice(0, 12)}`}
+                            {scan.pull_request_number &&
+                              ` · PR #${scan.pull_request_number}`}
+                            {scan.base_sha &&
+                              ` · diff ${scan.base_sha.slice(0, 8)}..${(scan.head_sha || scan.resolved_commit || '').slice(0, 8)}`}
                             {` · ${scan.files_processed} ${tr('file', 'files')}`}
                             {` · ${scan.findings_count} ${tr('temuan', 'findings')}`}
                             {scan.coverage && ` · ${scan.coverage}`}
@@ -1311,9 +1315,9 @@ export default function GitReposPage() {
                           </p>
                           <div className="settings-actions">
                             {(scan.status === 'completed' ||
-                              scan.status === 'partial') &&
-                              scan.findings_count > 0 && (
-                                <>
+                              scan.status === 'partial') && (
+                              <>
+                                {scan.findings_count > 0 && (
                                   <select
                                     value={findingFilters[scan.id] ?? ''}
                                     onChange={(event) =>
@@ -1343,17 +1347,18 @@ export default function GitReposPage() {
                                       {tr('Info', 'Info')}
                                     </option>
                                   </select>
-                                  <button
-                                    className="button button-secondary"
-                                    type="button"
-                                    onClick={() =>
-                                      void showScan(repository.id, scan.id)
-                                    }
-                                  >
-                                    {tr('Lihat temuan', 'View findings')}
-                                  </button>
-                                </>
-                              )}
+                                )}
+                                <button
+                                  className="button button-secondary"
+                                  type="button"
+                                  onClick={() =>
+                                    void showScan(repository.id, scan.id)
+                                  }
+                                >
+                                  {tr('Lihat temuan', 'View findings')}
+                                </button>
+                              </>
+                            )}
                             {(scan.status === 'queued' ||
                               scan.status === 'running') && (
                               <button
@@ -1388,7 +1393,64 @@ export default function GitReposPage() {
                                 {scanDetails[scan.id].findings.length} /{' '}
                                 {scanDetails[scan.id].total_findings}{' '}
                                 {tr('temuan', 'findings')}
+                                {' · '}
+                                {scanDetails[scan.id].components.length}{' '}
+                                {tr('komponen', 'components')}
+                                {' · '}
+                                {
+                                  scanDetails[scan.id].vulnerabilities.length
+                                }{' '}
+                                {tr('kerentanan', 'vulnerabilities')}
                               </p>
+                              {scanDetails[scan.id].vulnerabilities.length >
+                                0 && (
+                                <div>
+                                  <p>
+                                    <strong>
+                                      {tr(
+                                        'Kerentanan dependency lockfile',
+                                        'Lockfile dependency vulnerabilities',
+                                      )}
+                                    </strong>
+                                  </p>
+                                  {scanDetails[scan.id].vulnerabilities.map(
+                                    (item, index) => (
+                                      <p
+                                        key={`${item.advisory_id}-${item.package_name}-${index}`}
+                                      >
+                                        <code>{item.location}</code> ·{' '}
+                                        {item.package_name}@
+                                        {item.package_version} ·{' '}
+                                        <code>{item.advisory_id}</code> (
+                                        {item.applicability}/{item.severity})
+                                        {item.fixed_version &&
+                                          ` · ${tr('perbaikan', 'fix')} ${item.fixed_version}`}
+                                      </p>
+                                    ),
+                                  )}
+                                </div>
+                              )}
+                              {scanDetails[scan.id].components.length > 0 && (
+                                <details>
+                                  <summary>
+                                    {tr(
+                                      'Inventaris komponen Git',
+                                      'Git component inventory',
+                                    )}
+                                  </summary>
+                                  {scanDetails[scan.id].components
+                                    .slice(0, 100)
+                                    .map((item) => (
+                                      <p
+                                        key={`${item.ecosystem}-${item.package_name}-${item.version}-${item.location}`}
+                                      >
+                                        {item.ecosystem} · {item.package_name}@
+                                        {item.version} · {item.location} ·{' '}
+                                        {item.dependency_kind}
+                                      </p>
+                                    ))}
+                                </details>
+                              )}
                               {(() => {
                                 const grouped = new Map<
                                   string,

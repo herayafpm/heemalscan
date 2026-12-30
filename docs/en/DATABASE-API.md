@@ -38,7 +38,7 @@ The central server stores agent event acknowledgements by agent ID and event ID.
 
 ## Advisory data updates
 
-Apply all migrations up to `0025_git_operations_2.sql` before running the central server of this version. Enable `--advisory-online` in the central server configuration or set `HEEMALSCAN_ADVISORY_ONLINE=true` in the `.deb` package configuration to schedule HTTPS downloads of the OSV Packagist, PyPI, npm, and Go dumps as well as the Ubuntu 26.04 image OVAL feed from Canonical. Offline installations can import signed packages. [OSV dumps per ecosystem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Canonical OVAL feed](https://security-metadata.canonical.com/oval/)
+Apply all migrations up to `0028_git_pr_inventory_cache.sql` before running the central server of this version. Enable `--advisory-online` in the central server configuration or set `HEEMALSCAN_ADVISORY_ONLINE=true` in the `.deb` package configuration to schedule HTTPS downloads of the OSV Packagist, PyPI, npm, and Go dumps as well as the Ubuntu 26.04 image OVAL feed from Canonical. Offline installations can import signed packages. [OSV dumps per ecosystem](https://google.github.io/osv.dev/data/#per-ecosystem-downloads) · [Canonical OVAL feed](https://security-metadata.canonical.com/oval/)
 
 Administrators can set the check interval and staleness threshold through global settings. The defaults are one hour with jitter and a 24-hour threshold since the last successful check. The central server records the ETag after a successful promotion and performs per-source backoff while respecting `Retry-After`. The **Advisories** page shows upstream data time, the last check, failures, and the active dataset. Requests to feed providers do not include target inventory or identity. URLs from advisory content are not followed.
 
@@ -72,6 +72,14 @@ The runtime fetches data from OSV and HeemalScan builds do not include advisory 
 Create a plan through `POST /api/v1/remediation-plans` with a finding ID and `Idempotency-Key`. View plans, recipient notifications, and guidance through `GET /api/v1/targets/{id}/remediation-plans`. The `finding` parameter selects a finding and `cursor` fetches the next page. Change a plan through `PUT /api/v1/targets/{id}/remediation-plans/{finding}` with the last-read version. HTTP 409 indicates the plan version has changed.
 
 All operations use an HTTPS session. Changes require CSRF and target read and triage permission. Recipients can mark a private notification as read through `POST /api/v1/targets/{id}/remediation-notifications/{notice}/read`. Only inventory-based verification results set the `verified_fixed` status. [OpenAPI contract](../../api/openapi.json)
+
+## Git, findings, and central cache
+
+Git migrations cover `0022_git_repositories.sql` through `0028_git_pr_inventory_cache.sql`. Key tables: `git_credentials`, `git_repositories`, `git_agent_allowed_hosts`, `git_agent_known_hosts`, `git_repository_scans`, `git_scan_findings`, `git_webhook_deliveries`, `git_repository_findings`, `git_finding_occurrences`, `git_remediation_plans`, `git_scan_components`, `git_scan_vulnerabilities`, `git_pr_reports`, and `git_blob_cache`.
+
+Git admin endpoints: `GET/PUT /api/v1/git/repositories/{id}`, `POST .../test`, `GET .../webhooks`, `POST .../webhooks/{deliveryId}/retry`, `GET /api/v1/git/findings`, `POST /api/v1/git/findings/{id}/status`, and `PUT /api/v1/git/findings/{id}/plan`. Agent mTLS endpoints: `/agent/v1/git/scans/claim`, `/agent/v1/git/scans/{id}/result`, `/agent/v1/git/blobs/lookup`, and `/agent/v1/git/blobs/store`.
+
+Git lockfile matching uses the same active advisory datasets as targets and stores `affected`/`unknown` results per scan; `affected` findings enter `git_repository_findings` with category `vulnerability` and JSON details. GitHub PR reporting uses the `git_pr_reports` queue and encrypted token credentials. [OpenAPI contract](../../api/openapi.json)
 
 ## Licenses
 

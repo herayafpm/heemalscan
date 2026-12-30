@@ -16,6 +16,14 @@ type Workspace = components['schemas']['RemediationWorkspace']
 type Plan = components['schemas']['RemediationPlan']
 type PlanStatus = components['schemas']['RemediationStatus']
 type Input = Omit<components['schemas']['RemediationPlanCreate'], 'finding_id'>
+type GitFinding = components['schemas']['GitFinding']
+type GitFindingList = components['schemas']['GitFindingList']
+type GitPlan = components['schemas']['GitPlan']
+
+function planLabel(status: string, tr: (id: string, en: string) => string) {
+  const entry = statuses[status as PlanStatus]
+  return entry ? tr(entry[0], entry[1]) : status
+}
 
 const statuses: Record<PlanStatus, readonly [string, string]> = {
   needs_review: ['Perlu ditinjau', 'Needs review'],
@@ -220,18 +228,171 @@ function PlanForm({
   )
 }
 
+function GitPlanForm({
+  list,
+  session,
+  finding,
+  changed,
+}: {
+  list: GitFindingList
+  session: Session
+  finding: GitFinding
+  changed: () => void
+}) {
+  const { tr } = useText()
+  const plan = finding.plan
+  const [status, setStatus] = useState<Input['status']>(
+    plan?.status === 'verified_fixed'
+      ? 'needs_review'
+      : ((plan?.status ?? 'planned') as Input['status']),
+  )
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    setError('')
+    setBusy(true)
+    try {
+      const due = String(fields.get('due_at') ?? '')
+      const expiry = String(fields.get('risk_expires_at') ?? '')
+      await apiRequest<GitPlan>(`git/findings/${finding.id}/plan`, {
+        method: 'PUT',
+        csrf: session.csrf_token,
+        body: {
+          status,
+          owner_id: String(fields.get('owner_id') || '') || undefined,
+          reason: String(fields.get('reason') ?? '').trim() || undefined,
+          due_at: due ? new Date(due).toISOString() : undefined,
+          risk_expires_at: expiry ? new Date(expiry).toISOString() : undefined,
+          version: plan?.version ?? 0,
+        },
+      })
+      changed()
+    } catch (cause) {
+      setError(handleError(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (plan?.status === 'verified_fixed') {
+    return (
+      <p>
+        {tr('Perbaikan terverifikasi', 'Fix verified')}
+        {plan.owner && ` · ${plan.owner}`}
+        {plan.verified_at && ` · ${formatDate(plan.verified_at)}`}
+      </p>
+    )
+  }
+
+  return (
+    <form className="account-form" onSubmit={(event) => void submit(event)}>
+      <fieldset disabled={busy}>
+        <legend>
+          {plan
+            ? tr('Ubah rencana Git', 'Edit Git plan')
+            : tr('Buat rencana Git', 'Create Git plan')}
+        </legend>
+        <label className="account-label">
+          {tr('Status', 'Status')}
+          <select
+            value={status}
+            onChange={(event) =>
+              setStatus(event.target.value as Input['status'])
+            }
+          >
+            {Object.entries(statuses)
+              .filter(([id]) => id !== 'verified_fixed')
+              .map(([id, label]) => (
+                <option key={id} value={id}>
+                  {tr(label[0], label[1])}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label className="account-label">
+          {tr('Penanggung jawab', 'Owner')}
+          <select name="owner_id" defaultValue={plan?.owner_id ?? ''}>
+            <option value="">{tr('Belum ditetapkan', 'Unassigned')}</option>
+            {list.owners.map((owner) => (
+              <option key={owner.id} value={owner.id}>
+                {owner.login}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="account-label">
+          {tr('Tenggat (waktu perangkat)', 'Deadline (device time)')}
+          <input
+            name="due_at"
+            type="datetime-local"
+            placeholder={tr('YYYY-MM-DD HH:MM', 'YYYY-MM-DD HH:MM')}
+            defaultValue={dateInput(plan?.due_at)}
+          />
+        </label>
+        {status === 'risk_accepted' && (
+          <label className="account-label">
+            {tr(
+              'Penerimaan berakhir (waktu perangkat)',
+              'Risk acceptance expires (device time)',
+            )}
+            <input
+              required
+              name="risk_expires_at"
+              type="datetime-local"
+              placeholder={tr('YYYY-MM-DD HH:MM', 'YYYY-MM-DD HH:MM')}
+              defaultValue={dateInput(plan?.risk_expires_at)}
+            />
+          </label>
+        )}
+        <label className="account-label">
+          {tr('Alasan atau tindakan manual', 'Reason or manual action')}
+          <textarea
+            name="reason"
+            rows={4}
+            maxLength={2048}
+            placeholder={tr(
+              'Jelaskan tindakan perbaikan atau alasan penerimaan risiko',
+              'Describe the remediation action or reason for accepting risk',
+            )}
+            required={status === 'risk_accepted' || status === 'mitigated'}
+            defaultValue={plan?.reason}
+          />
+        </label>
+        <button className="button button-primary" type="submit">
+          {tr('Simpan rencana', 'Save plan')}
+        </button>
+      </fieldset>
+      {error && (
+        <p className="settings-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  )
+}
+
 export default function RemediationPage() {
   const { lang, tr } = useText()
   const query = new URLSearchParams(window.location.search)
   const target = query.get('target') ?? ''
   const finding = query.get('finding') ?? ''
+  const gitFinding = query.get('git_finding') ?? ''
   const secure = window.location.protocol === 'https:'
   const eligible =
     secure && uuid.test(target) && (!finding || uuid.test(finding))
+  const gitEligible = secure && (!gitFinding || uuid.test(gitFinding))
   const link = (id = '') =>
     `/perbaikan?target=${target}${id ? `&finding=${id}` : ''}`
+  const gitLink = (id = '') => `/perbaikan${id ? `?git_finding=${id}` : ''}`
   const endpoint = `targets/${target}/remediation-plans`
   const [data, setData] = useState<{ page: Workspace; session: Session }>()
+  const [gitData, setGitData] = useState<{
+    list: GitFindingList
+    session: Session
+  }>()
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const [login, setLogin] = useState(false)
@@ -266,6 +427,26 @@ export default function RemediationPage() {
       })
     return () => controller.abort()
   }, [eligible, endpoint, finding, revision])
+
+  useEffect(() => {
+    if (!gitEligible) return
+    const controller = new AbortController()
+    const { signal } = controller
+    void Promise.all([
+      apiRequest<GitFindingList>('git/findings?limit=100', { signal }),
+      accountAPI.session(signal),
+    ])
+      .then(([list, session]) => {
+        if (!signal.aborted) setGitData({ list, session })
+      })
+      .catch((cause: unknown) => {
+        if (signal.aborted) return
+        if (cause instanceof AuthRequestError && cause.status === 401)
+          setLogin(true)
+        // Non-admin accounts do not have access to Git repository findings.
+      })
+    return () => controller.abort()
+  }, [gitEligible, revision])
 
   function refresh() {
     setError('')
@@ -347,7 +528,7 @@ export default function RemediationPage() {
           )}
         </p>
       )}
-      {secure && !eligible && (
+      {secure && !eligible && !gitFinding && (
         <p>
           {tr(
             'Pilih target dan temuan dari halaman kerentanan.',
@@ -571,6 +752,112 @@ export default function RemediationPage() {
             </ul>
           </section>
         </>
+      )}
+      {secure && gitEligible && gitData && !login && (
+        <section className="settings-card">
+          <h2>
+            {tr(
+              'Rencana perbaikan temuan Git',
+              'Git finding remediation plans',
+            )}
+          </h2>
+          {gitFinding &&
+            (() => {
+              const selectedGit = gitData.list.items.find(
+                (item) => item.id === gitFinding,
+              )
+              if (!selectedGit) {
+                return (
+                  <p>
+                    {tr(
+                      'Temuan Git tidak ditemukan pada daftar terbaru.',
+                      'The Git finding was not found in the latest list.',
+                    )}
+                  </p>
+                )
+              }
+              const selectedPlan = selectedGit.plan
+              return (
+                <div className="settings-audit">
+                  <h3>
+                    {selectedGit.repository_name} · {selectedGit.path}
+                  </h3>
+                  <p>
+                    <code>{selectedGit.rule_id}</code> · {selectedGit.severity}{' '}
+                    / {selectedGit.confidence} ·{' '}
+                    {tr('kemunculan', 'occurrences')} {selectedGit.occurrences}
+                  </p>
+                  {selectedPlan && (
+                    <div>
+                      <p>
+                        <strong>{planLabel(selectedPlan.status, tr)}</strong>
+                        {selectedPlan.owner && ` · ${selectedPlan.owner}`}
+                      </p>
+                      {selectedPlan.due_at && (
+                        <p>
+                          {lang === 'en'
+                            ? `Deadline ${formatDate(selectedPlan.due_at)}`
+                            : `Tenggat ${formatDate(selectedPlan.due_at)}`}
+                        </p>
+                      )}
+                      {selectedPlan.risk_expires_at && (
+                        <p>
+                          {lang === 'en'
+                            ? `Risk acceptance expires ${formatDate(selectedPlan.risk_expires_at)}`
+                            : `Penerimaan berakhir ${formatDate(selectedPlan.risk_expires_at)}`}
+                        </p>
+                      )}
+                      {selectedPlan.reason && <p>{selectedPlan.reason}</p>}
+                    </div>
+                  )}
+                  <GitPlanForm
+                    key={selectedPlan?.version ?? selectedGit.id}
+                    list={gitData.list}
+                    session={gitData.session}
+                    finding={selectedGit}
+                    changed={() => {
+                      setFeedback(tr('Rencana disimpan.', 'Plan saved.'))
+                      refresh()
+                    }}
+                  />
+                  <a className="account-link" href={gitLink()}>
+                    {tr('Semua temuan Git', 'All Git findings')}
+                  </a>{' '}
+                  ·{' '}
+                  <a className="account-link" href="/temuan">
+                    {tr('Buka temuan', 'Open findings')}
+                  </a>
+                </div>
+              )
+            })()}
+          {!gitFinding && (
+            <>
+              {gitData.list.items.length === 0 && (
+                <p>{tr('Belum ada temuan Git.', 'No Git findings yet.')}</p>
+              )}
+              <ul>
+                {gitData.list.items.map((item) => (
+                  <li key={item.id}>
+                    <a className="account-link" href={gitLink(item.id)}>
+                      {item.repository_name} · {item.path} · {item.rule_id}
+                    </a>
+                    {' · '}
+                    {item.severity}
+                    {item.plan && ` · ${planLabel(item.plan.status, tr)}`}
+                    {item.plan?.owner && ` · ${item.plan.owner}`}
+                    {item.plan?.due_at &&
+                      (lang === 'en'
+                        ? ` · Deadline ${formatDate(item.plan.due_at)}`
+                        : ` · Tenggat ${formatDate(item.plan.due_at)}`)}
+                  </li>
+                ))}
+              </ul>
+              <a className="account-link" href="/temuan">
+                {tr('Kelola triase temuan Git', 'Triage Git findings')}
+              </a>
+            </>
+          )}
+        </section>
       )}
     </AdminLayout>
   )

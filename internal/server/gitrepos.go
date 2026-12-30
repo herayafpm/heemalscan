@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"github.com/herayafpm/heemalscan/internal/agents"
 	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/herayafpm/heemalscan/internal/gitrepos"
@@ -576,10 +577,33 @@ func registerAgentGitScans(mux *http.ServeMux, a agentRoutes, repositories *gitr
 	}))
 	mux.HandleFunc("/agent/v1/git/scans/{id}/result", a.authenticated(http.MethodPost, func(w http.ResponseWriter, r *http.Request, principal agents.Principal) {
 		var report gitrepos.ScanReport
-		if !readJSONBody(w, r, &report, 2*1024*1024) {
+		if !readJSONBody(w, r, &report, 8*1024*1024) {
 			return
 		}
 		if err := repositories.CompleteScan(r.Context(), principal.ID, r.PathValue("id"), report, newCorrelationID()); err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("/agent/v1/git/blobs/lookup", a.authenticated(http.MethodPost, func(w http.ResponseWriter, r *http.Request, principal agents.Principal) {
+		var input agentlink.GitBlobCacheLookup
+		if !readJSONBody(w, r, &input, 256*1024) {
+			return
+		}
+		items, err := repositories.LookupGitBlobCache(r.Context(), principal.ID, input.Keys)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, agentlink.GitBlobCacheResponse{Items: items})
+	}))
+	mux.HandleFunc("/agent/v1/git/blobs/store", a.authenticated(http.MethodPost, func(w http.ResponseWriter, r *http.Request, principal agents.Principal) {
+		var input agentlink.GitBlobCacheStore
+		if !readJSONBody(w, r, &input, 2*1024*1024) {
+			return
+		}
+		if err := repositories.StoreGitBlobCache(r.Context(), principal.ID, input.Items); err != nil {
 			writeGitError(w, err)
 			return
 		}

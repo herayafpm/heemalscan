@@ -478,8 +478,9 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID string, input 
 				return ErrHostNotAllowed
 			}
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_webhook_deliveries(repository_id,delivery_id)
-			VALUES($1,$2) ON CONFLICT (repository_id,delivery_id) DO NOTHING`, repositoryID, input.DeliveryID)
+		tag, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_webhook_deliveries
+			(repository_id,delivery_id,event,ref,outcome) VALUES($1,$2,$3,$4,'processing')
+			ON CONFLICT (repository_id,delivery_id) DO NOTHING`, repositoryID, input.DeliveryID, input.Event, ref)
 		if err != nil {
 			return err
 		}
@@ -497,6 +498,10 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID string, input 
 			ORDER BY created_at,id LIMIT 1`, repositoryID, ref).Scan(&existingID)
 		if err == nil {
 			result.Duplicate, result.ScanID = true, existingID
+			if _, err := tx.Exec(ctx, `UPDATE heemalscan.git_webhook_deliveries SET outcome='duplicate',scan_id=$3
+				WHERE repository_id=$1 AND delivery_id=$2`, repositoryID, input.DeliveryID, existingID); err != nil {
+				return err
+			}
 			return nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -505,6 +510,10 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID string, input 
 		if err := tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_scans
 			(repository_id,requested_by,ref,include_history) VALUES($1,NULL,$2,false)
 			RETURNING id::text`, repositoryID, ref).Scan(&result.ScanID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE heemalscan.git_webhook_deliveries SET outcome='queued',scan_id=$3
+			WHERE repository_id=$1 AND delivery_id=$2`, repositoryID, input.DeliveryID, result.ScanID); err != nil {
 			return err
 		}
 		result.Queued = true

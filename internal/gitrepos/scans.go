@@ -99,6 +99,7 @@ type ScanLease struct {
 	DefaultBranch  string    `json:"default_branch"`
 	Ref            string    `json:"ref"`
 	IncludeHistory bool      `json:"include_history"`
+	HistoryLimit   int       `json:"history_limit"`
 	CredentialKind string    `json:"credential_kind,omitempty"`
 	Username       string    `json:"username,omitempty"`
 	Secret         string    `json:"secret,omitempty"`
@@ -533,15 +534,16 @@ func (s *Service) ClaimScan(ctx context.Context, agentID string) (ScanLease, err
 		}
 		var scanID, repoID, name, rawURL, branch, ref string
 		var includeHistory bool
+		var historyLimit int
 		err := tx.QueryRow(ctx, `SELECT s.id::text,s.repository_id::text,r.name,r.normalized_url,r.default_branch,
-			COALESCE(NULLIF(s.ref,''),r.default_branch),s.include_history
+			COALESCE(NULLIF(s.ref,''),r.default_branch),s.include_history,r.history_commit_limit
 			FROM heemalscan.git_repository_scans s
 			JOIN heemalscan.git_repositories r ON r.id=s.repository_id
 			JOIN heemalscan.agents a ON a.id=r.agent_id
 			WHERE r.agent_id=$1 AND r.disabled_at IS NULL AND a.revoked_at IS NULL
 			  AND s.status='queued' AND s.deadline_at>clock_timestamp()
 			ORDER BY s.created_at,s.id LIMIT 1 FOR UPDATE OF s SKIP LOCKED`, agentID).
-			Scan(&scanID, &repoID, &name, &rawURL, &branch, &ref, &includeHistory)
+			Scan(&scanID, &repoID, &name, &rawURL, &branch, &ref, &includeHistory, &historyLimit)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -590,7 +592,7 @@ func (s *Service) ClaimScan(ctx context.Context, agentID string) (ScanLease, err
 		}
 		lease = ScanLease{
 			ScanID: scanID, RepositoryID: repoID, Name: name, URL: rawURL,
-			DefaultBranch: branch, Ref: ref, IncludeHistory: includeHistory,
+			DefaultBranch: branch, Ref: ref, IncludeHistory: includeHistory, HistoryLimit: historyLimit,
 			AllowPrivate: parsedURL.RequiresAllowlist, KnownHosts: knownHosts,
 			Attempt: attempt, Token: tokenText, ExpiresAt: expires, Deadline: deadline,
 		}
@@ -680,6 +682,28 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 				scanID, repositoryID, commit, finding.Path, finding.BlobSHA256,
 				finding.RuleID, finding.RuleVersion, finding.Category, finding.Severity,
 				finding.Confidence, finding.Line, index); err != nil {
+				return err
+			}
+			fingerprint := sha256.Sum256([]byte("gitfinding|" + repositoryID + "|" + finding.Path + "|" +
+				finding.RuleID + "|" + finding.Category))
+			var findingID string
+			if err := tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_findings
+				(repository_id,fingerprint,path,rule_id,rule_version,category,severity,confidence,
+				 first_commit_sha,last_commit_sha,first_seen_at,last_seen_at)
+				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,clock_timestamp(),clock_timestamp())
+				ON CONFLICT (repository_id,fingerprint) DO UPDATE SET
+					rule_version=EXCLUDED.rule_version,severity=EXCLUDED.severity,confidence=EXCLUDED.confidence,
+					last_commit_sha=EXCLUDED.last_commit_sha,last_seen_at=clock_timestamp()
+				RETURNING id::text`, repositoryID, fingerprint[:], finding.Path, finding.RuleID,
+				finding.RuleVersion, finding.Category, finding.Severity, finding.Confidence, commit).
+				Scan(&findingID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_finding_occurrences
+				(finding_id,repository_id,scan_id,commit_sha,path,line)
+				VALUES($1,$2,$3,$4,$5,$6)
+				ON CONFLICT (scan_id,finding_id,commit_sha,path) DO NOTHING`,
+				findingID, repositoryID, scanID, commit, finding.Path, finding.Line); err != nil {
 				return err
 			}
 		}

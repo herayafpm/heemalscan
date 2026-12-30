@@ -253,6 +253,9 @@ export default function GitReposPage() {
           url: String(fields.get('url')),
           credential_id: String(fields.get('credential') ?? ''),
           default_branch: String(fields.get('branch') ?? ''),
+          scan_interval_minutes: Number(fields.get('interval') ?? 0),
+          history_commit_limit: Number(fields.get('history_limit') ?? 100),
+          scan_retention_days: Number(fields.get('retention') ?? 0),
         },
       })
       setNotice(
@@ -303,6 +306,30 @@ export default function GitReposPage() {
               `Scan ${scan.id} diantrikan. Agent akan melakukan clone terisolasi dan memindai pohon terkini.`,
               `Scan ${scan.id} queued. The agent will clone in isolation and scan the current tree.`,
             ),
+      )
+      await load()
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function testRepository(repository: Repository) {
+    if (session?.role !== 'admin') return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const scan = await apiRequest<GitScan>(
+        `git/repositories/${repository.id}/test`,
+        { method: 'POST', csrf: session.csrf_token },
+      )
+      setNotice(
+        tr(
+          `Scan uji ${scan.id} diantrikan; hasil clone tampil di daftar scan.`,
+          `Test scan ${scan.id} queued; clone result appears in the scan list.`,
+        ),
       )
       await load()
     } catch (cause) {
@@ -866,6 +893,48 @@ export default function GitReposPage() {
                   {tr('Branch default (opsional)', 'Default branch (optional)')}
                   <input name="branch" maxLength={255} placeholder="main" />
                 </label>
+                <label>
+                  {tr(
+                    'Interval scan otomatis (menit, 0=nonaktif)',
+                    'Auto scan interval (minutes, 0=off)',
+                  )}
+                  <input
+                    name="interval"
+                    type="number"
+                    min={0}
+                    max={10080}
+                    defaultValue={0}
+                    placeholder="0"
+                  />
+                </label>
+                <label>
+                  {tr(
+                    'Batas riwayat commit (1-100)',
+                    'Commit history limit (1-100)',
+                  )}
+                  <input
+                    name="history_limit"
+                    type="number"
+                    min={1}
+                    max={100}
+                    defaultValue={100}
+                    placeholder="100"
+                  />
+                </label>
+                <label>
+                  {tr(
+                    'Retensi scan (hari, 0=global)',
+                    'Scan retention (days, 0=global)',
+                  )}
+                  <input
+                    name="retention"
+                    type="number"
+                    min={0}
+                    max={3650}
+                    defaultValue={0}
+                    placeholder="0"
+                  />
+                </label>
                 <button
                   className="button button-primary"
                   type="submit"
@@ -905,6 +974,12 @@ export default function GitReposPage() {
                     ?.name ?? repository.agent_id}
                   {repository.default_branch &&
                     ` · ${repository.default_branch}`}
+                  {` · ${tr('riwayat', 'history')} ${repository.history_commit_limit}`}
+                  {` · ${tr('retensi', 'retention')} ${
+                    repository.scan_retention_days || tr('global', 'global')
+                  }`}
+                  {repository.scan_interval_minutes > 0 &&
+                    ` · ${tr('otomatis', 'auto')} ${repository.scan_interval_minutes}m`}
                 </p>
                 <form
                   className="settings-editor"
@@ -935,6 +1010,14 @@ export default function GitReposPage() {
                     disabled={busy}
                   >
                     {tr('Mulai scan', 'Start scan')}
+                  </button>
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void testRepository(repository)}
+                  >
+                    {tr('Uji koneksi', 'Test connection')}
                   </button>
                 </form>
                 <label>

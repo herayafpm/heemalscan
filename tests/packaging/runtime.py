@@ -338,8 +338,9 @@ def exercise_git(agent, csrf):
     cert.chmod(0o644)
     http_log = open(git_root / "git-http.log", "wb")
     logs.append(git_root / "git-http.log")
+    http_token = "fixture-http-token-123456"
     subprocess.Popen([sys.executable, str(Path(__file__).with_name("git_http.py")),
-                      str(git_root), str(cert), str(key), str(http_port)],
+                      str(git_root), str(cert), str(key), str(http_port), "git", http_token],
                      stdout=http_log, stderr=subprocess.STDOUT)
     wait_port(http_port)
 
@@ -406,12 +407,15 @@ def exercise_git(agent, csrf):
     subprocess.run(["systemctl", "restart", "heemalscan-agent.service"], check=True, timeout=30)
     time.sleep(0.5)
 
+    http_credential = request("git/credentials", 201, {
+        "name": "VM Git HTTPS token", "kind": "token", "username": "git", "secret": http_token,
+    }, csrf)
     credential = request("git/credentials", 201, {
         "name": "VM Git SSH", "kind": "ssh_key", "username": "git",
         "secret": (keys / "client_key").read_text(),
     }, csrf)
     https_repo = request("git/repositories", 201, {
-        "agent_id": agent, "name": "VM HTTPS repo",
+        "agent_id": agent, "name": "VM HTTPS repo", "credential_id": http_credential["id"],
         "url": f"https://127.0.0.1:{http_port}/repo.git", "default_branch": "main",
     }, csrf)
     ssh_repo = request("git/repositories", 201, {
@@ -476,6 +480,28 @@ def exercise_git(agent, csrf):
     assert hook_detail["status"] in ("completed", "partial"), hook_detail
     assert any(f["path"] == "second.php" for f in hook_detail["findings"]), hook_detail
     print("PASS: webhook GitHub bertanda tangan mengantrekan scan dan replay ditolak.", flush=True)
+
+    gitlab_body = json.dumps({"object_kind": "push", "ref": "refs/heads/main", "after": head}).encode()
+    req = urllib.request.Request(
+        origin + "/api/v1/git/webhooks/" + https_repo["id"], gitlab_body,
+        {"Content-Type": "application/json", "X-Gitlab-Token": webhook["secret"],
+         "X-Gitlab-Event": "Push Hook", "X-Gitlab-Event-UUID": "vm-gitlab-delivery-1"}, method="POST")
+    with opener.open(req, timeout=10) as response:
+        gitlab_result = json.load(response)
+        assert response.status == 202 and gitlab_result["queued"], gitlab_result
+    wait_scan(https_repo["id"], gitlab_result["scan_id"])
+
+    bitbucket_body = json.dumps({"push": {"changes": [{"new": {"name": "main", "type": "branch"}}]}}).encode()
+    bitbucket_sig = "sha256=" + hmac.new(webhook["secret"].encode(), bitbucket_body, hashlib.sha256).hexdigest()
+    req = urllib.request.Request(
+        origin + "/api/v1/git/webhooks/" + https_repo["id"], bitbucket_body,
+        {"Content-Type": "application/json", "X-Hub-Signature": bitbucket_sig,
+         "X-Event-Key": "repo:push", "X-Request-UUID": "vm-bitbucket-delivery-1"}, method="POST")
+    with opener.open(req, timeout=10) as response:
+        bitbucket_result = json.load(response)
+        assert response.status == 202 and bitbucket_result["queued"], bitbucket_result
+    wait_scan(https_repo["id"], bitbucket_result["scan_id"])
+    print("PASS: clone HTTPS token (GIT_ASKPASS), webhook GitLab token, dan Bitbucket HMAC lulus.", flush=True)
 
 if (len(sys.argv) == 2 and not os.environ.get("HEEMALSCAN_TEST_UPGRADE")
         and os.environ.get("HEEMALSCAN_TEST_GIT") == "1"):

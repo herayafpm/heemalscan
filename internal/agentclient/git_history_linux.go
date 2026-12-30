@@ -77,6 +77,13 @@ type gitBlobScan struct {
 }
 
 func parseGitHistoryCommits(output []byte) ([]string, bool) {
+	return parseGitHistoryCommitsLimit(output, maxGitHistoryCommits)
+}
+
+func parseGitHistoryCommitsLimit(output []byte, limit int) ([]string, bool) {
+	if limit < 1 || limit > maxGitHistoryCommits {
+		limit = maxGitHistoryCommits
+	}
 	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 	commits := make([]string, 0, len(lines))
 	truncated := false
@@ -85,7 +92,7 @@ func parseGitHistoryCommits(output []byte) ([]string, bool) {
 		if !gitCommitPattern.MatchString(line) {
 			continue
 		}
-		if len(commits) >= maxGitHistoryCommits {
+		if len(commits) >= limit {
 			truncated = true
 			break
 		}
@@ -206,19 +213,23 @@ func collectGitTree(ctx context.Context, checkout, commit string, limit int64, m
 }
 
 func (s *Scanner) scanGitHistory(ctx context.Context, checkout, resolvedCommit string, rules []byte,
-	signatures *detect.SignatureSet, limits agentlink.WorkerLimits, report agentlink.GitScanReport) agentlink.GitScanReport {
+	signatures *detect.SignatureSet, limits agentlink.WorkerLimits, report agentlink.GitScanReport, historyLimit int) agentlink.GitScanReport {
 	fail := func(code string) agentlink.GitScanReport {
 		report.Status, report.ErrorCode, report.Coverage = "failed", code, "failed"
 		return report
 	}
-	output, err := gitLocalCommand(ctx, checkout, "rev-list", "--reverse", "--max-count=101", "HEAD").Output()
+	if historyLimit < 1 || historyLimit > maxGitHistoryCommits {
+		historyLimit = maxGitHistoryCommits
+	}
+	output, err := gitLocalCommand(ctx, checkout, "rev-list", "--reverse",
+		"--max-count="+strconv.Itoa(historyLimit+1), "HEAD").Output()
 	if err != nil {
 		if ctx.Err() != nil {
 			return fail("scan_timeout")
 		}
 		return fail("git_history_failed")
 	}
-	commits, truncated := parseGitHistoryCommits(output)
+	commits, truncated := parseGitHistoryCommitsLimit(output, historyLimit)
 	if len(commits) == 0 {
 		return fail("git_history_failed")
 	}

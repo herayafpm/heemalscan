@@ -32,26 +32,21 @@ var collectors = []string{
 	WHERE o.findings_at>statement_timestamp()-interval '24 hours' AND sev.level IS NOT NULL
 	ON CONFLICT (channel_id,event_key) DO NOTHING`,
 
-	// Temuan scan repositori Git: satu ringkasan per scan (gabungan semua commit/path).
+	// Temuan repositori Git stabil: satu notifikasi per finding unik per repositori.
 	`INSERT INTO heemalscan.notification_deliveries(channel_id,event_key,event,severity,payload)
-	SELECT c.id,'gitfinding|'||s.id,'finding.detected',sev.level,
-		jsonb_build_object('title','Temuan Git '||sev.level||' pada repositori '||r.name,
-			'occurred_at',s.finished_at,'repository',jsonb_build_object('id',r.id::text,'name',r.name),
-			'link_path','/git','details',jsonb_build_object('rules',sev.rules,'count',sev.total)
-				|| CASE WHEN c.include_paths THEN jsonb_build_object('paths',sev.paths) ELSE '{}'::jsonb END)
-	FROM heemalscan.git_repository_scans s
-	JOIN heemalscan.git_repositories r ON r.id=s.repository_id
-	CROSS JOIN LATERAL (
-		SELECT (` + severityRank + `)[max(array_position(` + severityRank + `,f.severity))] AS level,
-			count(*) AS total, jsonb_agg(DISTINCT f.rule_id) AS rules, jsonb_agg(DISTINCT f.path) AS paths
-		FROM heemalscan.git_scan_findings f
-		WHERE f.scan_id=s.id AND f.severity IN ('medium','high','critical')
-	) sev
+	SELECT c.id,'gitfinding|'||f.id,'finding.detected',f.severity,
+		jsonb_build_object('title','Temuan Git '||f.severity||' pada repositori '||r.name,
+			'occurred_at',f.last_seen_at,'repository',jsonb_build_object('id',r.id::text,'name',r.name),
+			'link_path','/temuan','details',jsonb_build_object('rule_id',f.rule_id,'category',f.category,
+				'commit_sha',f.last_commit_sha)
+				|| CASE WHEN c.include_paths THEN jsonb_build_object('path',f.path) ELSE '{}'::jsonb END)
+	FROM heemalscan.git_repository_findings f
+	JOIN heemalscan.git_repositories r ON r.id=f.repository_id
 	JOIN heemalscan.notification_channels c ON c.enabled AND 'finding'=ANY(c.events)
-		AND s.finished_at>c.created_at
-		AND array_position(` + severityRank + `,sev.level)>=array_position(` + severityRank + `,c.min_severity)
-	WHERE s.status IN ('completed','partial') AND s.finished_at IS NOT NULL
-		AND s.finished_at>statement_timestamp()-interval '24 hours' AND sev.level IS NOT NULL
+		AND f.last_seen_at>c.created_at
+		AND array_position(` + severityRank + `,f.severity)>=array_position(` + severityRank + `,c.min_severity)
+	WHERE f.last_seen_at>statement_timestamp()-interval '24 hours'
+		AND f.severity IN ('medium','high','critical')
 	ON CONFLICT (channel_id,event_key) DO NOTHING`,
 
 	// Berkas yang berhasil dikarantina agent.

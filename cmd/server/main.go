@@ -301,6 +301,24 @@ func maintainJobs(ctx context.Context, queue *jobs.Service) {
 	}
 }
 
+func maintainGitSchedules(ctx context.Context, service *gitrepos.Service, gate *maintenance.Gate) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		if _, err := gate.Work(func() (bool, error) {
+			count, err := service.RunScheduledScans(ctx)
+			return count > 0, err
+		}); err != nil && ctx.Err() == nil {
+			slog.Warn("Penjadwalan scan Git tertunda", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
 func maintainUploads(ctx context.Context, service *uploads.Service, gate *maintenance.Gate) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()

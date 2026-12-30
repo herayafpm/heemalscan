@@ -2,6 +2,24 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.8.0] - 2026-12-30
+
+### English
+
+- Git repositories are now editable (`PUT /api/v1/git/repositories/{id}`) with per-repository auto-scan interval, history commit limit (1-100), and scan retention override; added connection test endpoint (`POST .../test`) and UI fields/button.
+- Added server-side periodic Git scan scheduler, webhook delivery history/retry API (`GET .../webhooks`, `POST .../webhooks/{deliveryId}/retry`), and migration `0026_git_operations_3.sql`.
+- Added deduplicated stable Git findings and occurrences with triage status (`GET /api/v1/git/findings`, `POST .../{id}/status`) and a Git findings section in `/temuan`; notifications now emit one `finding.detected` per stable Git finding instead of a per-scan summary.
+- Per-repository history limit is delivered in the agent lease and honored by clone depth/history traversal.
+- Known remaining scope: full PR diff analysis/automatic GitHub checks/comments and lockfile vulnerability matching for Git contents are not implemented; Git findings triage is available in `/temuan` while remediation plans remain vulnerability-specific.
+
+### Bahasa Indonesia
+
+- Repositori Git kini dapat diubah (`PUT /api/v1/git/repositories/{id}`) dengan interval scan otomatis, batas riwayat commit (1-100), dan override retensi scan per repo; ditambahkan endpoint uji koneksi (`POST .../test`) serta field/tombol UI.
+- Menambahkan penjadwal scan Git periodik di pusat, riwayat/retry pengiriman webhook (`GET .../webhooks`, `POST .../webhooks/{deliveryId}/retry`), dan migrasi `0026_git_operations_3.sql`.
+- Menambahkan temuan Git stabil terdeduplikasi beserta occurrence dan status triase (`GET /api/v1/git/findings`, `POST .../{id}/status`) serta bagian temuan Git di `/temuan`; notifikasi kini mengirim satu `finding.detected` per temuan Git stabil alih-alih ringkasan per scan.
+- Batas riwayat per repo dikirim dalam lease agent dan dipakai untuk kedalaman clone/penelusuran riwayat.
+- Sisa cakupan: analisis diff PR penuh/check/komentar GitHub otomatis dan pencocokan kerentanan lockfile untuk isi Git belum diimplementasikan; triase temuan Git tersedia di `/temuan`, sedangkan rencana perbaikan masih khusus kerentanan.
+
 ## [0.7.0] - 2026-12-30
 
 ### English

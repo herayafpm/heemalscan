@@ -62,8 +62,9 @@ func TestPruneUsesConfiguredRetentionPolicies(t *testing.T) {
 	if !strings.Contains(db.queries[2], "status IN ('sent','failed')") {
 		t.Fatalf("operational log query would discard pending deliveries: %s", db.queries[2])
 	}
-	if !strings.Contains(db.queries[3], "status IN ('completed','partial','failed','canceled')") {
-		t.Fatalf("git scan retention query would remove active scans: %s", db.queries[3])
+	if !strings.Contains(db.queries[3], "status IN ('completed','partial','failed','canceled')") ||
+		!strings.Contains(db.queries[3], "scan_retention_days") {
+		t.Fatalf("git scan retention query incorrect: %s", db.queries[3])
 	}
 	if !strings.Contains(db.queries[4], "git_webhook_deliveries") {
 		t.Fatalf("webhook delivery retention query missing: %s", db.queries[4])

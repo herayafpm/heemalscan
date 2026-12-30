@@ -129,6 +129,38 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		}
 		writeJSON(w, http.StatusOK, result)
 	})
+	mux.HandleFunc("PUT /api/v1/git/repositories/{id}", a.protect(http.MethodPut, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "repository.update", 20) {
+			return
+		}
+		var input gitrepos.UpdateRepositoryRequest
+		if !readJSONBody(w, r, &input, 16384) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.UpdateRepository(r.Context(), session.Principal, r.PathValue("id"), input, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	}))
+	mux.HandleFunc("POST /api/v1/git/repositories/{id}/test", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "repository.test", 20) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.TestRepository(r.Context(), session.Principal, r.PathValue("id"), correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusAccepted, result)
+	}))
 	a.register(mux, "/api/v1/git/repositories/{id}/disable", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, true)
 		if !ok || !limitGitMutation(w, r, service, "repository.disable", 20) {
@@ -220,6 +252,83 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		w.Header().Set("X-Correlation-ID", correlation)
 		writeJSON(w, http.StatusAccepted, result)
 	})
+	a.register(mux, "/api/v1/git/repositories/{id}/webhooks", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		limit, _, valid := parseOptionalQueryInt(w, r, "limit")
+		if !valid {
+			return
+		}
+		if limit == 0 {
+			limit = 20
+		}
+		result, err := repositories.ListWebhookDeliveries(r.Context(), session.Principal, r.PathValue("id"), limit)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"items": result})
+	})
+	a.register(mux, "/api/v1/git/repositories/{id}/webhooks/{deliveryId}/retry", http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "webhook.retry", 20) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.RetryWebhookDelivery(r.Context(), session.Principal, r.PathValue("id"), r.PathValue("deliveryId"), correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusAccepted, result)
+	})
+	a.register(mux, "/api/v1/git/findings", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		query := gitrepos.GitFindingQuery{
+			Status: r.URL.Query().Get("status"), Severity: r.URL.Query().Get("severity"),
+			RepositoryID: r.URL.Query().Get("repository_id"),
+		}
+		var valid bool
+		if query.Limit, _, valid = parseOptionalQueryInt(w, r, "limit"); !valid {
+			return
+		}
+		if query.Offset, _, valid = parseOptionalQueryInt(w, r, "offset"); !valid {
+			return
+		}
+		result, err := repositories.ListGitFindings(r.Context(), session.Principal, query)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	mux.HandleFunc("POST /api/v1/git/findings/{id}/status", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "finding.status", 20) {
+			return
+		}
+		var input struct {
+			Status  string `json:"status"`
+			Version int    `json:"version"`
+		}
+		if !readJSONBody(w, r, &input, 4096) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.UpdateGitFindingStatus(r.Context(), session.Principal, r.PathValue("id"), input.Status, input.Version, correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	}))
 	a.register(mux, "/api/v1/git/summary", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, false)
 		if !ok {

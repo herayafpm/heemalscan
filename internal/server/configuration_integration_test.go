@@ -166,6 +166,18 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 		($1,'ret-recent-sent','finding.detected','high','{}','sent',clock_timestamp())`, channelID); err != nil {
 		t.Fatal(err)
 	}
+	var retentionRepo string
+	if err := db.QueryRow(ctx, `INSERT INTO heemalscan.git_repositories(agent_id,name,url,normalized_url)
+		VALUES ($1,'Retention git','https://example.invalid/retention.git','https://example.invalid/retention.git')
+		RETURNING id::text`, agentID).Scan(&retentionRepo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(ctx, `INSERT INTO heemalscan.git_repository_scans(repository_id,ref,status,finished_at,created_at) VALUES
+		($1,'old','completed',clock_timestamp()-interval '60 days',clock_timestamp()-interval '60 days'),
+		($1,'recent','failed',clock_timestamp(),clock_timestamp()),
+		($1,'queued','queued',NULL,clock_timestamp()-interval '60 days')`, retentionRepo); err != nil {
+		t.Fatal(err)
+	}
 	if err := retention.New(db, &backend).Prune(ctx); err != nil {
 		t.Fatalf("second retention prune failed: %v", err)
 	}
@@ -189,6 +201,17 @@ func exerciseConfiguration(t *testing.T, ctx context.Context, db *pgxpool.Pool, 
 	}
 	if oldSent != 0 || oldPending != 1 || recentSent != 1 {
 		t.Fatalf("notification delivery retention = %d old sent, %d old pending, %d recent; want 0, 1, 1", oldSent, oldPending, recentSent)
+	}
+	var oldGit, recentGit, queuedGit int
+	if err := db.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE ref='old'),
+		count(*) FILTER (WHERE ref='recent'),
+		count(*) FILTER (WHERE ref='queued')
+		FROM heemalscan.git_repository_scans WHERE repository_id=$1`, retentionRepo).Scan(&oldGit, &recentGit, &queuedGit); err != nil {
+		t.Fatal(err)
+	}
+	if oldGit != 0 || recentGit != 1 || queuedGit != 1 {
+		t.Fatalf("git scan retention = %d old, %d recent, %d queued; want 0, 1, 1", oldGit, recentGit, queuedGit)
 	}
 	agentPath := "agent?id=" + agentID
 	targetPath := "target?id=" + targetID

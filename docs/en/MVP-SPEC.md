@@ -12,7 +12,7 @@ The MVP covers Ubuntu Server 26.04 LTS amd64. One installation serves one organi
 
 | Included in MVP | Later stage |
 | --- | --- |
-| Files/folders, uploads for inspection through the dashboard, and project directories | Git repository connections and commit history scanning |
+| Files/folders, uploads for inspection through the dashboard, and project directories | (Outside the MVP gate; Git repository integration stages 1-4 are available separately) |
 | Signatures, hashes, pattern rules, secret detection, obfuscation indicators | Deep cross-function/file data flow analysis |
 | Basic PHP, JS/TS, Python detection and cross-language rules | Additional language-specific semantic analysis |
 | Dependency and runtime inventory for supported ecosystems | Comprehensive audit of OS packages, VPS configuration, services, and kernel |

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -169,7 +170,11 @@ func (s *Scanner) cloneGitRepository(ctx context.Context, lease agentlink.GitSca
 			env = append(env, "GIT_SSL_CAINFO="+caInfo)
 		}
 	}
-	args := []string{
+	depth := 1
+	if lease.IncludeHistory {
+		depth = maxGitHistoryCommits + 1
+	}
+	hardened := []string{
 		"-c", "core.hooksPath=/dev/null",
 		"-c", "protocol.file.allow=never",
 		"-c", "protocol.ext.allow=never",
@@ -179,12 +184,7 @@ func (s *Scanner) cloneGitRepository(ctx context.Context, lease agentlink.GitSca
 		"-c", "filter.lfs.clean=",
 		"-c", "filter.lfs.process=",
 		"-c", "filter.lfs.required=false",
-		"clone", "--depth=1", "--single-branch", "--no-tags", "--recurse-submodules=no",
 	}
-	if ref != "" {
-		args = append(args, "--branch", ref)
-	}
-	args = append(args, "--", lease.URL, checkout)
 	switch lease.CredentialKind {
 	case "":
 	case "token":
@@ -228,19 +228,50 @@ func (s *Scanner) cloneGitRepository(ctx context.Context, lease agentlink.GitSca
 		cleanup()
 		return "", "", nil, errors.New("jenis kredensial Git tidak didukung")
 	}
-	cmd := exec.CommandContext(ctx, "git", args...)
-	cmd.Dir = work
-	cmd.Env = env
-	cmd.Stdout = nil
-	cmd.Stderr = nil
-	if err := cmd.Run(); err != nil {
-		cleanup()
-		if ctx.Err() != nil {
-			return "", "", nil, ctx.Err()
-		}
-		return "", "", nil, errors.New("git clone gagal")
+	runGit := func(args ...string) error {
+		command := exec.CommandContext(ctx, "git", args...)
+		command.Dir = work
+		command.Env = env
+		command.Stdout = nil
+		command.Stderr = nil
+		return command.Run()
 	}
-	rev := exec.CommandContext(ctx, "git", "-C", checkout, "rev-parse", "HEAD")
+	if gitCommitPattern.MatchString(ref) {
+		// Fetch the exact commit (bounded depth) instead of relying on --branch,
+		// which only accepts branch or tag names.
+		steps := [][]string{
+			append(append([]string{}, hardened...), "init", "-q", checkout),
+			append(append([]string{}, hardened...), "-C", checkout, "remote", "add", "origin", lease.URL),
+			append(append([]string{}, hardened...), "-C", checkout, "fetch", "--depth="+strconv.Itoa(depth), "--no-tags", "origin", ref),
+			append(append([]string{}, hardened...), "-C", checkout, "checkout", "--detach", "--quiet", "FETCH_HEAD"),
+		}
+		for _, step := range steps {
+			if err := runGit(step...); err != nil {
+				cleanup()
+				if ctx.Err() != nil {
+					return "", "", nil, ctx.Err()
+				}
+				return "", "", nil, errors.New("git clone gagal")
+			}
+		}
+	} else {
+		args := append(append([]string{}, hardened...),
+			"clone", "--depth="+strconv.Itoa(depth), "--single-branch", "--no-tags", "--recurse-submodules=no")
+		if ref != "" {
+			args = append(args, "--branch", ref)
+		}
+		args = append(args, "--", lease.URL, checkout)
+		if err := runGit(args...); err != nil {
+			cleanup()
+			if ctx.Err() != nil {
+				return "", "", nil, ctx.Err()
+			}
+			return "", "", nil, errors.New("git clone gagal")
+		}
+	}
+	revArgs := append(append([]string{}, hardened...), "-C", checkout, "rev-parse", "HEAD")
+	rev := exec.CommandContext(ctx, "git", revArgs...)
+	rev.Dir = work
 	rev.Env = env
 	output, err := rev.Output()
 	if err != nil {
@@ -248,7 +279,7 @@ func (s *Scanner) cloneGitRepository(ctx context.Context, lease agentlink.GitSca
 		return "", "", nil, errors.New("commit Git tidak dapat dibaca")
 	}
 	commit := strings.TrimSpace(string(output))
-	if !gitCommitPattern.MatchString(commit) {
+	if !gitCommitPattern.MatchString(commit) || (gitCommitPattern.MatchString(ref) && commit != ref) {
 		cleanup()
 		return "", "", nil, errors.New("commit Git tidak valid")
 	}
@@ -321,6 +352,9 @@ func (s *Scanner) scanGit(ctx context.Context, state State, lease agentlink.GitS
 	signatures, err := s.spool.signatureSet(ctx, state)
 	if err != nil {
 		return fail("rules_unavailable")
+	}
+	if lease.IncludeHistory {
+		return s.scanGitHistory(ctx, checkout, commit, rules, signatures, limits, report)
 	}
 	var files int64
 	partial := false

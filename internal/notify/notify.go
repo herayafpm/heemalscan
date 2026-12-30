@@ -32,7 +32,7 @@ var (
 )
 
 // Events adalah kelompok peristiwa yang dapat dipilih per saluran.
-var Events = []string{"finding", "quarantine", "agent", "vulnerability", "remediation", "license"}
+var Events = []string{"finding", "quarantine", "agent", "vulnerability", "remediation", "license", "git"}
 
 var severities = []string{"medium", "high", "critical"}
 

@@ -29,6 +29,7 @@ const eventLabels: Record<string, [string, string]> = {
   vulnerability: ['Kerentanan', 'Vulnerability'],
   remediation: ['Rencana perbaikan', 'Remediation plan'],
   license: ['Lisensi', 'License'],
+  git: ['Scan repositori Git', 'Git repository scan'],
 }
 
 const statusLabels: Record<string, [string, string]> = {
@@ -253,8 +254,8 @@ export default function NotificationsPage() {
       <h1>{tr('Notifikasi', 'Notifications')}</h1>
       <p className="notify-hint">
         {tr(
-          'Kirim peringatan ke webhook HTTPS atau email saat ada temuan, karantina, agent berhenti mengirim heartbeat, kerentanan, atau tenggat lisensi dan perbaikan.',
-          'Send alerts to HTTPS webhooks or email for findings, quarantines, agents that stop sending heartbeats, vulnerabilities, or license and remediation deadlines.',
+          'Kirim peringatan ke webhook HTTPS atau email saat ada temuan, karantina, agent berhenti mengirim heartbeat, kerentanan, scan Git gagal, atau tenggat lisensi dan perbaikan.',
+          'Send alerts to HTTPS webhooks or email for findings, quarantines, agents that stop sending heartbeats, vulnerabilities, failed Git scans, or license and remediation deadlines.',
         )}
       </p>
       {!secure && (

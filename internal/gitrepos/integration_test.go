@@ -3,6 +3,9 @@ package gitrepos
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"os"
 	"strings"
@@ -149,9 +152,6 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if err != nil || scan.Status != "queued" || scan.Ref != "main" || scan.IncludeHistory {
 		t.Fatalf("CreateScan = %+v, %v", scan, err)
 	}
-	if _, err := service.CreateScan(ctx, actor, publicRepo.ID, ScanCreateRequest{IncludeHistory: true}, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("CreateScan(include history) error = %v, want ErrInvalid", err)
-	}
 	if _, err := service.ClaimScan(ctx, "bad"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("ClaimScan(bad id) error = %v, want ErrInvalid", err)
 	}
@@ -196,5 +196,77 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if err != nil || len(detail.Findings) != 1 || detail.Findings[0].Path != "fixture.php" ||
 		detail.Findings[0].CommitSHA != commit || detail.Findings[0].BlobSHA256 != blob {
 		t.Fatalf("GetScan = %+v, %v", detail, err)
+	}
+	historyScan, err := service.CreateScan(ctx, actor, publicRepo.ID, ScanCreateRequest{IncludeHistory: true}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !historyScan.IncludeHistory || historyScan.Status != "queued" {
+		t.Fatalf("CreateScan(include history) = %+v, %v", historyScan, err)
+	}
+	historyLease, err := service.ClaimScan(ctx, agentID)
+	if err != nil || !historyLease.IncludeHistory || historyLease.ScanID != historyScan.ID {
+		t.Fatalf("ClaimScan(history) = %+v, %v", historyLease, err)
+	}
+	if err := service.CompleteScan(ctx, agentID, historyScan.ID, ScanReport{
+		Attempt: historyLease.Attempt, Token: historyLease.Token, Status: "completed",
+		Coverage: "complete", ResolvedCommit: commit,
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	detail, err = service.GetScan(ctx, actor, publicRepo.ID, historyScan.ID)
+	if err != nil || !detail.IncludeHistory || detail.Status != "completed" {
+		t.Fatalf("GetScan(history) = %+v, %v", detail, err)
+	}
+	summary, err := service.ScanSummary(ctx, actor)
+	if err != nil || summary.Completed != 2 || summary.Findings != 1 {
+		t.Fatalf("ScanSummary = %+v, %v", summary, err)
+	}
+	webhook, err := service.EnableWebhook(ctx, actor, publicRepo.ID, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !webhook.Enabled || len(webhook.Secret) < 32 || webhook.Path != "/api/v1/git/webhooks/"+publicRepo.ID {
+		t.Fatalf("EnableWebhook = %+v, %v", webhook, err)
+	}
+	var sealed []byte
+	if err := pool.QueryRow(ctx, `SELECT webhook_secret_ciphertext FROM heemalscan.git_repositories WHERE id=$1`, publicRepo.ID).Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(sealed, []byte(webhook.Secret)) {
+		t.Fatal("webhook secret stored without encryption")
+	}
+	body := []byte(`{"ref":"refs/heads/main","after":"` + commit + `"}`)
+	mac := hmac.New(sha256.New, []byte(webhook.Secret))
+	mac.Write(body)
+	signature := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+	if _, err := service.HandleWebhook(ctx, publicRepo.ID, "sha256="+strings.Repeat("0", 64), body, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("HandleWebhook(wrong signature) error = %v, want ErrUnauthorized", err)
+	}
+	first, err := service.HandleWebhook(ctx, publicRepo.ID, signature, body, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !first.Queued || first.Duplicate || first.Ref != "main" || first.ScanID == "" {
+		t.Fatalf("HandleWebhook = %+v, %v", first, err)
+	}
+	duplicate, err := service.HandleWebhook(ctx, publicRepo.ID, signature, body, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !duplicate.Duplicate || duplicate.Queued || duplicate.ScanID != first.ScanID {
+		t.Fatalf("HandleWebhook(duplicate) = %+v, %v", duplicate, err)
+	}
+	ignoredBody := []byte(`{"action":"closed","pull_request":{"head":{"ref":"feature/x"}}}`)
+	mac = hmac.New(sha256.New, []byte(webhook.Secret))
+	mac.Write(ignoredBody)
+	ignored, err := service.HandleWebhook(ctx, publicRepo.ID,
+		"sha256="+hex.EncodeToString(mac.Sum(nil)), ignoredBody, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !ignored.Ignored || ignored.Queued {
+		t.Fatalf("HandleWebhook(ignored action) = %+v, %v", ignored, err)
+	}
+	webhookLease, err := service.ClaimScan(ctx, agentID)
+	if err != nil || webhookLease.ScanID != first.ScanID || webhookLease.IncludeHistory || webhookLease.Ref != "main" {
+		t.Fatalf("ClaimScan(webhook) = %+v, %v", webhookLease, err)
+	}
+	if err := service.CompleteScan(ctx, agentID, first.ScanID, ScanReport{
+		Attempt: webhookLease.Attempt, Token: webhookLease.Token, Status: "failed",
+		ErrorCode: "git_clone_failed", Coverage: "failed",
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.DisableWebhook(ctx, actor, publicRepo.ID, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.HandleWebhook(ctx, publicRepo.ID, signature, body, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("HandleWebhook(disabled) error = %v, want ErrNotFound", err)
 	}
 }

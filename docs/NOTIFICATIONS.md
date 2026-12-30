@@ -6,7 +6,7 @@ Pusat dapat mengirim peringatan ke webhook HTTPS atau email (SMTP) tanpa admin h
 
 ## Menyiapkan
 
-1. Terapkan migrasi `0019_outbound_notifications.sql`. Pusat menolak mulai bila migrasi belum diterapkan.
+1. Terapkan migrasi `0019_outbound_notifications.sql` (dan `0024_git_operations.sql` untuk peristiwa `git`). Pusat menolak mulai bila migrasi belum diterapkan.
 2. Masuk sebagai administrator dan buka **Notifikasi** (`/notifikasi`).
 3. Pilih **Tambah saluran**, isi jenis, nama, peristiwa, dan tingkat minimum, lalu simpan.
 4. Untuk webhook, salin kunci tanda tangan yang muncul sekali setelah saluran dibuat. Bila hilang, pilih **Buat kunci baru**; kunci lama langsung tidak berlaku.
@@ -24,6 +24,7 @@ Rahasia saluran (kunci HMAC webhook dan kata sandi SMTP) dienkripsi AES-GCM deng
 | Kerentanan | `vulnerability.detected` | Tertinggi dalam kelompok | Kerentanan baru dirangkum per target per jam. |
 | Rencana perbaikan | `remediation.*` | sedang atau tinggi | Tenggat terlewati, penerimaan risiko berakhir atau berubah. |
 | Lisensi | `license.expiry.30`, `.7`, `.1` | tinggi atau kritis | Pengingat masa berlaku lisensi. |
+| Scan repositori Git | `git.scan_failed` | tinggi | Scan repositori Git berstatus `failed` atau `partial`; satu pesan per scan, memuat nama repositori, status, kode kesalahan, dan ref. |
 
 Tingkat minimum saluran hanya menyaring temuan agent dan kerentanan. Peristiwa hanya dikirim bila terjadi setelah saluran dibuat dan dalam 24 jam terakhir, sehingga mengaktifkan saluran tidak mengirim ulang riwayat lama.
 

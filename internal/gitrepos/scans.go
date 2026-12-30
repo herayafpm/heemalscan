@@ -157,7 +157,7 @@ func (s *Service) CreateScan(ctx context.Context, actor auth.Principal, reposito
 	if err := requireScanAdmin(actor); err != nil {
 		return Scan{}, err
 	}
-	if !agentlink.IDPattern.MatchString(repositoryID) || request.IncludeHistory {
+	if !agentlink.IDPattern.MatchString(repositoryID) {
 		return Scan{}, ErrInvalid
 	}
 	ref, ok := normalizeBranch(request.Ref)
@@ -258,7 +258,7 @@ func (s *Service) GetScan(ctx context.Context, actor auth.Principal, repositoryI
 		return ScanDetail{}, err
 	}
 	rows, err := s.db.Query(ctx, `SELECT commit_sha,path,blob_sha256,rule_id,rule_version,category,severity,confidence,line
-		FROM heemalscan.git_scan_findings WHERE scan_id=$1 ORDER BY path,rule_id,line LIMIT 5000`, scanID)
+		FROM heemalscan.git_scan_findings WHERE scan_id=$1 ORDER BY ordinal,path,rule_id,line LIMIT 5000`, scanID)
 	if err != nil {
 		return ScanDetail{}, err
 	}
@@ -427,18 +427,18 @@ func (s *Service) CompleteScan(ctx context.Context, agentID, scanID string, repo
 		if err != nil {
 			return err
 		}
-		for _, finding := range report.Findings {
+		for index, finding := range report.Findings {
 			commit := finding.CommitSHA
 			if commit == "" {
 				commit = report.ResolvedCommit
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO heemalscan.git_scan_findings
 				(scan_id,repository_id,commit_sha,path,blob_sha256,rule_id,rule_version,
-				 category,severity,confidence,line)
-				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+				 category,severity,confidence,line,ordinal)
+				VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 				scanID, repositoryID, commit, finding.Path, finding.BlobSHA256,
 				finding.RuleID, finding.RuleVersion, finding.Category, finding.Severity,
-				finding.Confidence, finding.Line); err != nil {
+				finding.Confidence, finding.Line, index); err != nil {
 				return err
 			}
 		}

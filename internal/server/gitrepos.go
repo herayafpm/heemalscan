@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"io"
 	"net"
 	"net/http"
 
@@ -181,6 +182,79 @@ func registerDashboardGitRepos(mux *http.ServeMux, service *auth.Service, reposi
 		}
 		writeJSON(w, http.StatusOK, result)
 	})
+	a.register(mux, "/api/v1/git/summary", http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, false)
+		if !ok {
+			return
+		}
+		result, err := repositories.ScanSummary(r.Context(), session.Principal)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, result)
+	})
+	mux.HandleFunc("POST /api/v1/git/repositories/{id}/webhook", a.protect(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "webhook.enable", 20) {
+			return
+		}
+		correlation := newCorrelationID()
+		result, err := repositories.EnableWebhook(r.Context(), session.Principal, r.PathValue("id"), correlation)
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		writeJSON(w, http.StatusOK, result)
+	}))
+	a.register(mux, "/api/v1/git/repositories/{id}/webhook", http.MethodDelete, func(w http.ResponseWriter, r *http.Request) {
+		session, ok := admin(w, r, true)
+		if !ok || !limitGitMutation(w, r, service, "webhook.disable", 20) {
+			return
+		}
+		correlation := newCorrelationID()
+		if err := repositories.DisableWebhook(r.Context(), session.Principal, r.PathValue("id"), correlation); err != nil {
+			writeGitError(w, err)
+			return
+		}
+		w.Header().Set("X-Correlation-ID", correlation)
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("POST /api/v1/git/webhooks/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if r.TLS == nil {
+			writeError(w, http.StatusForbidden, "https_required", "Webhook repositori memerlukan HTTPS.")
+			return
+		}
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = "unknown"
+		}
+		if err := service.Limit(r.Context(), "git:webhook:"+ip, 120); err != nil {
+			writeAuthError(w, err)
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		if err != nil {
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				writeError(w, http.StatusRequestEntityTooLarge, "body_too_large", "Isi permintaan terlalu besar.")
+			} else {
+				writeError(w, http.StatusBadRequest, "invalid_input", "Isi permintaan tidak dapat dibaca.")
+			}
+			return
+		}
+		signature := r.Header.Get("X-HeemalScan-Signature")
+		if signature == "" {
+			signature = r.Header.Get("X-Hub-Signature-256")
+		}
+		result, err := repositories.HandleWebhook(r.Context(), r.PathValue("id"), signature, body, newCorrelationID())
+		if err != nil {
+			writeGitError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusAccepted, result)
+	})
 	mux.HandleFunc("GET /api/v1/git/agents/{agentId}/allowlist", a.protect(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		session, ok := admin(w, r, false)
 		if !ok {
@@ -257,6 +331,8 @@ func writeGitError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusBadRequest, "git_host_not_allowed", "Host lokal atau privat harus ditambahkan ke allowlist agent terlebih dahulu.")
 	case errors.Is(err, gitrepos.ErrInvalid):
 		writeError(w, http.StatusBadRequest, "invalid_git_input", "Periksa URL HTTPS/SSH tanpa kredensial tertanam, nama, branch, dan secret.")
+	case errors.Is(err, gitrepos.ErrUnauthorized):
+		writeError(w, http.StatusUnauthorized, "invalid_git_webhook_signature", "Tanda tangan webhook Git tidak valid.")
 	case errors.Is(err, gitrepos.ErrForbidden):
 		writeError(w, http.StatusForbidden, "access_denied", "Akses administrator diperlukan.")
 	case errors.Is(err, gitrepos.ErrNotFound):

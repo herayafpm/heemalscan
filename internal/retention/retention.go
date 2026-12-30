@@ -54,6 +54,9 @@ func (s *Service) Prune(ctx context.Context) error {
 		{`DELETE FROM heemalscan.notification_deliveries
 			WHERE created_at < clock_timestamp() - make_interval(days => $1::integer)
 			AND status IN ('sent','failed')`, policy.OperationalLogDays},
+		{`DELETE FROM heemalscan.git_repository_scans
+			WHERE finished_at < clock_timestamp() - make_interval(days => $1::integer)
+			AND status IN ('completed','partial','failed','canceled')`, policy.ScanDetailDays},
 	}
 	for _, statement := range statements {
 		if _, err := s.db.Exec(ctx, statement.query, statement.days); err != nil {

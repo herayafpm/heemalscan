@@ -14,7 +14,18 @@ import AdminLayout from './AdminLayout'
 type Schema = components['schemas']
 type Credential = Schema['GitCredential']
 type Repository = Schema['GitRepository']
+type GitScan = Schema['GitScan']
+type GitScanDetail = Schema['GitScanDetail']
 type Agent = Schema['AgentPage']['items'][number]
+
+const scanLabels: Record<GitScan['status'], [string, string]> = {
+  queued: ['Menunggu agent', 'Waiting for agent'],
+  running: ['Berjalan', 'Running'],
+  completed: ['Selesai', 'Completed'],
+  partial: ['Parsial', 'Partial'],
+  failed: ['Gagal', 'Failed'],
+  canceled: ['Dibatalkan', 'Canceled'],
+}
 
 function message(cause: unknown, tr: (id: string, en: string) => string) {
   return cause instanceof AuthRequestError
@@ -31,6 +42,10 @@ export default function GitReposPage() {
   const [credentials, setCredentials] = useState<Credential[]>([])
   const [repositories, setRepositories] = useState<Repository[]>([])
   const [agents, setAgents] = useState<Agent[]>([])
+  const [scans, setScans] = useState<Record<string, GitScan[]>>({})
+  const [scanDetails, setScanDetails] = useState<Record<string, GitScanDetail>>(
+    {},
+  )
   const [allowlistAgent, setAllowlistAgent] = useState('')
   const [allowlist, setAllowlist] = useState('')
   const [rotating, setRotating] = useState('')
@@ -52,6 +67,16 @@ export default function GitReposPage() {
     setCredentials(credentialPage.items)
     setRepositories(repositoryPage.items)
     setAgents(agentPage.items.filter((agent) => !agent.revoked_at))
+    const entries = await Promise.all(
+      repositoryPage.items.map(async (repository) => {
+        const page = await apiRequest<Schema['GitScanList']>(
+          `git/repositories/${repository.id}/scans`,
+          { signal },
+        )
+        return [repository.id, page.items] as const
+      }),
+    )
+    setScans(Object.fromEntries(entries))
   }
 
   useEffect(() => {
@@ -198,6 +223,54 @@ export default function GitReposPage() {
       setError(message(cause, tr))
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function startScan(
+    event: FormEvent<HTMLFormElement>,
+    repository: Repository,
+  ) {
+    event.preventDefault()
+    if (session?.role !== 'admin') return
+    const fields = new FormData(event.currentTarget)
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const scan = await apiRequest<GitScan>(
+        `git/repositories/${repository.id}/scans`,
+        {
+          method: 'POST',
+          csrf: session.csrf_token,
+          body: {
+            ref: String(fields.get('ref') ?? ''),
+            include_history: false,
+          },
+        },
+      )
+      setNotice(
+        tr(
+          `Scan ${scan.id} diantrikan. Agent akan melakukan clone terisolasi dan memindai pohon terkini.`,
+          `Scan ${scan.id} queued. The agent will clone in isolation and scan the current tree.`,
+        ),
+      )
+      await load()
+    } catch (cause) {
+      setError(message(cause, tr))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function showScan(repositoryID: string, scanID: string) {
+    setError('')
+    try {
+      const detail = await apiRequest<GitScanDetail>(
+        `git/repositories/${repositoryID}/scans/${scanID}`,
+      )
+      setScanDetails((current) => ({ ...current, [scanID]: detail }))
+    } catch (cause) {
+      setError(message(cause, tr))
     }
   }
 
@@ -584,6 +657,88 @@ export default function GitReposPage() {
                   {repository.default_branch &&
                     ` · ${repository.default_branch}`}
                 </p>
+                <form
+                  className="settings-editor"
+                  onSubmit={(event) => void startScan(event, repository)}
+                >
+                  <label>
+                    {tr(
+                      'Branch, tag, atau commit (opsional)',
+                      'Branch, tag, or commit (optional)',
+                    )}
+                    <input
+                      name="ref"
+                      maxLength={255}
+                      defaultValue={repository.default_branch}
+                      placeholder={tr('contoh: main', 'e.g. main')}
+                    />
+                  </label>
+                  <button
+                    className="button button-secondary"
+                    type="submit"
+                    disabled={busy}
+                  >
+                    {tr('Pindai pohon terkini', 'Scan current tree')}
+                  </button>
+                </form>
+                {scans[repository.id]?.length ? (
+                  <div>
+                    {scans[repository.id].slice(0, 5).map((scan) => (
+                      <div className="settings-audit" key={scan.id}>
+                        <p>
+                          {tr(...scanLabels[scan.status])} ·{' '}
+                          <code>
+                            {scan.ref || repository.default_branch || 'default'}
+                          </code>
+                          {scan.resolved_commit &&
+                            ` · ${scan.resolved_commit.slice(0, 12)}`}
+                          {` · ${scan.files_processed} ${tr('file', 'files')}`}
+                          {` · ${scan.findings_count} ${tr('temuan', 'findings')}`}
+                          {scan.error_code && ` · ${scan.error_code}`}
+                        </p>
+                        {(scan.status === 'completed' ||
+                          scan.status === 'partial') &&
+                          scan.findings_count > 0 && (
+                            <button
+                              className="button button-secondary"
+                              type="button"
+                              onClick={() =>
+                                void showScan(repository.id, scan.id)
+                              }
+                            >
+                              {tr('Lihat temuan', 'View findings')}
+                            </button>
+                          )}
+                        {scanDetails[scan.id] && (
+                          <div>
+                            {scanDetails[scan.id].findings.map(
+                              (finding, index) => (
+                                <p
+                                  key={`${finding.path}-${finding.rule_id}-${finding.line}-${index}`}
+                                >
+                                  <code>{finding.path}</code>
+                                  {finding.line > 0 &&
+                                    `:${finding.line}`} — {finding.rule_id} (
+                                  {finding.severity}/{finding.confidence}){' '}
+                                  <code>
+                                    {finding.blob_sha256.slice(0, 12)}
+                                  </code>
+                                </p>
+                              ),
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p>
+                    {tr(
+                      'Belum ada scan untuk repositori ini.',
+                      'No scans for this repository yet.',
+                    )}
+                  </p>
+                )}
                 {confirmDisable === repository.id ? (
                   <div className="settings-actions">
                     <button

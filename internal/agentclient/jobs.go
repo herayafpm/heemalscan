@@ -72,6 +72,7 @@ func RunJobsWithConcurrency(ctx context.Context, spool *Spool, state State, scan
 	}
 	lifecycleErr := errors.Join(spool.syncRules(ctx, state, client), spool.syncSignatures(ctx, state, client), spool.syncObservations(ctx, state, client), spool.syncInventory(ctx, state, client),
 		scanner.syncContainment(ctx, state, client))
+	lifecycleErr = errors.Join(lifecycleErr, runGitScan(ctx, spool, state, scanner, client))
 	leases, err := spool.Leases(ctx)
 	if err != nil {
 		return stale, errors.Join(lifecycleErr, err)

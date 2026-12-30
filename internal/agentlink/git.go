@@ -1,0 +1,44 @@
+package agentlink
+
+import "time"
+
+type GitScanLease struct {
+	ScanID         string    `json:"scan_id"`
+	RepositoryID   string    `json:"repository_id"`
+	Name           string    `json:"name"`
+	URL            string    `json:"url"`
+	DefaultBranch  string    `json:"default_branch"`
+	Ref            string    `json:"ref"`
+	IncludeHistory bool      `json:"include_history"`
+	CredentialKind string    `json:"credential_kind,omitempty"`
+	Username       string    `json:"username,omitempty"`
+	Secret         string    `json:"secret,omitempty"`
+	AllowPrivate   bool      `json:"allow_private"`
+	Attempt        int       `json:"attempt"`
+	Token          string    `json:"token"`
+	ExpiresAt      time.Time `json:"lease_expires_at"`
+	Deadline       time.Time `json:"deadline"`
+}
+
+type GitScanFinding struct {
+	CommitSHA   string `json:"commit_sha,omitempty"`
+	Path        string `json:"path"`
+	BlobSHA256  string `json:"blob_sha256"`
+	RuleID      string `json:"rule_id"`
+	RuleVersion string `json:"rule_version"`
+	Category    string `json:"category"`
+	Severity    string `json:"severity"`
+	Confidence  string `json:"confidence"`
+	Line        int    `json:"line"`
+}
+
+type GitScanReport struct {
+	Attempt        int              `json:"attempt"`
+	Token          string           `json:"token"`
+	Status         string           `json:"status"`
+	ErrorCode      string           `json:"error_code,omitempty"`
+	ResolvedCommit string           `json:"resolved_commit"`
+	Coverage       string           `json:"coverage,omitempty"`
+	FilesProcessed int64            `json:"files_processed"`
+	Findings       []GitScanFinding `json:"findings"`
+}

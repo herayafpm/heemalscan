@@ -103,6 +103,7 @@ for role in server agent; do
         chmod 0644 "$share/migrate.sql"
         chmod 0644 "$share/migration-plan.json"
     else
+        depends+=', git, openssh-client'
         description='HeemalScan Linux agent, isolated worker and quarantine helper'
         install -m 0755 "$input/heemalscan-quarantine" "$stage/usr/bin/heemalscan-quarantine"
         install -m 0755 "$source_dir/agent/quarantine-launch" "$lib/quarantine-launch"

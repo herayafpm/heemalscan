@@ -2,7 +2,7 @@
 
 > [Bahasa Indonesia](../GIT-INTEGRATION.md) | **English**
 
-Status: **stage 1 implemented; stages 2-4 not yet**. Migration `0022_git_repositories.sql`, AES-256-GCM encrypted credentials (subkey derived from `HEEMALSCAN_AUTH_KEY`), HTTPS/SSH URL validation, per-agent host allowlists, credential/repository/allowlist APIs, audit, and the `/git` page are available. Clone, current-tree scanning, and commit history are not implemented; releases make no claims for those features.
+Status: **stages 1 and 2 implemented; stages 3-4 not yet**. Migration `0022_git_repositories.sql` and `0023_git_scans.sql`, AES-256-GCM encrypted credentials (subkey derived from `HEEMALSCAN_AUTH_KEY`), HTTPS/SSH URL validation, per-agent host allowlists, credential/repository/allowlist APIs, scan queue, isolated agent clone, current-tree scanning through the worker pipeline, finding reports, audit, and the `/git` page are available. Commit-history scanning (stage 3) is not implemented; requests with `include_history: true` are rejected.
 
 ![Git Repositories page in the dashboard](../images/git.png)
 
@@ -36,12 +36,13 @@ Status: **stage 1 implemented; stages 2-4 not yet**. Migration `0022_git_reposit
 
 ## Data model and API
 
-Proposed tables (next migration, not created yet):
+Tables available:
 
-- `git_credentials`: `id`, `name`, `kind` (`token`/`ssh_key`), `username`, `secret_ciphertext`, `secret_nonce`, `key_id`, `created_by`, `created_at`, `rotated_at`, `revoked_at`.
-- `git_repositories`: `id`, `agent_id`, `name`, `url`, `normalized_url`, `credential_id`, `default_branch`, `allowed_host`, `created_by`, `created_at`, `updated_at`, `disabled_at`.
-- `git_repository_scans`: `id`, `repository_id`, `job_id`, `requested_ref`, `resolved_commit`, `from_commit`, `status`, `coverage`, `started_at`, `finished_at`.
-- `git_commit_findings` (or an extension to `finding_occurrences`): `scan_id`, `commit_sha`, `path`, `blob_oid`, `blob_sha256`, `finding_id`, `occurred_at`.
+- `git_credentials`: credential metadata (`kind`, `username`, `last4`, `fingerprint`, rotation/revocation state) and AES-256-GCM ciphertext; the nonce is stored with the ciphertext.
+- `git_repositories`: `agent_id`, `name`, `url`, `normalized_url`, `credential_id`, `default_branch`, disabled state, audit.
+- `git_agent_allowed_hosts`: per-agent local/private host allowlist.
+- `git_repository_scans`: scan queue and status (`queued`/`running`/`completed`/`partial`/`failed`/`canceled`), lease token hash, `ref`, `resolved_commit`, `coverage`, `files_processed`, `findings_count`, start/finish timestamps.
+- `git_scan_findings`: per-scan findings with `commit_sha`, `path`, `blob_sha256`, `rule_id`, `rule_version`, `category`, `severity`, `confidence`, and `line`.
 
 Stage 1 endpoints now available (session auth, CSRF for mutations, admin for all Git operations; each mutation action is limited to 20 requests per 5 minutes per IP):
 
@@ -49,24 +50,27 @@ Stage 1 endpoints now available (session auth, CSRF for mutations, admin for all
 - `POST/GET /api/v1/git/repositories`, `GET /api/v1/git/repositories/{id}`, `POST /api/v1/git/repositories/{id}/disable`.
 - `GET/PUT /api/v1/git/agents/{agentId}/allowlist` — per-agent local/private host allowlist.
 
-Planned next-stage endpoints: `POST /api/v1/git/repositories/{id}/test`, `POST /api/v1/git/repositories/{id}/scans` with `ref`, `depth`, `include_history`, `GET /api/v1/git/repositories/{id}/scans/{scan_id}`, and `GET /api/v1/git/repositories/{id}/commits/{sha}/findings`.
+Stage 2 endpoints added:
 
-The stage 1 UI adds a **Git Repositories** page (`/git`) for credentials, repositories, and allowlists with bilingual text and no CDN. The per-commit finding timeline UI follows in stage 3.
+- `POST /api/v1/git/repositories/{id}/scans` (optional `ref`, `include_history` must be `false`) and `GET /api/v1/git/repositories/{id}/scans`, `GET /api/v1/git/repositories/{id}/scans/{scanId}`.
+- Agent mTLS: `POST /agent/v1/git/scans/claim` (claim lease + repository metadata + decrypted credential) and `POST /agent/v1/git/scans/{id}/result` (status, commit, coverage, stats, findings).
+
+Next-stage endpoints: commit history/`include_history`, `POST /api/v1/git/repositories/{id}/test`, and per-commit finding timeline.
+
+The **Git Repositories** page (`/git`) now has a `ref` scan form, latest scan status, and per-scan finding list with bilingual text and no CDN.
 
 ## Clone and scan flow
 
-1. The central server validates the URL, agent host allowlist, and credential ownership; the job is delivered to the agent over the existing mTLS channel.
-2. The agent runs the clone helper as `heemalscan-git` in a temporary `mktemp -d` directory with a sanitized environment, writes credentials to a temporary `0600` file, and deletes it immediately after `git fetch`.
-3. The agent resolves the ref to a SHA, verifies objects, then:
-   - **current tree**: hands the blob list to the existing worker pipeline (without checkout) or to a read-only `clone` directory containing only regular files;
-   - **history**: `git rev-list --topo-order --reverse --max-count N`, then reads each unique blob with `git cat-file --batch` into a temporary spool; identical blobs are scanned once and results are mapped to every `(commit, path)`.
-4. Findings, redacted evidence, coverage, and statistics are written to the agent queue and sent to the central server using the existing idempotent protocol.
-5. Clone directories and temporary credentials are removed in a `finally` block; cleanup failures are recorded as operational warnings.
+1. An admin creates a scan through `POST /api/v1/git/repositories/{id}/scans`; the server re-checks the host allowlist and inserts a queue row.
+2. The agent claims a lease through `/agent/v1/git/scans/claim` (mTLS) containing the URL, ref, and decrypted credential. The lease uses a random token hashed in the database, a 10-minute deadline, and a 15-minute lease.
+3. The agent clones into a private temporary directory under `TMPDIR` (agent state) with a clean environment, `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_TERMINAL_PROMPT=0`, `GIT_LFS_SKIP_SMUDGE=1`, `core.hooksPath=/dev/null`, `protocol.file.allow=never`, `protocol.ext.allow=never`, `submodule.recurse=false`, `core.symlinks=false`, and LFS filters disabled. Tokens use a temporary `0700` `GIT_ASKPASS` script; SSH keys are temporary `0600` files with configured `known_hosts`; both credential directories are removed after clone.
+4. The agent resolves `HEAD` to a commit SHA, changes clone tree permissions to `0755` directories/`0644` files so the worker can read through the root file descriptor without executing code, then scans regular files via `targetwatch.Walk` (excluding `.git`) and `workerbox.InspectFile` with the agent rules and signature catalog. Symlinks and submodules are never executed.
+5. Results (status, coverage, file count, findings with commit/path/blob SHA-256/rule/severity/line) are sent to `/agent/v1/git/scans/{id}/result`; the server verifies token/attempt and stores findings atomically. Repository code is never executed and the temporary directory is removed after the scan.
 
 ## Implementation stages
 
 1. **Stage 1 — secure foundation (complete)**: migration `0022_git_repositories.sql`, credential encryption, URL/allowlist validation, credential/repository API without clone, `/git` UI, audit, unit tests, and PostgreSQL integration tests.
-2. **Stage 2 — isolated clone**: agent clone helper with resource limits and object reads; current-tree scan through the worker pipeline; VM tests against local HTTPS/SSH Git servers and a synthetic malicious repository.
+2. **Stage 2 — isolated clone and current-tree scan (implemented)**: agent claims leases over mTLS, clones with `--depth=1 --single-branch --no-tags --recurse-submodules=no` and hardened Git config, disables symlinks/LFS filters, uses temporary `GIT_ASKPASS` for tokens or temporary SSH key with `StrictHostKeyChecking=yes` and `known_hosts` from `HEEMALSCAN_GIT_KNOWN_HOSTS`, then scans regular files through the worker pipeline (20,000-file, 5,000-finding, 10-minute limits) and reports findings. VM validation with a local HTTPS/SSH Git server and synthetic malicious repository has not been run yet.
 3. **Stage 3 — commit history**: commit/unique-blob iteration, depth limits, content-addressed cache, per-commit findings, partial status, and timeline UI.
 4. **Stage 4 — operations**: credential rotation, scan history retention, clone failure metrics/notifications, optional PR webhook support, and operator documentation.
 
@@ -75,4 +79,4 @@ The stage 1 UI adds a **Git Repositories** page (`/git`) for credentials, reposi
 - Unit tests: credential encryption/rotation, no secrets in API/log/audit, URL and allowlist validation, rejection of `file://`/`ext::`/symlinks/submodules.
 - VM integration tests: HTTPS and SSH clones from a local Git server, scanning a selected commit and multi-commit history, identical blobs scanned only once, size/commit limits producing visible partial status.
 - Security tests: a malicious repository with hooks, `file://` submodules, symlinks escaping the root, traversal filenames, and a large history does not execute code or escape the sandbox.
-- Stage 1 validation is recorded in [VALIDATION.md](VALIDATION.md); the stage 2-4 acceptance criteria above remain required and must be recorded before clone/history features are advertised in the README or a release.
+- Stage 1 validation is recorded in [VALIDATION.md](VALIDATION.md); stage 2 is implemented with unit tests for clone/symlink handling and API scan integration tests. VM validation with a local HTTPS/SSH Git server and synthetic malicious repository, plus the stage 3-4 criteria above, remain required before history features are advertised.

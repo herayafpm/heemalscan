@@ -37,6 +37,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/v1/git/scans/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Agent melaporkan hasil scan repositori Git */
+        post: operations["reportGitScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/v1/git/scans/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Agent mengambil lease scan repositori Git */
+        post: operations["claimGitScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agent/v1/heartbeat": {
         parameters: {
             query?: never;
@@ -738,6 +772,41 @@ export interface paths {
         put?: never;
         /** Nonaktifkan repositori Git */
         post: operations["disableGitRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar scan repositori Git */
+        get: operations["listGitScans"];
+        put?: never;
+        /** Antrikan scan pohon terkini repositori Git */
+        post: operations["createGitScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/git/repositories/{id}/scans/{scanId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Baca status scan dan temuan repositori Git */
+        get: operations["getGitScan"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1705,6 +1774,76 @@ export interface components {
         GitRepositoryList: {
             items: components["schemas"]["GitRepository"][];
         };
+        GitScan: {
+            /** @enum {string} */
+            coverage?: "" | "complete" | "partial" | "failed";
+            created_at: components["schemas"]["DateTime"];
+            error_code?: string;
+            files_processed: number;
+            findings_count: number;
+            finished_at?: components["schemas"]["DateTime"];
+            id: components["schemas"]["Id"];
+            include_history: boolean;
+            ref: string;
+            repository_id: components["schemas"]["Id"];
+            resolved_commit?: string;
+            started_at?: components["schemas"]["DateTime"];
+            status: components["schemas"]["GitScanStatus"];
+        };
+        GitScanCreate: {
+            include_history?: boolean;
+            ref?: string;
+        };
+        GitScanDetail: components["schemas"]["GitScan"] & {
+            findings: components["schemas"]["GitScanFinding"][];
+        };
+        GitScanFinding: {
+            blob_sha256: string;
+            category: string;
+            commit_sha?: string;
+            /** @enum {string} */
+            confidence: "low" | "medium" | "high";
+            line: number;
+            path: string;
+            rule_id: string;
+            rule_version: string;
+            /** @enum {string} */
+            severity: "info" | "low" | "medium" | "high" | "critical";
+        };
+        GitScanLease: {
+            allow_private: boolean;
+            attempt: number;
+            /** @enum {string} */
+            credential_kind?: "" | "token" | "ssh_key";
+            deadline: components["schemas"]["DateTime"];
+            default_branch: string;
+            include_history: boolean;
+            lease_expires_at: components["schemas"]["DateTime"];
+            name: string;
+            ref: string;
+            repository_id: components["schemas"]["Id"];
+            scan_id: components["schemas"]["Id"];
+            secret?: string;
+            token: string;
+            url: string;
+            username?: string;
+        };
+        GitScanList: {
+            items: components["schemas"]["GitScan"][];
+        };
+        GitScanReport: {
+            attempt: number;
+            /** @enum {string} */
+            coverage?: "" | "complete" | "partial" | "failed";
+            error_code?: string;
+            files_processed: number;
+            findings: components["schemas"]["GitScanFinding"][];
+            resolved_commit: string;
+            status: components["schemas"]["GitScanStatus"];
+            token: string;
+        };
+        /** @enum {string} */
+        GitScanStatus: "queued" | "running" | "completed" | "partial" | "failed" | "canceled";
         Heartbeat: {
             capabilities?: string[];
             /** @enum {string} */
@@ -2722,6 +2861,66 @@ export interface operations {
             413: components["responses"]["Error413"];
             415: components["responses"]["Error415"];
             426: components["responses"]["Error426"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    reportGitScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitScanReport"];
+            };
+        };
+        responses: {
+            /** @description Hasil scan Git diterima. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    claimGitScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScanLease"];
+                };
+            };
+            /** @description Tidak ada scan Git yang menunggu. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
             503: components["responses"]["Error503"];
         };
     };
@@ -4082,6 +4281,95 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listGitScans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScanList"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createGitScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitScanCreate"];
+            };
+        };
+        responses: {
+            /** @description Operasi berhasil. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScan"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getGitScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["id"];
+                scanId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operasi berhasil. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitScanDetail"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            405: components["responses"]["Error405"];
             503: components["responses"]["Error503"];
         };
     };

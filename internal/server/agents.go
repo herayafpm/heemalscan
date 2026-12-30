@@ -12,6 +12,7 @@ import (
 	"github.com/herayafpm/heemalscan/internal/agents"
 	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/herayafpm/heemalscan/internal/containment"
+	"github.com/herayafpm/heemalscan/internal/gitrepos"
 	"github.com/herayafpm/heemalscan/internal/jobs"
 	"github.com/herayafpm/heemalscan/internal/licensing"
 	"github.com/herayafpm/heemalscan/internal/targets"
@@ -49,6 +50,10 @@ func NewLifecycleAgentHandler(authentication *auth.Service, service *agents.Serv
 }
 
 func NewUpdateAgentHandler(authentication *auth.Service, service *agents.Service, queue *jobs.Service, scope *targets.Service, life *containment.Service, updates *updatepkg.Service) http.Handler {
+	return NewGitAgentHandler(authentication, service, queue, scope, life, updates, nil)
+}
+
+func NewGitAgentHandler(authentication *auth.Service, service *agents.Service, queue *jobs.Service, scope *targets.Service, life *containment.Service, updates *updatepkg.Service, repositories *gitrepos.Service) http.Handler {
 	mux := http.NewServeMux()
 	a := agentRoutes{auth: authRoutes{service: authentication}, service: service}
 	mux.HandleFunc("/api/v1/agent-enrollments", agentMethod(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +81,9 @@ func NewUpdateAgentHandler(authentication *auth.Service, service *agents.Service
 	}
 	if updates != nil {
 		registerRuleDelivery(mux, a, updates)
+	}
+	if repositories != nil {
+		registerAgentGitScans(mux, a, repositories)
 	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, 404, "not_found", "Endpoint tidak tersedia.")

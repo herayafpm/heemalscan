@@ -24,7 +24,7 @@ Rahasia saluran (kunci HMAC webhook dan kata sandi SMTP) dienkripsi AES-GCM deng
 | Kerentanan | `vulnerability.detected` | Tertinggi dalam kelompok | Kerentanan baru dirangkum per target per jam. |
 | Rencana perbaikan | `remediation.*` | sedang atau tinggi | Tenggat terlewati, penerimaan risiko berakhir atau berubah. |
 | Lisensi | `license.expiry.30`, `.7`, `.1` | tinggi atau kritis | Pengingat masa berlaku lisensi. |
-| Temuan Git | `finding.detected` | Tertinggi dari temuan Git (sedang, tinggi, kritis) | Satu ringkasan per scan Git yang selesai/parsial; memuat nama repositori, jumlah temuan, dan ID aturan (serta jalur bila **Sertakan jalur berkas** aktif). |
+| Temuan Git | `finding.detected` | Tertinggi dari temuan Git (sedang, tinggi, kritis) | Satu pesan per temuan Git stabil (terdeduplikasi lintas scan); memuat nama repositori, ID aturan, kategori, commit terakhir, dan jumlah kemunculan (serta jalur bila **Sertakan jalur berkas** aktif). |
 | Scan repositori Git | `git.scan_failed` | tinggi | Scan repositori Git berstatus `failed` atau `partial`; satu pesan per scan, memuat nama repositori, status, kode kesalahan, dan ref. |
 
 Tingkat minimum saluran hanya menyaring temuan agent dan kerentanan. Peristiwa hanya dikirim bila terjadi setelah saluran dibuat dan dalam 24 jam terakhir, sehingga mengaktifkan saluran tidak mengirim ulang riwayat lama.

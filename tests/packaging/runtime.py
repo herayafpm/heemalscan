@@ -306,6 +306,8 @@ def exercise_git(agent, csrf):
     git("init", "-q", "-b", "main", str(source))
     write("removed.php", "<?php $c = $_POST['c'];\neval($c);\n")
     write("clean.txt", "benign fixture\n")
+    write("package-lock.json", '{"lockfileVersion":3,"packages":{"":{"name":"fixture","version":"1.0.0"},'
+                               '"node_modules/@fixture/demo":{"version":"1.0.0"}}}')
     write("hook.sh", f"#!/bin/sh\ntouch {git_root}/hook-executed\n", executable=True)
     git("-C", str(source), "add", ".")
     git("-C", str(source), "commit", "-q", "-m", "one")
@@ -321,6 +323,12 @@ def exercise_git(agent, csrf):
     git("-C", str(source), "rm", "-q", "removed.php")
     git("-C", str(source), "commit", "-q", "-m", "three")
     head = git("-C", str(source), "rev-parse", "HEAD")
+    git("-C", str(source), "checkout", "-q", "-b", "feature/pr")
+    write("feature.php", "<?php $c = $_POST['c'];\neval($c);\n")
+    git("-C", str(source), "add", "feature.php")
+    git("-C", str(source), "commit", "-q", "-m", "feature")
+    feature_head = git("-C", str(source), "rev-parse", "HEAD")
+    git("-C", str(source), "checkout", "-q", "main")
     git("clone", "-q", "--bare", str(source), str(git_root / "repo.git"))
     git("--git-dir", str(git_root / "repo.git"), "config", "uploadpack.allowAnySHA1InWant", "true")
     subprocess.run(["chmod", "-R", "a+rX", str(git_root)], check=True)
@@ -502,6 +510,28 @@ def exercise_git(agent, csrf):
         assert response.status == 202 and bitbucket_result["queued"], bitbucket_result
     wait_scan(https_repo["id"], bitbucket_result["scan_id"])
     print("PASS: clone HTTPS token (GIT_ASKPASS), webhook GitLab token, dan Bitbucket HMAC lulus.", flush=True)
+
+    pr_body = json.dumps({"action": "opened", "number": 7, "pull_request": {
+        "head": {"ref": "feature/pr", "sha": feature_head},
+        "base": {"ref": "main", "sha": head},
+    }}).encode()
+    pr_sig = "sha256=" + hmac.new(webhook["secret"].encode(), pr_body, hashlib.sha256).hexdigest()
+    req = urllib.request.Request(
+        origin + "/api/v1/git/webhooks/" + https_repo["id"], pr_body,
+        {"Content-Type": "application/json", "X-GitHub-Event": "pull_request",
+         "X-Hub-Signature-256": pr_sig, "X-GitHub-Delivery": "vm-git-pr-1"}, method="POST")
+    with opener.open(req, timeout=10) as response:
+        pr_result = json.load(response)
+        assert response.status == 202 and pr_result["queued"] and pr_result["ref"] == "feature/pr", pr_result
+    pr_detail = wait_scan(https_repo["id"], pr_result["scan_id"])
+    assert pr_detail["status"] in ("completed", "partial"), pr_detail
+    assert pr_detail["resolved_commit"] == feature_head and pr_detail["pull_request_number"] == 7, pr_detail
+    assert any(f["path"] == "feature.php" and f["rule_id"] == "php.dynamic-request"
+               for f in pr_detail["findings"]), pr_detail
+    assert not any(f["path"] == "second.php" for f in pr_detail["findings"]), pr_detail
+    assert any(c["package_name"] == "@fixture/demo" and c["version"] == "1.0.0"
+               and c["location"] == "package-lock.json" for c in pr_detail["components"]), pr_detail
+    print("PASS: webhook PR menganalisis diff base-head dan inventaris lockfile Git.", flush=True)
 
     updated_repo = request(f"git/repositories/{https_repo['id']}", 200, {
         "name": "VM HTTPS repo", "url": https_repo["url"], "credential_id": http_credential["id"],

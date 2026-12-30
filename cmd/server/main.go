@@ -302,14 +302,15 @@ func maintainJobs(ctx context.Context, queue *jobs.Service) {
 }
 
 func maintainGitSchedules(ctx context.Context, service *gitrepos.Service, gate *maintenance.Gate) {
-	ticker := time.NewTicker(time.Minute)
+	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 	for {
 		if _, err := gate.Work(func() (bool, error) {
-			count, err := service.RunScheduledScans(ctx)
-			return count > 0, err
+			reports, reportErr := service.ProcessGitPRReports(ctx, 5)
+			count, scanErr := service.RunScheduledScans(ctx)
+			return reports+count > 0, errors.Join(reportErr, scanErr)
 		}); err != nil && ctx.Err() == nil {
-			slog.Warn("Penjadwalan scan Git tertunda", "error", err)
+			slog.Warn("Penjadwalan scan Git atau laporan PR tertunda", "error", err)
 		}
 		select {
 		case <-ctx.Done():

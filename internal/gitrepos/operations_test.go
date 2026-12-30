@@ -4,6 +4,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 	"testing"
 )
 
@@ -42,6 +43,35 @@ func TestWebhookTargetRef(t *testing.T) {
 				t.Fatalf("webhookTargetRef() = %q, %v, %v; want %q, %v, %v", ref, ignored, ok, tc.ref, tc.ignored, tc.ok)
 			}
 		})
+	}
+}
+
+func TestWebhookTargetMetadata(t *testing.T) {
+	head := strings.Repeat("1", 40)
+	base := strings.Repeat("2", 40)
+	githubBody := `{"action":"opened","number":7,"pull_request":{"head":{"ref":"feature/pr","sha":"` + head + `"},"base":{"ref":"main","sha":"` + base + `"}}}`
+	target, ignored, ok := parseWebhookTarget([]byte(githubBody), "pull_request")
+	if ignored || !ok || target.Ref != "feature/pr" || target.BaseRef != "main" ||
+		target.BaseSHA != base || target.HeadSHA != head || target.PullRequestNumber != 7 {
+		t.Fatalf("GitHub PR target = %+v ignored=%v ok=%v", target, ignored, ok)
+	}
+	gitlabBody := `{"object_kind":"merge_request","object_attributes":{"iid":9,"action":"open",` +
+		`"source_branch":"feature/gl","target_branch":"main","last_commit":{"id":"` + head + `"},` +
+		`"diff_refs":{"base_sha":"` + base + `","head_sha":"` + head + `"}}}`
+	target, ignored, ok = parseWebhookTarget([]byte(gitlabBody), "Merge Request Hook")
+	if ignored || !ok || target.Ref != "feature/gl" || target.BaseRef != "main" ||
+		target.BaseSHA != base || target.HeadSHA != head || target.PullRequestNumber != 9 {
+		t.Fatalf("GitLab MR target = %+v ignored=%v ok=%v", target, ignored, ok)
+	}
+	bitbucketBody := `{"pullrequest":{"id":4,"source":{"branch":{"name":"feature/bb"},"commit":{"hash":"` + head + `"}},` +
+		`"destination":{"branch":{"name":"main"}}}}`
+	target, ignored, ok = parseWebhookTarget([]byte(bitbucketBody), "pullrequest:created")
+	if ignored || !ok || target.Ref != "feature/bb" || target.BaseRef != "main" ||
+		target.HeadSHA != head || target.PullRequestNumber != 4 {
+		t.Fatalf("Bitbucket PR target = %+v ignored=%v ok=%v", target, ignored, ok)
+	}
+	if _, _, ok := parseWebhookTarget([]byte(`{"action":"opened","number":1,"pull_request":{"head":{"ref":"x","sha":"bad"},"base":{"ref":"main","sha":"`+base+`"}}}`), "pull_request"); ok {
+		t.Fatal("invalid PR head SHA accepted")
 	}
 }
 

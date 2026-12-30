@@ -1967,6 +1967,7 @@ export interface components {
             category: string;
             /** @enum {string} */
             confidence: "low" | "medium" | "high";
+            details?: components["schemas"]["GitFindingDetails"];
             first_commit_sha?: string;
             first_seen_at: components["schemas"]["DateTime"];
             id: components["schemas"]["Id"];
@@ -1984,6 +1985,16 @@ export interface components {
             /** @enum {string} */
             status: "new" | "reviewed" | "ignored";
             version: number;
+        };
+        GitFindingDetails: {
+            advisory_id?: string;
+            aliases?: string[];
+            ecosystem?: string;
+            fixed_version?: string;
+            location?: string;
+            package_name?: string;
+            summary?: string;
+            version?: string;
         };
         GitFindingList: {
             items: components["schemas"]["GitFinding"][];
@@ -2067,6 +2078,8 @@ export interface components {
             url: string;
         };
         GitScan: {
+            base_ref?: string;
+            base_sha?: string;
             /** @enum {string} */
             coverage?: "" | "complete" | "partial" | "failed";
             created_at: components["schemas"]["DateTime"];
@@ -2074,23 +2087,36 @@ export interface components {
             files_processed: number;
             findings_count: number;
             finished_at?: components["schemas"]["DateTime"];
+            head_sha?: string;
             id: components["schemas"]["Id"];
             include_history: boolean;
+            pull_request_number?: number;
             ref: string;
             repository_id: components["schemas"]["Id"];
             resolved_commit?: string;
             started_at?: components["schemas"]["DateTime"];
             status: components["schemas"]["GitScanStatus"];
         };
+        GitScanComponent: {
+            dependency_kind: string;
+            ecosystem: string;
+            /** @enum {string} */
+            evidence_source: "declared" | "installed";
+            location: string;
+            package_name: string;
+            version: string;
+        };
         GitScanCreate: {
             include_history?: boolean;
             ref?: string;
         };
         GitScanDetail: components["schemas"]["GitScan"] & {
+            components: components["schemas"]["GitScanComponent"][];
             findings: components["schemas"]["GitScanFinding"][];
             limit: number;
             offset: number;
             total_findings: number;
+            vulnerabilities: components["schemas"]["GitScanVulnerability"][];
         };
         GitScanFinding: {
             blob_sha256: string;
@@ -2153,6 +2179,23 @@ export interface components {
             partial: number;
             queued: number;
             running: number;
+        };
+        GitScanVulnerability: {
+            advisory_id: string;
+            aliases: string[];
+            /** @enum {string} */
+            applicability: "affected" | "unknown";
+            /** @enum {string} */
+            confidence: "low" | "medium" | "high";
+            dependency_kind: string;
+            ecosystem: string;
+            fixed_version?: string;
+            location: string;
+            package_name: string;
+            package_version: string;
+            /** @enum {string} */
+            severity: "info" | "low" | "medium" | "high" | "critical";
+            summary: string;
         };
         GitWebhookConfig: {
             enabled: boolean;

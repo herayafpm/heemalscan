@@ -222,6 +222,15 @@ export default function FindingsPage() {
                 {finding.severity}/{finding.confidence}) ·{' '}
                 {tr('kemunculan', 'occurrences')} {finding.occurrences}
               </p>
+              {finding.details?.summary && (
+                <p>
+                  {finding.details.package_name &&
+                    `${finding.details.package_name}@${finding.details.version || ''} · `}
+                  {finding.details.summary}
+                  {finding.details.fixed_version &&
+                    ` · ${tr('perbaikan', 'fix')} ${finding.details.fixed_version}`}
+                </p>
+              )}
               <label>
                 {tr('Triase', 'Triage')}
                 <select

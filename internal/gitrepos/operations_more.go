@@ -23,24 +23,36 @@ type WebhookDelivery struct {
 	ReceivedAt time.Time `json:"received_at"`
 }
 
+type GitFindingDetails struct {
+	Ecosystem    string   `json:"ecosystem,omitempty"`
+	PackageName  string   `json:"package_name,omitempty"`
+	Version      string   `json:"version,omitempty"`
+	Location     string   `json:"location,omitempty"`
+	AdvisoryID   string   `json:"advisory_id,omitempty"`
+	Aliases      []string `json:"aliases,omitempty"`
+	Summary      string   `json:"summary,omitempty"`
+	FixedVersion string   `json:"fixed_version,omitempty"`
+}
+
 type GitFinding struct {
-	ID             string    `json:"id"`
-	RepositoryID   string    `json:"repository_id"`
-	RepositoryName string    `json:"repository_name"`
-	Path           string    `json:"path"`
-	RuleID         string    `json:"rule_id"`
-	RuleVersion    string    `json:"rule_version"`
-	Category       string    `json:"category"`
-	Severity       string    `json:"severity"`
-	Confidence     string    `json:"confidence"`
-	FirstCommitSHA string    `json:"first_commit_sha,omitempty"`
-	LastCommitSHA  string    `json:"last_commit_sha,omitempty"`
-	Status         string    `json:"status"`
-	Version        int       `json:"version"`
-	Occurrences    int       `json:"occurrences"`
-	FirstSeenAt    time.Time `json:"first_seen_at"`
-	LastSeenAt     time.Time `json:"last_seen_at"`
-	Plan           *GitPlan  `json:"plan,omitempty"`
+	ID             string             `json:"id"`
+	RepositoryID   string             `json:"repository_id"`
+	RepositoryName string             `json:"repository_name"`
+	Path           string             `json:"path"`
+	RuleID         string             `json:"rule_id"`
+	RuleVersion    string             `json:"rule_version"`
+	Category       string             `json:"category"`
+	Severity       string             `json:"severity"`
+	Confidence     string             `json:"confidence"`
+	FirstCommitSHA string             `json:"first_commit_sha,omitempty"`
+	LastCommitSHA  string             `json:"last_commit_sha,omitempty"`
+	Status         string             `json:"status"`
+	Version        int                `json:"version"`
+	Occurrences    int                `json:"occurrences"`
+	FirstSeenAt    time.Time          `json:"first_seen_at"`
+	LastSeenAt     time.Time          `json:"last_seen_at"`
+	Details        *GitFindingDetails `json:"details,omitempty"`
+	Plan           *GitPlan           `json:"plan,omitempty"`
 }
 
 type GitPlan struct {
@@ -269,6 +281,10 @@ func (s *Service) RunScheduledScans(ctx context.Context) (int, error) {
 			}
 			created++
 		}
+		if _, err := tx.Exec(ctx, `DELETE FROM heemalscan.git_blob_cache
+			WHERE updated_at < clock_timestamp() - interval '30 days'`); err != nil {
+			return err
+		}
 		return nil
 	})
 	return created, err
@@ -318,14 +334,18 @@ func (s *Service) RetryWebhookDelivery(ctx context.Context, actor auth.Principal
 		if err := activeAdmin(ctx, tx, actor); err != nil {
 			return err
 		}
-		var event, ref string
+		var event, ref, baseRef, baseSHA, headSHA string
+		var pullRequestNumber int
 		var disabled bool
-		err := tx.QueryRow(ctx, `SELECT d.event,d.ref,(r.disabled_at IS NOT NULL OR a.revoked_at IS NOT NULL)
+		err := tx.QueryRow(ctx, `SELECT d.event,d.ref,COALESCE(s.base_ref,''),COALESCE(s.base_sha,''),
+			COALESCE(s.head_sha,''),COALESCE(s.pull_request_number,0),
+			(r.disabled_at IS NOT NULL OR a.revoked_at IS NOT NULL)
 			FROM heemalscan.git_webhook_deliveries d
 			JOIN heemalscan.git_repositories r ON r.id=d.repository_id
 			JOIN heemalscan.agents a ON a.id=r.agent_id
+			LEFT JOIN heemalscan.git_repository_scans s ON s.id=d.scan_id
 			WHERE d.repository_id=$1 AND d.delivery_id=$2 FOR SHARE OF d`, repositoryID, deliveryID).
-			Scan(&event, &ref, &disabled)
+			Scan(&event, &ref, &baseRef, &baseSHA, &headSHA, &pullRequestNumber, &disabled)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -355,8 +375,10 @@ func (s *Service) RetryWebhookDelivery(ctx context.Context, actor auth.Principal
 			}
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_scans
-			(repository_id,requested_by,ref,include_history) VALUES($1,$2,$3,false)
-			RETURNING id::text`, repositoryID, actor.UserID, ref).Scan(&result.ScanID); err != nil {
+			(repository_id,requested_by,ref,include_history,base_ref,base_sha,head_sha,pull_request_number)
+			VALUES($1,$2,$3,false,$4,$5,$6,NULLIF($7,0))
+			RETURNING id::text`, repositoryID, actor.UserID, ref, baseRef, baseSHA, headSHA,
+			pullRequestNumber).Scan(&result.ScanID); err != nil {
 			return err
 		}
 		result.Queued = true
@@ -382,21 +404,27 @@ func joinFilters(filters []string) string { return strings.Join(filters, " AND "
 const gitFindingColumns = `f.id::text,f.repository_id::text,r.name,f.path,f.rule_id,f.rule_version,f.category,f.severity,
 	f.confidence,f.first_commit_sha,f.last_commit_sha,f.status,f.version,
 	(SELECT count(*)::integer FROM heemalscan.git_finding_occurrences o WHERE o.finding_id=f.id),
-	f.first_seen_at,f.last_seen_at,
+	f.first_seen_at,f.last_seen_at,f.details,
 	COALESCE((SELECT to_jsonb(p) FROM heemalscan.git_remediation_plans p WHERE p.finding_id=f.id),'{}'::jsonb)`
 
 func scanGitFinding(row pgx.Row) (GitFinding, error) {
 	var item GitFinding
-	var rawPlan []byte
+	var rawDetails, rawPlan []byte
 	err := row.Scan(&item.ID, &item.RepositoryID, &item.RepositoryName, &item.Path, &item.RuleID,
 		&item.RuleVersion, &item.Category, &item.Severity, &item.Confidence,
 		&item.FirstCommitSHA, &item.LastCommitSHA, &item.Status, &item.Version,
-		&item.Occurrences, &item.FirstSeenAt, &item.LastSeenAt, &rawPlan)
+		&item.Occurrences, &item.FirstSeenAt, &item.LastSeenAt, &rawDetails, &rawPlan)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return GitFinding{}, ErrNotFound
 	}
 	if err != nil {
 		return item, err
+	}
+	if len(rawDetails) > 0 && string(rawDetails) != "{}" {
+		var details GitFindingDetails
+		if json.Unmarshal(rawDetails, &details) == nil {
+			item.Details = &details
+		}
 	}
 	if len(rawPlan) > 0 && string(rawPlan) != "{}" {
 		var plan GitPlan

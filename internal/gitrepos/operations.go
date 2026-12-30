@@ -270,12 +270,18 @@ type webhookPayload struct {
 	Ref         string `json:"ref"`
 	After       string `json:"after"`
 	Action      string `json:"action"`
+	Number      int    `json:"number"`
 	ObjectKind  string `json:"object_kind"`
 	PullRequest *struct {
-		Head struct {
+		Number int `json:"number"`
+		Head   struct {
 			Ref string `json:"ref"`
 			SHA string `json:"sha"`
 		} `json:"head"`
+		Base struct {
+			Ref string `json:"ref"`
+			SHA string `json:"sha"`
+		} `json:"base"`
 		Source struct {
 			Branch struct {
 				Name string `json:"name"`
@@ -283,15 +289,33 @@ type webhookPayload struct {
 		} `json:"source"`
 	} `json:"pull_request"`
 	PullRequestAlt *struct {
+		ID     int `json:"id"`
 		Source struct {
 			Branch struct {
 				Name string `json:"name"`
 			} `json:"branch"`
+			Commit struct {
+				Hash string `json:"hash"`
+			} `json:"commit"`
 		} `json:"source"`
+		Destination struct {
+			Branch struct {
+				Name string `json:"name"`
+			} `json:"branch"`
+		} `json:"destination"`
 	} `json:"pullrequest"`
 	ObjectAttributes *struct {
 		SourceBranch string `json:"source_branch"`
+		TargetBranch string `json:"target_branch"`
 		Action       string `json:"action"`
+		IID          int    `json:"iid"`
+		LastCommit   struct {
+			ID string `json:"id"`
+		} `json:"last_commit"`
+		DiffRefs struct {
+			BaseSHA string `json:"base_sha"`
+			HeadSHA string `json:"head_sha"`
+		} `json:"diff_refs"`
 	} `json:"object_attributes"`
 	Push *struct {
 		Changes []webhookChange `json:"changes"`
@@ -314,10 +338,23 @@ func bitbucketPushRef(changes []webhookChange) (string, bool) {
 	return "", false
 }
 
+type webhookTarget struct {
+	Ref               string
+	BaseRef           string
+	BaseSHA           string
+	HeadSHA           string
+	PullRequestNumber int
+}
+
 func webhookTargetRef(body []byte, event string) (ref string, ignored bool, ok bool) {
+	target, ignored, ok := parseWebhookTarget(body, event)
+	return target.Ref, ignored, ok
+}
+
+func parseWebhookTarget(body []byte, event string) (target webhookTarget, ignored bool, ok bool) {
 	var payload webhookPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return "", false, false
+		return webhookTarget{}, false, false
 	}
 	event = strings.ToLower(event)
 	raw := ""
@@ -325,7 +362,7 @@ func webhookTargetRef(body []byte, event string) (ref string, ignored bool, ok b
 	case payload.PullRequest != nil:
 		if strings.HasPrefix(event, "pullrequest:") {
 			if event != "pullrequest:created" && event != "pullrequest:updated" {
-				return "", true, true
+				return webhookTarget{}, true, true
 			}
 			raw = payload.PullRequest.Source.Branch.Name
 			if raw == "" {
@@ -334,46 +371,94 @@ func webhookTargetRef(body []byte, event string) (ref string, ignored bool, ok b
 		} else {
 			action := strings.ToLower(payload.Action)
 			if action != "" && action != "opened" && action != "synchronize" && action != "reopened" {
-				return "", true, true
+				return webhookTarget{}, true, true
 			}
 			raw = payload.PullRequest.Head.Ref
+			target.BaseRef = payload.PullRequest.Base.Ref
+			target.BaseSHA = payload.PullRequest.Base.SHA
+			target.HeadSHA = payload.PullRequest.Head.SHA
+			target.PullRequestNumber = payload.Number
+			if target.PullRequestNumber == 0 {
+				target.PullRequestNumber = payload.PullRequest.Number
+			}
 		}
 	case payload.PullRequestAlt != nil:
 		if event != "" && event != "pullrequest:created" && event != "pullrequest:updated" {
-			return "", true, true
+			return webhookTarget{}, true, true
 		}
 		raw = payload.PullRequestAlt.Source.Branch.Name
+		target.BaseRef = payload.PullRequestAlt.Destination.Branch.Name
+		target.HeadSHA = payload.PullRequestAlt.Source.Commit.Hash
+		target.PullRequestNumber = payload.PullRequestAlt.ID
 	case payload.ObjectAttributes != nil || payload.ObjectKind == "merge_request":
 		if payload.ObjectAttributes == nil {
-			return "", false, false
+			return webhookTarget{}, false, false
 		}
 		action := strings.ToLower(payload.ObjectAttributes.Action)
 		if action != "" && action != "open" && action != "reopen" && action != "update" {
-			return "", true, true
+			return webhookTarget{}, true, true
 		}
 		raw = payload.ObjectAttributes.SourceBranch
+		target.BaseRef = payload.ObjectAttributes.TargetBranch
+		target.BaseSHA = payload.ObjectAttributes.DiffRefs.BaseSHA
+		target.HeadSHA = payload.ObjectAttributes.LastCommit.ID
+		if target.HeadSHA == "" {
+			target.HeadSHA = payload.ObjectAttributes.DiffRefs.HeadSHA
+		}
+		target.PullRequestNumber = payload.ObjectAttributes.IID
 	case payload.Push != nil && len(payload.Push.Changes) > 0:
 		raw, ok = bitbucketPushRef(payload.Push.Changes)
 		if !ok {
-			return "", true, true
+			return webhookTarget{}, true, true
 		}
 	case len(payload.Changes) > 0:
 		raw, ok = bitbucketPushRef(payload.Changes)
 		if !ok {
-			return "", true, true
+			return webhookTarget{}, true, true
 		}
 	case strings.HasPrefix(payload.Ref, "refs/tags/"):
-		return "", true, true
+		return webhookTarget{}, true, true
 	case payload.Ref != "":
 		raw = strings.TrimPrefix(payload.Ref, "refs/heads/")
 	default:
-		return "", false, false
+		return webhookTarget{}, false, false
 	}
 	ref, valid := normalizeBranch(raw)
 	if !valid || ref == "" {
-		return "", false, false
+		return webhookTarget{}, false, false
 	}
-	return ref, false, true
+	target.Ref = ref
+	if !normalizeBranchMeta(&target.BaseRef) || !validCommitMeta(&target.BaseSHA, &target.BaseSHA) ||
+		!validCommitMeta(&target.HeadSHA, &target.HeadSHA) {
+		return webhookTarget{}, false, false
+	}
+	if target.PullRequestNumber < 0 {
+		return webhookTarget{}, false, false
+	}
+	return target, false, true
+}
+
+func normalizeBranchMeta(value *string) bool {
+	if *value == "" {
+		return true
+	}
+	normalized, valid := normalizeBranch(*value)
+	if !valid || normalized == "" {
+		return false
+	}
+	*value = normalized
+	return true
+}
+
+func validCommitMeta(raw *string, normalized *string) bool {
+	if *raw == "" {
+		return true
+	}
+	if !scanCommit(*raw) {
+		return false
+	}
+	*normalized = *raw
+	return true
 }
 
 func verifyWebhookSignature(secret, header string, body []byte) bool {
@@ -447,13 +532,14 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID string, input 
 	if !validDeliveryID(input.DeliveryID) {
 		return WebhookResult{}, ErrInvalid
 	}
-	ref, ignored, ok := webhookTargetRef(input.Body, input.Event)
+	target, ignored, ok := parseWebhookTarget(input.Body, input.Event)
 	if ignored {
 		return WebhookResult{Ignored: true}, nil
 	}
 	if !ok {
 		return WebhookResult{}, ErrInvalid
 	}
+	ref := target.Ref
 	parsedURL, err := ParseRepositoryURL(normalizedURL)
 	if err != nil {
 		return WebhookResult{}, ErrInvalid
@@ -508,8 +594,10 @@ func (s *Service) HandleWebhook(ctx context.Context, repositoryID string, input 
 			return err
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO heemalscan.git_repository_scans
-			(repository_id,requested_by,ref,include_history) VALUES($1,NULL,$2,false)
-			RETURNING id::text`, repositoryID, ref).Scan(&result.ScanID); err != nil {
+			(repository_id,requested_by,ref,include_history,base_ref,base_sha,head_sha,pull_request_number)
+			VALUES($1,NULL,$2,false,$3,$4,$5,NULLIF($6,0))
+			RETURNING id::text`, repositoryID, ref, target.BaseRef, target.BaseSHA, target.HeadSHA,
+			target.PullRequestNumber).Scan(&result.ScanID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE heemalscan.git_webhook_deliveries SET outcome='queued',scan_id=$3

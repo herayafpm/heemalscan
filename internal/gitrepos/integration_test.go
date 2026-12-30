@@ -1,17 +1,26 @@
 package gitrepos
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/herayafpm/heemalscan/internal/advisories"
+	"github.com/herayafpm/heemalscan/internal/agentlink"
 	"github.com/herayafpm/heemalscan/internal/auth"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -486,10 +495,205 @@ func TestGitReposWithPostgres(t *testing.T) {
 	if err != nil || len(withPlan.Items) != 1 || withPlan.Items[0].Plan == nil || withPlan.Items[0].Plan.Status != "verified_fixed" {
 		t.Fatalf("ListGitFindings(with plan) = %+v, %v", withPlan, err)
 	}
+
+	// Pull request webhook metadata, lockfile advisory matching, and GitHub status/comment reporting.
+	type githubCall struct {
+		Method, Path, Auth, Body string
+	}
+	var callsMu sync.Mutex
+	var calls []githubCall
+	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		callsMu.Lock()
+		calls = append(calls, githubCall{r.Method, r.URL.Path, r.Header.Get("Authorization"), string(body)})
+		callsMu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/comments") && r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":55}`))
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer github.Close()
+	service.githubAPI = github.URL
+	importGitTestAdvisory(t, ctx, pool, actor, "osv-npm", "@fixture/demo", "CVE-2026-77777", "1.0.1")
+	prCredential, err := service.CreateCredential(ctx, actor, CreateCredentialRequest{
+		Name: "PR token", Kind: "token", Username: "x-access-token", Secret: "ghp_pr_report_1234567890",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prRepo, err := service.CreateRepository(ctx, actor, CreateRepositoryRequest{
+		AgentID: agentID, Name: "pr-repo", URL: "https://github.com/owner/pr-repo.git",
+		CredentialID: prCredential.ID, DefaultBranch: "main",
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prWebhook, err := service.EnableWebhook(ctx, actor, prRepo.ID, "00000000-0000-4000-8000-000000000001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	headCommit := strings.Repeat("b", 40)
+	baseCommit := strings.Repeat("c", 40)
+	prBody := []byte(fmt.Sprintf(`{"action":"opened","number":42,"pull_request":{"head":{"ref":"feature/pr","sha":"%s"},"base":{"ref":"main","sha":"%s"}}}`, headCommit, baseCommit))
+	mac = hmac.New(sha256.New, []byte(prWebhook.Secret))
+	mac.Write(prBody)
+	prResult, err := service.HandleWebhook(ctx, prRepo.ID, WebhookRequest{
+		Event: "pull_request", Body: prBody, DeliveryID: "pr-delivery-1",
+		GitHubSignature: "sha256=" + hex.EncodeToString(mac.Sum(nil)),
+	}, "00000000-0000-4000-8000-000000000001")
+	if err != nil || !prResult.Queued || prResult.Ref != "feature/pr" {
+		t.Fatalf("HandleWebhook(PR) = %+v, %v", prResult, err)
+	}
+	var prLease ScanLease
+	for attempt := 0; attempt < 12; attempt++ {
+		lease, claimErr := service.ClaimScan(ctx, agentID)
+		if claimErr != nil {
+			t.Fatalf("ClaimScan(PR drain) = %v", claimErr)
+		}
+		if lease.ScanID == prResult.ScanID {
+			prLease = lease
+			break
+		}
+		if err := service.CompleteScan(ctx, agentID, lease.ScanID, ScanReport{
+			Attempt: lease.Attempt, Token: lease.Token, Status: "completed",
+			Coverage: "complete", ResolvedCommit: commit,
+		}, "00000000-0000-4000-8000-000000000001"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if prLease.ScanID != prResult.ScanID || prLease.BaseSHA != baseCommit || prLease.Ref != headCommit ||
+		prLease.PullRequestNumber != 42 {
+		t.Fatalf("ClaimScan(PR) = %+v", prLease)
+	}
+	if err := service.CompleteScan(ctx, agentID, prResult.ScanID, ScanReport{
+		Attempt: prLease.Attempt, Token: prLease.Token, Status: "completed", Coverage: "complete",
+		ResolvedCommit: headCommit, FilesProcessed: 2,
+		Findings: []ScanFinding{{
+			CommitSHA: headCommit, Path: "fixture.php", BlobSHA256: strings.Repeat("e", 64),
+			RuleID: "php.dynamic-request", RuleVersion: "1.2.0", Category: "backdoor",
+			Severity: "high", Confidence: "medium", Line: 1,
+		}},
+		Components: []agentlink.Component{{
+			Ecosystem: "npm", Name: "@fixture/demo", Version: "1.0.0", Source: "declared",
+			Location: "package-lock.json", Kind: "direct",
+		}},
+	}, "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal(err)
+	}
+	prDetail, err := service.GetScan(ctx, actor, prRepo.ID, prResult.ScanID)
+	if err != nil || prDetail.PullRequestNumber != 42 || prDetail.BaseSHA != baseCommit || prDetail.HeadSHA != headCommit ||
+		len(prDetail.Components) != 1 || len(prDetail.Vulnerabilities) != 1 ||
+		prDetail.Vulnerabilities[0].AdvisoryID != "TEST-IMAGE-1" || prDetail.Vulnerabilities[0].FixedVersion != "1.0.1" {
+		t.Fatalf("GetScan(PR) = %+v, %v", prDetail, err)
+	}
+	prFindings, err := service.ListGitFindings(ctx, actor, GitFindingQuery{RepositoryID: prRepo.ID, Limit: 10})
+	if err != nil || prFindings.Total != 2 {
+		t.Fatalf("ListGitFindings(PR) = %+v, %v", prFindings, err)
+	}
+	var vulnerabilityFinding *GitFinding
+	for index := range prFindings.Items {
+		if prFindings.Items[index].Category == "vulnerability" {
+			vulnerabilityFinding = &prFindings.Items[index]
+		}
+	}
+	if vulnerabilityFinding == nil || vulnerabilityFinding.RuleID != "vuln:TEST-IMAGE-1" ||
+		vulnerabilityFinding.Details == nil || vulnerabilityFinding.Details.FixedVersion != "1.0.1" ||
+		vulnerabilityFinding.Details.Summary == "" || vulnerabilityFinding.Path != "package-lock.json" {
+		t.Fatalf("vulnerability Git finding = %+v", vulnerabilityFinding)
+	}
+	sent, err := service.ProcessGitPRReports(ctx, 5)
+	if err != nil || sent != 1 {
+		t.Fatalf("ProcessGitPRReports = %d, %v", sent, err)
+	}
+	callsMu.Lock()
+	recorded := append([]githubCall{}, calls...)
+	callsMu.Unlock()
+	if len(recorded) != 2 {
+		t.Fatalf("GitHub API calls = %+v", recorded)
+	}
+	if recorded[0].Method != http.MethodPost || recorded[0].Path != "/repos/owner/pr-repo/statuses/"+headCommit ||
+		recorded[0].Auth != "Bearer ghp_pr_report_1234567890" || !strings.Contains(recorded[0].Body, `"state":"failure"`) ||
+		!strings.Contains(recorded[0].Body, `"context":"heemalscan/git-scan"`) {
+		t.Fatalf("GitHub status call = %+v", recorded[0])
+	}
+	if recorded[1].Method != http.MethodPost || recorded[1].Path != "/repos/owner/pr-repo/issues/42/comments" ||
+		!strings.Contains(recorded[1].Body, "fixture.php") || !strings.Contains(recorded[1].Body, "vuln:TEST-IMAGE-1") {
+		t.Fatalf("GitHub comment call = %+v", recorded[1])
+	}
+	var reportStatus string
+	var commentID int64
+	if err := pool.QueryRow(ctx, `SELECT status,comment_id FROM heemalscan.git_pr_reports WHERE scan_id=$1`,
+		prResult.ScanID).Scan(&reportStatus, &commentID); err != nil || reportStatus != "sent" || commentID != 55 {
+		t.Fatalf("PR report row = %q, %d, %v", reportStatus, commentID, err)
+	}
+
+	cacheKey := strings.Repeat("a", 40) + "|.php|" + strings.Repeat("f", 64) + "|none|0|test"
+	cacheFindings := []agentlink.GitScanFinding{{
+		RuleID: "php.dynamic-request", RuleVersion: "1.2.0", Category: "backdoor",
+		Severity: "high", Confidence: "medium", Line: 2,
+	}}
+	if err := service.StoreGitBlobCache(ctx, agentID, []agentlink.GitBlobCacheEntry{{
+		Key: cacheKey, SHA256: strings.Repeat("9", 64), Findings: cacheFindings,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	cached, err := service.LookupGitBlobCache(ctx, agentID, []string{cacheKey, cacheKey})
+	if err != nil || len(cached) != 1 || cached[0].Key != cacheKey || len(cached[0].Findings) != 1 ||
+		cached[0].Findings[0].RuleID != "php.dynamic-request" {
+		t.Fatalf("LookupGitBlobCache = %+v, %v", cached, err)
+	}
+	if _, err := service.LookupGitBlobCache(ctx, agentID, []string{"bad key with spaces"}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("LookupGitBlobCache(invalid key) error = %v, want ErrInvalid", err)
+	}
 	if err := service.DisableWebhook(ctx, actor, publicRepo.ID, "00000000-0000-4000-8000-000000000001"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.HandleWebhook(ctx, publicRepo.ID, webhookRequest, "00000000-0000-4000-8000-000000000001"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("HandleWebhook(disabled) error = %v, want ErrNotFound", err)
+	}
+}
+
+func importGitTestAdvisory(t *testing.T, ctx context.Context, pool *pgxpool.Pool, actor auth.Principal, source, pkg, alias, fixed string) {
+	t.Helper()
+	feed, ok := advisories.Lookup(source)
+	if !ok {
+		t.Fatal("unknown fixture advisory source")
+	}
+	key, signer, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp := time.Now().UTC().Truncate(time.Second)
+	var raw, signed bytes.Buffer
+	archive := zip.NewWriter(&raw)
+	file, err := archive.Create("TEST-IMAGE-1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rangeType := "ECOSYSTEM"
+	if feed.Ecosystem == "npm" {
+		rangeType = "SEMVER"
+	}
+	if _, err := fmt.Fprintf(file, `{"id":"TEST-IMAGE-1","modified":%q,"aliases":[%q],"summary":"Fixture advisory",
+		"severity":[{"type":"CVSS_V3","score":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"}],
+		"affected":[{"package":{"ecosystem":%q,"name":%q},
+		"ranges":[{"type":%q,"events":[{"introduced":"0"},{"fixed":%q}]}]}]}`, stamp.Format(time.RFC3339), alias, feed.Ecosystem, pkg, rangeType, fixed); err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := advisories.WritePackage(ctx, &signed, &raw, signer, source, 1, stamp); err != nil {
+		t.Fatal(err)
+	}
+	updater := advisories.New(pool, func(context.Context) (advisories.Settings, error) {
+		return advisories.Settings{Interval: time.Hour, StaleAfter: 24 * time.Hour}, nil
+	}, false, key)
+	if err := updater.Import(ctx, actor, "00000000-0000-4000-8000-000000000001", &signed); err != nil {
+		t.Fatal(err)
 	}
 }

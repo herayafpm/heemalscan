@@ -10411,6 +10411,22 @@
           },
           "finished_at": {
             "$ref": "#/components/schemas/DateTime"
+          },
+          "base_ref": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "base_sha": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "head_sha": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "pull_request_number": {
+            "type": "integer",
+            "minimum": 1
           }
         },
         "required": [
@@ -10497,6 +10513,18 @@
               "offset": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "components": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GitScanComponent"
+                }
+              },
+              "vulnerabilities": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GitScanVulnerability"
+                }
               }
             },
             "required": [
@@ -10504,9 +10532,8 @@
               "total_findings",
               "limit",
               "offset",
-              "total_findings",
-              "limit",
-              "offset"
+              "components",
+              "vulnerabilities"
             ]
           }
         ]
@@ -10891,6 +10918,9 @@
           },
           "plan": {
             "$ref": "#/components/schemas/GitPlan"
+          },
+          "details": {
+            "$ref": "#/components/schemas/GitFindingDetails"
           }
         },
         "required": [
@@ -11041,6 +11071,133 @@
           }
         },
         "required": ["id", "login"]
+      },
+      "GitScanComponent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ecosystem": {
+            "type": "string"
+          },
+          "package_name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "dependency_kind": {
+            "type": "string"
+          },
+          "evidence_source": {
+            "type": "string",
+            "enum": ["declared", "installed"]
+          }
+        },
+        "required": [
+          "ecosystem",
+          "package_name",
+          "version",
+          "location",
+          "dependency_kind",
+          "evidence_source"
+        ]
+      },
+      "GitScanVulnerability": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ecosystem": {
+            "type": "string"
+          },
+          "package_name": {
+            "type": "string"
+          },
+          "package_version": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "dependency_kind": {
+            "type": "string"
+          },
+          "advisory_id": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["info", "low", "medium", "high", "critical"]
+          },
+          "applicability": {
+            "type": "string",
+            "enum": ["affected", "unknown"]
+          },
+          "confidence": {
+            "type": "string",
+            "enum": ["low", "medium", "high"]
+          },
+          "fixed_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ecosystem",
+          "package_name",
+          "package_version",
+          "location",
+          "dependency_kind",
+          "advisory_id",
+          "aliases",
+          "summary",
+          "severity",
+          "applicability",
+          "confidence"
+        ]
+      },
+      "GitFindingDetails": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ecosystem": {
+            "type": "string"
+          },
+          "package_name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "advisory_id": {
+            "type": "string"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string"
+          },
+          "fixed_version": {
+            "type": "string"
+          }
+        }
       }
     }
   }

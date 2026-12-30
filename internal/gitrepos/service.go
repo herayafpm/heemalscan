@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -50,8 +51,10 @@ const (
 )
 
 type Service struct {
-	db   *pgxpool.Pool
-	aead cipher.AEAD
+	db           *pgxpool.Pool
+	aead         cipher.AEAD
+	githubAPI    string
+	githubClient *http.Client
 }
 
 type Credential struct {
@@ -154,13 +157,16 @@ func New(db *pgxpool.Pool, installationKey []byte) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{db: db, aead: aead}, nil
+	return &Service{db: db, aead: aead, githubAPI: defaultGitHubAPI,
+		githubClient: &http.Client{Timeout: 10 * time.Second}}, nil
 }
+
+const defaultGitHubAPI = "https://api.github.com"
 
 func (s *Service) RequireSchema(ctx context.Context) error {
 	var version int
 	return s.db.QueryRow(ctx, `SELECT version FROM heemalscan.schema_migrations
-		WHERE version=27 AND name='0027_git_remediation.sql'`).Scan(&version)
+		WHERE version=28 AND name='0028_git_pr_inventory_cache.sql'`).Scan(&version)
 }
 
 func activeAdmin(ctx context.Context, tx pgx.Tx, actor auth.Principal) error {

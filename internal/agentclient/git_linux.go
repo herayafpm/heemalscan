@@ -41,6 +41,10 @@ func runGitScan(ctx context.Context, spool *Spool, state State, scanner *Scanner
 	var lease agentlink.GitScanLease
 	status, err := exchange(ctx, state.Server, http.MethodPost, "/agent/v1/git/scans/claim", client, nil, &lease)
 	if err != nil {
+		var response HTTPError
+		if errors.As(err, &response) && response.Status == http.StatusNotFound {
+			return nil
+		}
 		return err
 	}
 	if status != http.StatusOK || !agentlink.IDPattern.MatchString(lease.ScanID) {

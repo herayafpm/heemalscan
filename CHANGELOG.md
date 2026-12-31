@@ -2,6 +2,22 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.16.0] - 2026-12-31
+
+### English
+
+- PR reports now include per-ecosystem upgrade guidance for lockfile vulnerabilities in summary comments, inline comments, and GitHub check-run annotations (npm, PyPI, Packagist, Go, NuGet, crates.io, Maven, RubyGems, SwiftURL, Pub, Hex). This is guidance, not an automatic file patch.
+- Stale inline comment cleanup is now covered for GitHub, GitLab, Bitbucket Cloud, and Bitbucket Server in integration tests.
+- A lightweight structural parser/data-flow pass for PHP, JavaScript, and TypeScript tracks local function parameters and returns, destructuring, chained assignments, literals/comments, and sanitizers; Python remains line-oriented.
+- Live provider account delivery, a full AST parser for all languages, and automatic patch generation remain open gaps.
+
+### Bahasa Indonesia
+
+- Laporan PR kini menyertakan saran upgrade per ekosistem untuk kerentanan lockfile pada komentar ringkasan, komentar inline, dan anotasi check run GitHub (npm, PyPI, Packagist, Go, NuGet, crates.io, Maven, RubyGems, SwiftURL, Pub, Hex). Ini panduan, bukan patch berkas otomatis.
+- Pembersihan komentar inline usang kini diuji untuk GitHub, GitLab, Bitbucket Cloud, dan Bitbucket Server pada uji integrasi.
+- Parser struktur/aliran data ringan untuk PHP, JavaScript, dan TypeScript melacak parameter/return fungsi lokal, destructuring, assignment berantai, literal/komentar, dan sanitizer; Python tetap per baris.
+- Pengiriman ke akun provider live, parser AST penuh semua bahasa, dan pembuatan patch otomatis masih menjadi gap.
+
 ## [0.15.0] - 2026-12-30
 
 ### English

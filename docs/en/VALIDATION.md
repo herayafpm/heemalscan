@@ -725,3 +725,11 @@ Integration tests run in the HS026 suite on Ubuntu 26.04 WSL and are added to th
 - Cross-host Ubuntu 26.04 backup/restore validation with 0.15.0 passed, verifying Git rows and `git_blob_cache` in the restored database.
 - A 100-commit worker history test (`TestGitHistoryScaleWithWorker`) was added for the Linux/CI security suite.
 - Remaining gaps: live provider account delivery to GitHub/GitLab/Bitbucket has not been run because disposable repositories and credentials were unavailable; a full AST parser and automatic patch suggestions are not implemented (data-flow analysis remains bounded token analysis).
+
+## Release 0.16.0 validation 31 December 2026
+
+- Release 0.16.0 adds per-ecosystem upgrade guidance to summary comments, vulnerability inline comments, and GitHub check-run annotations; a lightweight structural parser for PHP/JavaScript/TypeScript covering local functions (parameter-to-sink, parameter-to-return), destructuring, chained assignments, literals/comments, and sanitizers; and stale inline comment cleanup verification for GitHub, GitLab, Bitbucket Cloud, and Bitbucket Server.
+- Local tests pass: `TestBoundedStructuralDataflow` (function parameter/return flow, destructuring, chained assignments, sanitizers, string literals, property names), `TestVulnerabilityFixSuggestion`, `TestGitReposWithPostgres` (upgrade guidance in summary/inline/check-run, DELETE of stale comments and DB row cleanup for all four providers, 500-entry cache load, 1,000-finding page + 60 concurrent leases), `TestGitReposOverHTTPSWithPostgres`, and `npm run check`.
+- Debian 13 VM validation with 0.16.0 packages passed the full Git scenario including lockfile inventory (`Gemfile.lock`, `Package.resolved`, `pubspec.lock`, `mix.lock`, `Pipfile.lock`, `package-lock.json`), base-head PR diff, triage/plan, and installation/preflight/TLS/PostgreSQL/systemd/reinstall/remove/purge.
+- No new schema changes in 0.16.0; the latest migration remains `0033_additional_ecosystems.sql`.
+- Remaining gaps: live provider account delivery to GitHub/GitLab/Bitbucket has not been run because disposable repositories and credentials were unavailable; a full AST parser for all languages and automatic file patch generation are not implemented (only upgrade guidance).

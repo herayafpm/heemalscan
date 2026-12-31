@@ -626,6 +626,20 @@ type flowEvaluator struct {
 	depth     int
 }
 
+func (e *flowEvaluator) sinkCall(tokens []flowToken, index int) bool {
+	if !e.hasRule || !e.sinkRule.patterns[0].MatchString(tokens[index].text+"(") {
+		return false
+	}
+	if (e.language == "javascript" || e.language == "typescript") &&
+		(tokens[index].text == "exec" || tokens[index].text == "spawn") &&
+		index >= 2 && tokens[index-1].kind == 'p' &&
+		(tokens[index-1].text == "." || tokens[index-1].text == "?.") {
+		base := tokens[index-2]
+		return base.kind == 'i' && (base.text == "cp" || base.text == "child_process")
+	}
+	return true
+}
+
 func (e *flowEvaluator) flag(line int) {
 	if e.result != nil && e.result.sinkLine == 0 {
 		e.result.sinkLine = line
@@ -724,7 +738,7 @@ func (e *flowEvaluator) evalTokens(tokens []flowToken) bool {
 								found = true
 							}
 						}
-					} else if e.hasRule && e.sinkRule.patterns[0].MatchString(token.text+"(") {
+					} else if e.sinkCall(tokens, index) {
 						for _, tainted := range argTainted {
 							if tainted {
 								e.flag(token.line)

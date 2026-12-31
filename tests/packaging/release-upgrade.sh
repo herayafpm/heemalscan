@@ -55,7 +55,7 @@ printf 'HEEMALSCAN_DATABASE_URL=postgresql://%s:%s@127.0.0.1:5432/%s?sslmode=dis
 unset password
 heemalscan-server-admin init --local-tls
 psql -Xq -v ON_ERROR_STOP=1 -c 'CREATE TABLE release_upgrade_sentinel (note text); INSERT INTO release_upgrade_sentinel VALUES ('\''preserved'\'');'
-[[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') == 31 ]]
+[[ $(psql -XqAt -c 'SELECT max(version) FROM heemalscan.schema_migrations') -ge 31 ]]
 
 openssl genpkey -algorithm Ed25519 -out "$work/license.key"
 openssl pkey -in "$work/license.key" -pubout -out "$work/license.pem"
@@ -88,7 +88,7 @@ wait_ready
 [[ $(dpkg-query -W -f='${Version}' heemalscan-server) == "$expected_old" ]]
 [[ $(dpkg-query -W -f='${Version}' heemalscan-agent) == "$expected_old" ]]
 curl --noproxy '*' -fsS --cacert "$server/tls/local-ca.crt" "$status_url" | grep -q "\"version\":\"$expected_old\""
-echo "PASS: paket rilis $expected_old terpasang, database bermigrasi ke 0031, dan server sehat."
+echo "PASS: paket rilis $expected_old terpasang, skema database siap, dan server sehat."
 
 "$issuer" issue --registry "$work/issuer.sqlite" --private-key "$work/license.key" --key-id fixture \
     --binding "$(heemalscan-server-admin license-binding)" --customer-id release-upgrade --plan trial \

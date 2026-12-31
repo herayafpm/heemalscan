@@ -173,7 +173,7 @@ Untuk melaporkan kerentanan, ikuti [SECURITY.md](SECURITY.md) dan hindari membuk
 
 ## Status proyek
 
-- **Versi:** `0.16.0` (implementasi MVP yang mencakup HS001–HS036).
+- **Versi:** `0.17.0` (implementasi MVP yang mencakup HS001–HS036).
 - **Tervalidasi pada:** VM Ubuntu 26.04 LTS amd64 serta build amd64/arm64 (uji asap dasar arm64 via QEMU), dan VM Debian 13 amd64, mencakup lifecycle paket, backup/restore, upgrade/rollback, scan paralel, binary uji Go dengan race detector, suite keamanan HS026, dan pembaruan advisori OVAL daring. Lihat [docs/VALIDATION.md](docs/VALIDATION.md) untuk bukti dan celah yang tersisa.
 - **Keterbatasan yang diketahui:**
   - Jalur impor/distribusi katalog signature hash sudah siap, termasuk `catalog fetch` dan katalog rilis bertanda tangan untuk feed Aprensec gratis berlisensi CC0-1.0, tetapi katalog bawaan di repository tidak berisi hash malware nyata; fixture memakai hash sintetis.

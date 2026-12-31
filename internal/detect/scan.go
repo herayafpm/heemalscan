@@ -99,7 +99,7 @@ func (r *Run) Scan(input *bufio.Reader, name, mediaType string, member int) erro
 		}
 	}
 	var capture *flowCapture
-	if language == "php" || language == "javascript" || language == "typescript" {
+	if language == "php" || language == "javascript" || language == "typescript" || language == "python" {
 		capture = &flowCapture{limit: maxFlowBytes}
 		source = io.TeeReader(source, capture)
 	}

@@ -132,6 +132,10 @@ func (c *collector) yarnLock(data []byte, location string, direct map[string]boo
 		if name == "" && version == "" {
 			return
 		}
+		if name == "__metadata" || strings.HasSuffix(version, "-use.local") {
+			name, version = "", ""
+			return
+		}
 		found = true
 		if version == "" {
 			c.issue("unpinned_version")
@@ -278,6 +282,99 @@ func componentFor(ecosystem, name, version, source, location, kind string) agent
 	return agentlink.Component{
 		Ecosystem: ecosystem, Name: name, Version: version, Source: source,
 		Location: location, Kind: kind,
+	}
+}
+
+var tomlKeyValue = regexp.MustCompile(`([A-Za-z0-9_.-]+)\s*=\s*"([^"]*)"`)
+
+func (c *collector) versionCatalog(data []byte, location string) {
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	section := ""
+	versions := map[string]string{}
+	var libraries []struct{ key, value string }
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = strings.TrimSpace(strings.Trim(line, "[]"))
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.TrimSpace(value)
+		switch section {
+		case "versions":
+			if strings.HasPrefix(value, `"`) {
+				if end := strings.Index(value[1:], `"`); end >= 0 {
+					versions[key] = value[1 : end+1]
+				}
+			} else if match := regexp.MustCompile(`(?:strictly|require)\s*=\s*"([^"]+)"`).FindStringSubmatch(value); len(match) == 2 {
+				versions[key] = match[1]
+			}
+		case "libraries":
+			libraries = append(libraries, struct{ key, value string }{key, value})
+		}
+	}
+	if scanner.Err() != nil {
+		c.issue("invalid_metadata")
+		return
+	}
+	found := false
+	for _, library := range libraries {
+		name, version := "", ""
+		value := library.value
+		if strings.HasPrefix(value, `"`) && strings.HasSuffix(value, `"`) {
+			parts := strings.Split(strings.Trim(value, `"`), ":")
+			if len(parts) >= 3 {
+				name = parts[0] + ":" + parts[1]
+				version = strings.Join(parts[2:], ":")
+			}
+		} else {
+			fields := map[string]string{}
+			for _, match := range tomlKeyValue.FindAllStringSubmatch(value, -1) {
+				fields[match[1]] = match[2]
+			}
+			if module := fields["module"]; module != "" {
+				name = module
+			} else if fields["group"] != "" && fields["name"] != "" {
+				name = fields["group"] + ":" + fields["name"]
+			}
+			if direct := fields["version"]; direct != "" {
+				version = direct
+			} else if ref := fields["version.ref"]; ref != "" {
+				version = versions[ref]
+			} else if ref := fields["version.strictly"]; ref != "" {
+				version = versions[ref]
+			} else if match := regexp.MustCompile(`version\s*=\s*\{\s*(?:ref|strictly|require)\s*=\s*"([^"]+)"`).FindStringSubmatch(value); len(match) == 2 {
+				version = versions[match[1]]
+			}
+		}
+		if name == "" && version == "" {
+			continue
+		}
+		if name == "" || version == "" || strings.Contains(version, "${") {
+			c.issue("unpinned_version")
+			continue
+		}
+		if !mavenName.MatchString(name) || !mavenVersion.MatchString(version) {
+			if mavenName.MatchString(name) {
+				c.issue("unpinned_version")
+			} else {
+				c.issue("invalid_metadata")
+			}
+			continue
+		}
+		found = true
+		c.add("Maven", name, version, "declared", location, "direct")
+	}
+	if !found {
+		c.issue("no_supported_metadata")
 	}
 }
 

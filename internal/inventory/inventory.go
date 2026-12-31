@@ -107,8 +107,8 @@ func InputPath(relative string) bool {
 	return slices.Contains([]string{"composer.json", "composer.lock", "installed.json", "go.mod", "package.json",
 		"package-lock.json", "npm-shrinkwrap.json", ".python-version", "pyproject.toml", "requirements.in",
 		"Pipfile", "Pipfile.lock", "poetry.lock", "pdm.lock", "uv.lock", "yarn.lock", "pnpm-lock.yaml",
-		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile", "Gemfile.lock",
-		"Package.resolved", "pubspec.lock", "mix.lock"}, name) ||
+		"Cargo.lock", "packages.lock.json", "pom.xml", "gradle.lockfile", "libs.versions.toml",
+		"Gemfile.lock", "Package.resolved", "pubspec.lock", "mix.lock"}, name) ||
 		requirementsName(name) || (name == "METADATA" && strings.HasSuffix(path.Base(path.Dir(relative)), ".dist-info"))
 }
 

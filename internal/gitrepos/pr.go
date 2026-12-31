@@ -165,11 +165,15 @@ func (s *Service) isSupportedPRRepositoryURL(raw, provider string) bool {
 }
 
 type gitPRFinding struct {
-	Path       string `json:"path"`
-	RuleID     string `json:"rule_id"`
-	Severity   string `json:"severity"`
-	Line       int    `json:"line"`
-	Suggestion string `json:"suggestion,omitempty"`
+	Path           string `json:"path"`
+	RuleID         string `json:"rule_id"`
+	Severity       string `json:"severity"`
+	Line           int    `json:"line"`
+	Suggestion     string `json:"suggestion,omitempty"`
+	Ecosystem      string `json:"-"`
+	PackageName    string `json:"-"`
+	PackageVersion string `json:"-"`
+	FixedVersion   string `json:"-"`
 }
 
 type gitPRReport struct {
@@ -313,7 +317,11 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 				Path:     location,
 				RuleID:   "vuln:" + advisory + " (" + packageName + "@" + packageVersion + ")",
 				Severity: severity, Line: 1,
-				Suggestion: vulnerabilityFixSuggestion(ecosystem, packageName, packageVersion, fixedVersion),
+				Suggestion:     vulnerabilityFixSuggestion(ecosystem, packageName, packageVersion, fixedVersion),
+				Ecosystem:      ecosystem,
+				PackageName:    packageName,
+				PackageVersion: packageVersion,
+				FixedVersion:   fixedVersion,
 			})
 		}
 		err = rows.Err()
@@ -647,11 +655,14 @@ func (s *Service) sendGitHubPRReport(ctx context.Context, token string, report g
 		if finding.Line <= 0 || finding.Path == "" {
 			continue
 		}
-		position, ok := diff.position(finding.Path, finding.Line)
+		position, ok, replacement := diff.suggestionPosition(finding)
 		if !ok {
 			continue
 		}
 		inlineBody := inlinePRCommentBody(finding)
+		if replacement != "" {
+			inlineBody += "\n\n```suggestion\n" + replacement + "\n```"
+		}
 		var inlineResponse struct {
 			ID int64 `json:"id"`
 		}

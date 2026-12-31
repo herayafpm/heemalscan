@@ -2,6 +2,24 @@
 
 Notable changes to HeemalScan. Version numbers follow SemVer. This file may be bilingual: English entries are followed by a short Indonesian summary.
 
+## [0.17.0] - 2026-12-31
+
+### English
+
+- GitHub vulnerability inline comments now emit an applicable `suggestion` block when the vulnerable lockfile line is present in the new PR diff hunk; otherwise upgrade guidance is shown. GitLab/Bitbucket keep text guidance.
+- Structural data-flow parser extended to Python (`def`, parameters/returns, indentation blocks, destructuring, literals/comments, `int/float/bool/str` sanitizers); `subprocess.*` sinks require `shell=True`. Robustness and fuzz-seed tests added.
+- Inventory adds Gradle version catalog (`libs.versions.toml`) and Yarn Berry (`__metadata`/workspace entries skipped) support.
+- Validation includes real release upgrade `v0.15.0 → v0.16.0` in an Ubuntu 26.04 VM and Debian 13 Git VM with the new lockfiles (details in VALIDATION.md).
+- Remaining: live provider account delivery, a full AST parser for all languages, and automatic patches for arbitrary lockfile formats not present in the PR hunk.
+
+### Bahasa Indonesia
+
+- Komentar inline kerentanan GitHub kini mengirim blok `suggestion` yang bisa diterapkan bila baris lockfile rentan ada di hunk diff PR baru; selain itu tetap menampilkan panduan upgrade. GitLab/Bitbucket tetap memakai panduan teks.
+- Parser struktur aliran data diperluas ke Python (`def`, parameter/return, blok indentasi, destructuring, literal/komentar, sanitizer `int/float/bool/str`); sink `subprocess.*` mensyaratkan `shell=True`. Uji ketahanan dan fuzz seed ditambahkan.
+- Inventaris menambahkan Gradle version catalog (`libs.versions.toml`) dan dukungan Yarn Berry (`__metadata`/entri workspace dilewati).
+- Validasi mencakup upgrade rilis nyata `v0.15.0 → v0.16.0` di VM Ubuntu 26.04 dan VM Git Debian 13 dengan lockfile baru (detail di VALIDATION.md).
+- Sisa: pengiriman ke akun provider live, parser AST penuh semua bahasa, dan patch otomatis untuk format lockfile yang tidak ada di hunk PR.
+
 ## [0.16.0] - 2026-12-31
 
 ### English

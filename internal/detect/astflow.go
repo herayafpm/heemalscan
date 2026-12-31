@@ -89,7 +89,7 @@ func lexFlow(source, language string) []flowToken {
 			}
 			continue
 		}
-		if value == '#' && (language == "php") {
+		if value == '#' && (language == "php" || language == "python") {
 			for index < len(source) && source[index] != '\n' {
 				index++
 			}
@@ -364,6 +364,136 @@ func (p *flowParser) parseBlock(stopAtBrace bool) []flowStmt {
 	return statements
 }
 
+type flowLogical struct {
+	indent int
+	tokens []flowToken
+}
+
+func pythonLineIndent(lines []string, line int) int {
+	if line < 1 || line > len(lines) {
+		return 0
+	}
+	raw := strings.TrimRight(lines[line-1], "\r")
+	indent := 0
+	for _, char := range raw {
+		if char == ' ' {
+			indent++
+		} else if char == '\t' {
+			indent += 4
+		} else {
+			break
+		}
+	}
+	return indent
+}
+
+func parsePythonStatements(source string) []flowStmt {
+	tokens := lexFlow(source, "python")
+	rawLines := strings.Split(source, "\n")
+	var logical []flowLogical
+	for index := 0; index < len(tokens); {
+		start := index
+		depth := 0
+		for index < len(tokens) {
+			if index > start && tokens[index].line > tokens[index-1].line && depth == 0 {
+				break
+			}
+			if tokens[index].kind == 'p' {
+				switch tokens[index].text {
+				case "(", "[", "{":
+					depth++
+				case ")", "]", "}":
+					if depth > 0 {
+						depth--
+					}
+				}
+			}
+			index++
+		}
+		if start < index {
+			logical = append(logical, flowLogical{
+				indent: pythonLineIndent(rawLines, tokens[start].line),
+				tokens: tokens[start:index],
+			})
+		}
+	}
+	position := 0
+	return parsePythonBlock(logical, &position, 0)
+}
+
+func parsePythonBlock(lines []flowLogical, position *int, baseIndent int) []flowStmt {
+	var statements []flowStmt
+	for *position < len(lines) && lines[*position].indent >= baseIndent {
+		current := lines[*position]
+		tokens := current.tokens
+		if len(tokens) == 0 {
+			*position++
+			continue
+		}
+		first := 0
+		if tokens[0].kind == 'i' && tokens[0].text == "async" && len(tokens) > 1 &&
+			tokens[1].kind == 'i' && tokens[1].text == "def" {
+			first = 1
+		}
+		if tokens[first].kind == 'i' && tokens[first].text == "def" {
+			name := ""
+			params := []string{}
+			if first+1 < len(tokens) && tokens[first+1].kind == 'i' {
+				name = tokens[first+1].text
+			}
+			openIndex := -1
+			for index := first + 2; index < len(tokens); index++ {
+				if tokens[index].text == "(" {
+					openIndex = index
+					break
+				}
+			}
+			closeIndex := -1
+			if openIndex >= 0 {
+				closeIndex = matchingFlowBracket(tokens, openIndex)
+				if closeIndex > openIndex {
+					params = parseFlowParams(tokens[openIndex+1 : closeIndex])
+				}
+			}
+			colon := -1
+			searchFrom := first + 2
+			if closeIndex >= 0 {
+				searchFrom = closeIndex + 1
+			}
+			for index := searchFrom; index < len(tokens); index++ {
+				if tokens[index].kind == 'p' && tokens[index].text == ":" {
+					colon = index
+					break
+				}
+			}
+			*position++
+			body := []flowStmt{}
+			if colon >= 0 && colon+1 < len(tokens) {
+				inline := tokens[colon+1:]
+				if inline[0].kind == 'i' && inline[0].text == "return" {
+					body = append(body, flowStmt{kind: "return", tokens: inline[1:]})
+				} else {
+					body = append(body, flowStmt{kind: "expr", tokens: inline})
+				}
+			}
+			if *position < len(lines) && lines[*position].indent > current.indent {
+				body = append(body, parsePythonBlock(lines, position, lines[*position].indent)...)
+			}
+			if name != "" {
+				statements = append(statements, flowStmt{kind: "func", name: name, params: params, body: body})
+			}
+			continue
+		}
+		if tokens[0].kind == 'i' && tokens[0].text == "return" {
+			statements = append(statements, flowStmt{kind: "return", tokens: tokens[1:]})
+		} else {
+			statements = append(statements, flowStmt{kind: "expr", tokens: tokens})
+		}
+		*position++
+	}
+	return statements
+}
+
 func flowContinuationAfter(token flowToken) bool {
 	if token.kind == 'p' {
 		switch token.text {
@@ -601,6 +731,8 @@ func flowSanitizerCall(language, name string) bool {
 		return name == "intval" || name == "floatval" || name == "boolval"
 	case "javascript", "typescript":
 		return name == "Number" || name == "parseInt" || name == "parseFloat" || name == "Boolean"
+	case "python":
+		return name == "int" || name == "float" || name == "bool" || name == "str"
 	default:
 		return false
 	}
@@ -627,15 +759,37 @@ type flowEvaluator struct {
 }
 
 func (e *flowEvaluator) sinkCall(tokens []flowToken, index int) bool {
-	if !e.hasRule || !e.sinkRule.patterns[0].MatchString(tokens[index].text+"(") {
+	if !e.hasRule {
+		return false
+	}
+	callee := tokens[index].text
+	member := index >= 2 && tokens[index-1].kind == 'p' &&
+		(tokens[index-1].text == "." || tokens[index-1].text == "?." || tokens[index-1].text == "->")
+	if member {
+		callee = tokens[index-2].text + "." + tokens[index].text
+	}
+	matches := e.sinkRule.patterns[0].MatchString(tokens[index].text+"(") ||
+		(member && e.sinkRule.patterns[0].MatchString(callee+"("))
+	if !matches {
 		return false
 	}
 	if (e.language == "javascript" || e.language == "typescript") &&
-		(tokens[index].text == "exec" || tokens[index].text == "spawn") &&
-		index >= 2 && tokens[index-1].kind == 'p' &&
-		(tokens[index-1].text == "." || tokens[index-1].text == "?.") {
+		(tokens[index].text == "exec" || tokens[index].text == "spawn") && member {
 		base := tokens[index-2]
 		return base.kind == 'i' && (base.text == "cp" || base.text == "child_process")
+	}
+	if e.language == "python" && strings.HasPrefix(callee, "subprocess.") {
+		end := matchingFlowBracket(tokens, index+1)
+		if end < 0 {
+			return false
+		}
+		for cursor := index + 2; cursor+2 < end; cursor++ {
+			if tokens[cursor].text == "shell" && tokens[cursor+1].text == "=" &&
+				tokens[cursor+2].text == "True" {
+				return true
+			}
+		}
+		return false
 	}
 	return true
 }
@@ -662,6 +816,34 @@ func (e *flowEvaluator) sourceAt(tokens []flowToken, index int) (bool, int) {
 		switch token.text {
 		case "$_GET", "$_POST", "$_REQUEST", "$_COOKIE", "$_FILES", "$_SERVER":
 			return true, 1
+		}
+		return false, 0
+	}
+	if e.language == "python" {
+		next := func(offset int) string {
+			if index+offset < len(tokens) {
+				return tokens[index+offset].text
+			}
+			return ""
+		}
+		switch token.text {
+		case "input":
+			if next(1) == "(" {
+				return true, 1
+			}
+		case "sys":
+			if next(1) == "." && next(2) == "argv" {
+				return true, 3
+			}
+		case "request":
+			if next(1) == "." && (next(2) == "args" || next(2) == "form" || next(2) == "data" ||
+				next(2) == "json" || next(2) == "values" || next(2) == "files") {
+				return true, 3
+			}
+		case "os":
+			if next(1) == "." && next(2) == "environ" {
+				return true, 3
+			}
 		}
 		return false, 0
 	}
@@ -828,8 +1010,13 @@ func analyzeFlow(language, source string, rules []compiledRule, member int, reco
 	if len(tokens) == 0 {
 		return
 	}
-	parser := &flowParser{tokens: tokens, lang: language}
-	statements := parser.parseBlock(false)
+	var statements []flowStmt
+	if language == "python" {
+		statements = parsePythonStatements(source)
+	} else {
+		parser := &flowParser{tokens: tokens, lang: language}
+		statements = parser.parseBlock(false)
+	}
 	functions := map[string]*flowFunctionSummary{}
 	var directBodies [][]flowStmt
 	collectFlowFunctions(statements, functions, func(body []flowStmt) {

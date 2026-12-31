@@ -59,6 +59,25 @@ func TestPRDiffIndexDeletedFileUsesOldSide(t *testing.T) {
 	}
 }
 
+func TestPRDiffSuggestedLockfileLine(t *testing.T) {
+	diff := []byte("diff --git a/package-lock.json b/package-lock.json\n" +
+		"--- a/package-lock.json\n+++ b/package-lock.json\n@@ -1 +1 @@\n" +
+		`+{"node_modules/@demo/pkg":{"version":"1.2.3"}}` + "\n")
+	index := parseUnifiedDiff(diff)
+	finding := gitPRFinding{
+		Path: "package-lock.json", Line: 1, PackageName: "@demo/pkg", PackageVersion: "1.2.3", FixedVersion: "1.2.4",
+	}
+	position, ok, replacement := index.suggestionPosition(finding)
+	if !ok || position.Line != 1 || !strings.Contains(replacement, `"1.2.4"`) || strings.Contains(replacement, `"1.2.3"`) {
+		t.Fatalf("suggestionPosition = %+v ok=%v replacement=%q", position, ok, replacement)
+	}
+	finding.PackageName = "absent-package"
+	position, ok, replacement = index.suggestionPosition(finding)
+	if !ok || position.Line != 1 || replacement != "" {
+		t.Fatalf("fallback suggestionPosition = %+v ok=%v replacement=%q", position, ok, replacement)
+	}
+}
+
 func TestVulnerabilityFixSuggestion(t *testing.T) {
 	cases := []struct {
 		ecosystem, name, version, fixed, want string

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,7 @@ type prDiffLine struct {
 	Line     int
 	Old      bool
 	LineType string
+	Text     string
 }
 
 type prDiffIndex struct {
@@ -36,7 +38,7 @@ func newPRDiffIndex() *prDiffIndex {
 	return &prDiffIndex{newLines: map[string]map[int]prDiffLine{}, oldLines: map[string]map[int]prDiffLine{}}
 }
 
-func (d *prDiffIndex) add(path string, line int, old bool, lineType string) {
+func (d *prDiffIndex) add(path string, line int, old bool, lineType, text string) {
 	if path == "" || line < 1 {
 		return
 	}
@@ -47,7 +49,7 @@ func (d *prDiffIndex) add(path string, line int, old bool, lineType string) {
 	if target[path] == nil {
 		target[path] = map[int]prDiffLine{}
 	}
-	target[path][line] = prDiffLine{Path: path, Line: line, Old: old, LineType: lineType}
+	target[path][line] = prDiffLine{Path: path, Line: line, Old: old, LineType: lineType, Text: text}
 }
 
 // position returns an inline-comment position only when the finding line is part of the PR diff.
@@ -103,14 +105,15 @@ func parseUnifiedDiff(data []byte) *prDiffIndex {
 			newLine, _ = strconv.Atoi(match[2])
 			inHunk = true
 		case inHunk && strings.HasPrefix(line, "+"):
-			index.add(newPath, newLine, false, "ADDED")
+			index.add(newPath, newLine, false, "ADDED", strings.TrimPrefix(line, "+"))
 			newLine++
 		case inHunk && strings.HasPrefix(line, "-"):
-			index.add(oldPath, oldLine, true, "REMOVED")
+			index.add(oldPath, oldLine, true, "REMOVED", strings.TrimPrefix(line, "-"))
 			oldLine++
 		case inHunk && strings.HasPrefix(line, " "):
-			index.add(newPath, newLine, false, "CONTEXT")
-			index.add(oldPath, oldLine, true, "CONTEXT")
+			content := strings.TrimPrefix(line, " ")
+			index.add(newPath, newLine, false, "CONTEXT", content)
+			index.add(oldPath, oldLine, true, "CONTEXT", content)
 			oldLine++
 			newLine++
 		}
@@ -132,14 +135,55 @@ func parseUnifiedHunk(diff, oldPath, newPath string) *prDiffIndex {
 func mergeDiffIndex(destination, source *prDiffIndex) {
 	for path, lines := range source.newLines {
 		for line, item := range lines {
-			destination.add(path, line, false, item.LineType)
+			destination.add(path, line, false, item.LineType, item.Text)
 		}
 	}
 	for path, lines := range source.oldLines {
 		for line, item := range lines {
-			destination.add(path, line, true, item.LineType)
+			destination.add(path, line, true, item.LineType, item.Text)
 		}
 	}
+}
+
+func suggestedLockfileLine(text string, finding gitPRFinding) (string, bool) {
+	if finding.PackageName == "" || finding.PackageVersion == "" || finding.FixedVersion == "" {
+		return "", false
+	}
+	if !strings.Contains(strings.ToLower(text), strings.ToLower(finding.PackageName)) {
+		return "", false
+	}
+	if !strings.Contains(text, finding.PackageVersion) {
+		return "", false
+	}
+	updated := strings.ReplaceAll(text, finding.PackageVersion, finding.FixedVersion)
+	if updated == text || strings.ContainsAny(updated, "\r\n") {
+		return "", false
+	}
+	return updated, true
+}
+
+// suggestionPosition selects a hunk line containing the vulnerable lockfile entry when possible,
+// so GitHub can render a suggested change. Otherwise it falls back to the finding position.
+func (d *prDiffIndex) suggestionPosition(finding gitPRFinding) (prDiffLine, bool, string) {
+	if d == nil {
+		return prDiffLine{}, false, ""
+	}
+	if finding.FixedVersion != "" && finding.PackageName != "" && finding.PackageVersion != "" {
+		lines := d.newLines[finding.Path]
+		keys := make([]int, 0, len(lines))
+		for line := range lines {
+			keys = append(keys, line)
+		}
+		sort.Ints(keys)
+		for _, line := range keys {
+			item := lines[line]
+			if updated, ok := suggestedLockfileLine(item.Text, finding); ok {
+				return item, true, updated
+			}
+		}
+	}
+	position, ok := d.position(finding.Path, finding.Line)
+	return position, ok, ""
 }
 
 func hasInlineCandidates(report gitPRReport) bool {
@@ -235,8 +279,9 @@ func parseBitbucketServerDiff(data []byte) (*prDiffIndex, error) {
 				Segments []struct {
 					Type  string `json:"type"`
 					Lines []struct {
-						Source      *int `json:"source"`
-						Destination *int `json:"destination"`
+						Source      *int   `json:"source"`
+						Destination *int   `json:"destination"`
+						Line        string `json:"line"`
 					} `json:"lines"`
 				} `json:"segments"`
 			} `json:"hunks"`
@@ -260,18 +305,18 @@ func parseBitbucketServerDiff(data []byte) (*prDiffIndex, error) {
 					switch kind {
 					case "ADDED":
 						if line.Destination != nil {
-							index.add(path, *line.Destination, false, "ADDED")
+							index.add(path, *line.Destination, false, "ADDED", line.Line)
 						}
 					case "REMOVED":
 						if line.Source != nil {
-							index.add(path, *line.Source, true, "REMOVED")
+							index.add(path, *line.Source, true, "REMOVED", line.Line)
 						}
 					case "CONTEXT":
 						if line.Destination != nil {
-							index.add(path, *line.Destination, false, "CONTEXT")
+							index.add(path, *line.Destination, false, "CONTEXT", line.Line)
 						}
 						if line.Source != nil {
-							index.add(path, *line.Source, true, "CONTEXT")
+							index.add(path, *line.Source, true, "CONTEXT", line.Line)
 						}
 					}
 				}

@@ -596,7 +596,8 @@ func TestGitReposWithPostgres(t *testing.T) {
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/pulls/42"):
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = w.Write([]byte("diff --git a/fixture.php b/fixture.php\n--- a/fixture.php\n+++ b/fixture.php\n@@ -1 +1 @@\n+<?php echo 1;\n" +
-				"diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n@@ -1 +1 @@\n+{}\n"))
+				"diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n@@ -1 +1 @@\n" +
+				`+{"node_modules/@fixture/demo":{"version":"1.0.0"}}` + "\n"))
 			return
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/merge_requests/4/changes"):
 			_, _ = w.Write([]byte(`{"changes":[{"old_path":"feature.php","new_path":"feature.php","diff":"@@ -1 +1 @@\n+<?php echo 1;"}]}`))
@@ -794,7 +795,9 @@ func TestGitReposWithPostgres(t *testing.T) {
 		!strings.Contains(recorded[5].Body, `"path":"package-lock.json"`) ||
 		!strings.Contains(recorded[5].Body, "vuln:TEST-IMAGE-1") ||
 		!strings.Contains(recorded[5].Body, "Suggested fix:") ||
-		!strings.Contains(recorded[5].Body, "npm install @fixture/demo@1.0.1") {
+		!strings.Contains(recorded[5].Body, "npm install @fixture/demo@1.0.1") ||
+		!strings.Contains(recorded[5].Body, "```suggestion") ||
+		!strings.Contains(recorded[5].Body, "1.0.1") {
 		t.Fatalf("GitHub vulnerability inline comment call = %+v", recorded[5])
 	}
 	var reportStatus string

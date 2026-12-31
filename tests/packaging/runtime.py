@@ -313,6 +313,9 @@ def exercise_git(agent, csrf):
     write("Package.resolved", '{"pins":[{"identity":"swift-nio","location":"https://github.com/apple/swift-nio.git","state":{"version":"2.65.0"}}],"version":2}')
     write("pubspec.lock", "packages:\n  http:\n    dependency: \"direct main\"\n    source: hosted\n    version: \"1.2.2\"\nsdks:\n  dart: \">=3.0.0 <4.0.0\"\n")
     write("mix.lock", "%{\n  \"castore\": {:hex, :castore, \"1.0.5\", \"sha256\", [:mix], [], \"hexpm\", \"hash\"}\n}\n")
+    write("berry/package.json", '{"dependencies":{"@demo/berry":"^2.0.0"}}')
+    write("berry/yarn.lock", "# yarn berry fixture\n__metadata:\n  version: 8\n\n\"@demo/berry@npm:^2.0.0\":\n  version: 2.1.0\n  resolution: \"@demo/berry@npm:2.1.0\"\n")
+    write("gradle/libs.versions.toml", "[versions]\nguava = \"33.0.0-jre\"\n\n[libraries]\nguava = { module = \"com.google.guava:guava\", version.ref = \"guava\" }\n")
     write("hook.sh", f"#!/bin/sh\ntouch {git_root}/hook-executed\n", executable=True)
     git("-C", str(source), "add", ".")
     git("-C", str(source), "commit", "-q", "-m", "one")
@@ -552,6 +555,12 @@ def exercise_git(agent, csrf):
                for c in pr_detail["components"]), pr_detail
     assert any(c["ecosystem"] == "Hex" and c["package_name"] == "castore"
                and c["version"] == "1.0.5" and c["location"] == "mix.lock"
+               for c in pr_detail["components"]), pr_detail
+    assert any(c["ecosystem"] == "npm" and c["package_name"] == "@demo/berry"
+               and c["version"] == "2.1.0" and c["location"] == "berry/yarn.lock"
+               for c in pr_detail["components"]), pr_detail
+    assert any(c["ecosystem"] == "Maven" and c["package_name"] == "com.google.guava:guava"
+               and c["version"] == "33.0.0-jre" and c["location"] == "gradle/libs.versions.toml"
                for c in pr_detail["components"]), pr_detail
     print("PASS: webhook PR menganalisis diff base-head dan inventaris lockfile Git.", flush=True)
 

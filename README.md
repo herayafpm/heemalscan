@@ -173,7 +173,7 @@ To report a vulnerability, please follow [SECURITY.md](SECURITY.md) and avoid op
 
 ## Project status
 
-- **Version:** `0.16.0` (MVP implementation covering HS001–HS036).
+- **Version:** `0.17.0` (MVP implementation covering HS001–HS036).
 - **Validated on:** Ubuntu 26.04 LTS amd64 VMs plus amd64/arm64 builds (arm64 basic QEMU smoke checks), and Debian 13 amd64 VMs, including package lifecycle, backup/restore, upgrade/rollback, parallel scans, race-enabled Go test binaries, HS026 security suites, and online OVAL advisory refresh. See [docs/en/VALIDATION.md](docs/en/VALIDATION.md) for the exact evidence and remaining gaps.
 - **Known limitations:**
   - The hash-signature catalog import/distribution path is ready, including `catalog fetch` and a signed release catalog for the free CC0-1.0 Aprensec feed, but the bundled catalog inside the repository contains no real malware hashes; fixtures use synthetic hashes.

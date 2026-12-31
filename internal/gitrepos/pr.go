@@ -165,10 +165,11 @@ func (s *Service) isSupportedPRRepositoryURL(raw, provider string) bool {
 }
 
 type gitPRFinding struct {
-	Path     string `json:"path"`
-	RuleID   string `json:"rule_id"`
-	Severity string `json:"severity"`
-	Line     int    `json:"line"`
+	Path       string `json:"path"`
+	RuleID     string `json:"rule_id"`
+	Severity   string `json:"severity"`
+	Line       int    `json:"line"`
+	Suggestion string `json:"suggestion,omitempty"`
 }
 
 type gitPRReport struct {
@@ -294,15 +295,17 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 		if err != nil {
 			return err
 		}
-		rows, err = tx.Query(ctx, `SELECT location,advisory_id,severity,package_name,package_version
+		rows, err = tx.Query(ctx, `SELECT location,advisory_id,severity,package_name,package_version,
+			ecosystem,fixed_version
 			FROM heemalscan.git_scan_vulnerabilities WHERE scan_id=$1 AND applicability='affected'
 			ORDER BY severity,package_name,package_version,advisory_id LIMIT 10`, report.ScanID)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
-			var location, advisory, severity, packageName, packageVersion string
-			if err := rows.Scan(&location, &advisory, &severity, &packageName, &packageVersion); err != nil {
+			var location, advisory, severity, packageName, packageVersion, ecosystem, fixedVersion string
+			if err := rows.Scan(&location, &advisory, &severity, &packageName, &packageVersion,
+				&ecosystem, &fixedVersion); err != nil {
 				rows.Close()
 				return err
 			}
@@ -310,6 +313,7 @@ func (s *Service) claimGitPRReport(ctx context.Context) (gitPRReport, string, bo
 				Path:     location,
 				RuleID:   "vuln:" + advisory + " (" + packageName + "@" + packageVersion + ")",
 				Severity: severity, Line: 1,
+				Suggestion: vulnerabilityFixSuggestion(ecosystem, packageName, packageVersion, fixedVersion),
 			})
 		}
 		err = rows.Err()
@@ -647,8 +651,7 @@ func (s *Service) sendGitHubPRReport(ctx context.Context, token string, report g
 		if !ok {
 			continue
 		}
-		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
-			finding.Severity, finding.Line, finding.RuleID)
+		inlineBody := inlinePRCommentBody(finding)
 		var inlineResponse struct {
 			ID int64 `json:"id"`
 		}
@@ -706,11 +709,18 @@ func githubCheckRunPayload(report gitPRReport, state, description string, diff *
 		case "low", "info":
 			level = "notice"
 		}
+		message := fmt.Sprintf("Rule %s flagged this line.", finding.RuleID)
+		if finding.Suggestion != "" {
+			message += " Suggested fix: " + finding.Suggestion
+		}
+		if len(message) > 1200 {
+			message = message[:1200]
+		}
 		annotations = append(annotations, map[string]any{
 			"path": position.Path, "start_line": position.Line, "end_line": position.Line,
 			"annotation_level": level,
 			"title":            fmt.Sprintf("HeemalScan %s finding", finding.Severity),
-			"message":          fmt.Sprintf("Rule %s flagged this line.", finding.RuleID),
+			"message":          message,
 		})
 	}
 	if len(annotations) > 0 {
@@ -778,8 +788,7 @@ func (s *Service) sendGitLabPRReport(ctx context.Context, token string, report g
 		if !ok {
 			continue
 		}
-		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this merge request was flagged by rule `%s`.",
-			finding.Severity, finding.Line, finding.RuleID)
+		inlineBody := inlinePRCommentBody(finding)
 		var inlineResponse struct {
 			ID    string `json:"id"`
 			Notes []struct {
@@ -871,8 +880,7 @@ func (s *Service) sendBitbucketPRReport(ctx context.Context, token string, repor
 		if !ok {
 			continue
 		}
-		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
-			finding.Severity, finding.Line, finding.RuleID)
+		inlineBody := inlinePRCommentBody(finding)
 		var inlineResponse struct {
 			ID int64 `json:"id"`
 		}
@@ -981,8 +989,7 @@ func (s *Service) sendBitbucketServerPRReport(ctx context.Context, token string,
 		if !ok {
 			continue
 		}
-		inlineBody := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
-			finding.Severity, finding.Line, finding.RuleID)
+		inlineBody := inlinePRCommentBody(finding)
 		var inlineResponse struct {
 			ID int64 `json:"id"`
 		}
@@ -1041,6 +1048,53 @@ func githubHeaders(token string) map[string]string {
 	}
 }
 
+func vulnerabilityFixSuggestion(ecosystem, name, version, fixed string) string {
+	if fixed == "" {
+		return fmt.Sprintf("Review the advisory and upgrade `%s` from `%s` to a fixed release.", name, version)
+	}
+	var command string
+	switch ecosystem {
+	case "npm":
+		command = fmt.Sprintf("npm install %s@%s", name, fixed)
+	case "PyPI":
+		command = fmt.Sprintf(`pip install --upgrade "%s>=%s"`, name, fixed)
+	case "Packagist":
+		command = fmt.Sprintf("composer require %s:%s", name, fixed)
+	case "Go":
+		target := fixed
+		if !strings.HasPrefix(target, "v") {
+			target = "v" + target
+		}
+		command = fmt.Sprintf("go get %s@%s", name, target)
+	case "NuGet":
+		command = fmt.Sprintf("dotnet add package %s --version %s", name, fixed)
+	case "crates.io":
+		command = fmt.Sprintf("cargo update -p %s --precise %s", name, fixed)
+	case "Maven":
+		command = fmt.Sprintf("update the %s version to %s in the Maven build file", name, fixed)
+	case "RubyGems":
+		command = fmt.Sprintf("bundle update %s (target %s or later)", name, fixed)
+	case "SwiftURL":
+		command = fmt.Sprintf("update the Swift package requirement to %s and run swift package update", fixed)
+	case "Pub":
+		command = fmt.Sprintf("dart pub upgrade %s (target %s or later)", name, fixed)
+	case "Hex":
+		command = fmt.Sprintf("update %s to %s or later and run mix deps.update %s", name, fixed, name)
+	default:
+		command = fmt.Sprintf("upgrade %s to %s or later", name, fixed)
+	}
+	return fmt.Sprintf("Upgrade `%s` from `%s` to `%s` or later (%s).", name, version, fixed, command)
+}
+
+func inlinePRCommentBody(finding gitPRFinding) string {
+	body := fmt.Sprintf("**HeemalScan** severity `%s`\n\nLine %d in this pull request was flagged by rule `%s`.",
+		finding.Severity, finding.Line, finding.RuleID)
+	if finding.Suggestion != "" {
+		body += "\n\nSuggested fix: " + finding.Suggestion
+	}
+	return body
+}
+
 func renderGitPRComment(report gitPRReport) string {
 	var builder strings.Builder
 	builder.WriteString("## HeemalScan Git scan\n\n")
@@ -1064,6 +1118,17 @@ func renderGitPRComment(report gitPRReport) string {
 			}
 			location = strings.ReplaceAll(strings.ReplaceAll(location, "|", "\\|"), "\n", " ")
 			builder.WriteString(fmt.Sprintf("| %s | `%s` | `%s` |\n", finding.Severity, location, finding.RuleID))
+		}
+		suggestions := 0
+		for _, finding := range report.Findings {
+			if finding.Suggestion == "" {
+				continue
+			}
+			if suggestions == 0 {
+				builder.WriteString("\n### Suggested fixes\n\n")
+			}
+			suggestions++
+			builder.WriteString(fmt.Sprintf("- `%s`: %s\n", finding.RuleID, finding.Suggestion))
 		}
 		builder.WriteString("\nOnly the first findings are shown; see the HeemalScan dashboard for the full report.\n")
 	}

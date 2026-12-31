@@ -725,3 +725,11 @@ Integration test berjalan pada suite HS026 di Ubuntu 26.04 WSL dan ditambahkan k
 - Backup/restore lintas host Ubuntu 26.04 `0.15.0` lulus dengan verifikasi baris Git dan `git_blob_cache` pada database hasil restore.
 - Uji riwayat 100 commit dengan worker (`TestGitHistoryScaleWithWorker`) ditambahkan untuk suite keamanan Linux/CI.
 - Sisa celah: validasi pengiriman ke akun provider live GitHub/GitLab/Bitbucket belum dijalankan karena tidak tersedia repo/kredensial disposable; parser AST penuh dan saran patch otomatis belum ada (analisis aliran data masih berbasis token terbatas).
+
+## Validasi rilis 0.16.0 31 Desember 2026
+
+- Rilis 0.16.0 menambahkan saran upgrade per ekosistem pada komentar ringkasan, komentar inline kerentanan, dan anotasi check run GitHub; parser struktur ringan PHP/JavaScript/TypeScript untuk fungsi lokal (parameter ke sink, parameter ke return), destructuring, assignment berantai, literal/komentar, dan sanitizer; serta verifikasi pembersihan komentar inline usang untuk GitHub, GitLab, Bitbucket Cloud, dan Bitbucket Server.
+- Uji lokal lulus: `TestBoundedStructuralDataflow` (alur parameter/return fungsi, destructuring, assignment berantai, sanitizer, literal string, nama properti), `TestVulnerabilityFixSuggestion`, `TestGitReposWithPostgres` (saran upgrade pada ringkasan/inline/check-run, DELETE komentar usang dan pembersihan baris DB untuk keempat provider, beban cache 500 entri, halaman 1.000 temuan + 60 lease pararel), `TestGitReposOverHTTPSWithPostgres`, dan `npm run check`.
+- VM Debian 13 paket `0.16.0` lulus skenario Git lengkap termasuk inventaris lockfile (`Gemfile.lock`, `Package.resolved`, `pubspec.lock`, `mix.lock`, `Pipfile.lock`, `package-lock.json`), PR diff base-head, triase/rencana, serta instalasi/preflight/TLS/PostgreSQL/systemd/reinstall/remove/purge.
+- Tidak ada perubahan skema baru pada 0.16.0; migrasi terakhir tetap `0033_additional_ecosystems.sql`.
+- Sisa celah: validasi pengiriman ke akun provider live GitHub/GitLab/Bitbucket belum dijalankan karena tidak tersedia repo/kredensial disposable; parser AST penuh semua bahasa belum ada; pembuatan patch berkas otomatis belum ada (baru panduan upgrade).

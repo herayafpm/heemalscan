@@ -1,6 +1,9 @@
 package gitrepos
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestPRDiffIndexOnlyAllowsHunkLines(t *testing.T) {
 	diff := []byte("diff --git a/app.php b/app.php\n" +
@@ -53,6 +56,26 @@ func TestPRDiffIndexDeletedFileUsesOldSide(t *testing.T) {
 	}
 	if _, ok := index.newLines["legacy.php"]; ok {
 		t.Fatal("deleted file was indexed on the new side")
+	}
+}
+
+func TestVulnerabilityFixSuggestion(t *testing.T) {
+	cases := []struct {
+		ecosystem, name, version, fixed, want string
+	}{
+		{"RubyGems", "rack", "2.2.0", "2.2.1", "bundle update rack (target 2.2.1 or later)"},
+		{"Go", "example.com/mod", "1.0.0", "1.1.0", "go get example.com/mod@v1.1.0"},
+		{"NuGet", "newtonsoft.json", "12.0.1", "13.0.1", "dotnet add package newtonsoft.json --version 13.0.1"},
+		{"Maven", "org.example:core", "1.0", "1.1", "update the org.example:core version to 1.1 in the Maven build file"},
+		{"SwiftURL", "github.com/apple/swift-nio", "2.0.0", "2.1.0", "swift package update"},
+		{"Hex", "castore", "1.0.0", "1.0.1", "mix deps.update castore"},
+		{"npm", "demo", "1.0.0", "", "Review the advisory and upgrade `demo` from `1.0.0` to a fixed release."},
+	}
+	for _, tt := range cases {
+		got := vulnerabilityFixSuggestion(tt.ecosystem, tt.name, tt.version, tt.fixed)
+		if !strings.Contains(got, tt.want) || (!strings.Contains(got, tt.fixed) && tt.fixed != "") {
+			t.Fatalf("suggestion(%s) = %q, want substring %q", tt.ecosystem, got, tt.want)
+		}
 	}
 }
 

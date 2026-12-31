@@ -94,7 +94,8 @@ func lineUsesTainted(line string, taint dataflowTaint, number int) bool {
 			end := index + len(variable)
 			beforeOK := index == 0 || !isIdentByte(line[index-1])
 			afterOK := end == len(line) || !isIdentByte(line[end])
-			if beforeOK && afterOK {
+			property := index > 0 && line[index-1] == '.'
+			if beforeOK && afterOK && !property {
 				return true
 			}
 			offset = index + 1

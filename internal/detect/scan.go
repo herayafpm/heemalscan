@@ -98,7 +98,15 @@ func (r *Run) Scan(input *bufio.Reader, name, mediaType string, member int) erro
 			rules = append(rules, rule)
 		}
 	}
+	var capture *flowCapture
+	if language == "php" || language == "javascript" || language == "typescript" {
+		capture = &flowCapture{limit: maxFlowBytes}
+		source = io.TeeReader(source, capture)
+	}
 	err := r.scanLines(bufio.NewReaderSize(source, maxLineBytes), rules, language, member)
+	if err == nil && capture != nil && capture.buf.Len() > 0 && !capture.truncated {
+		analyzeFlow(language, capture.buf.String(), rules, member, r.record)
+	}
 	if err == nil && digest != nil {
 		r.matchHash(hex.EncodeToString(digest.Sum(nil)), member)
 	}

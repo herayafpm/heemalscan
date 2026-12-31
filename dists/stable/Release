@@ -1,0 +1,23 @@
+Origin: HeemalScan
+Label: HeemalScan
+Suite: stable
+Codename: stable
+Architectures: amd64 arm64
+Components: main
+Description: HeemalScan packages
+Date: Thu, 31 Dec 2026 03:53:46 GMT
+MD5Sum:
+ 741aaae9308331796ef158c13bdc5063            1202 main/binary-amd64/Packages
+ 05d33bddac77dc9d326424234c69e3fa             601 main/binary-amd64/Packages.gz
+ 5eb7e3a0479605a4e3e2c08866ba7180            1202 main/binary-arm64/Packages
+ 1a53f7db3bba81f2091cf9b1170c613f             598 main/binary-arm64/Packages.gz
+SHA1:
+ a60138424caa290477bfb2ab5f06d3a6d5f68591            1202 main/binary-amd64/Packages
+ 7ec720ff6a5b9ca13a1bdb26639f54b6ebf7e9c3             601 main/binary-amd64/Packages.gz
+ 4964f4ec42f3ea1d148975bd9d1dad3d89939bfb            1202 main/binary-arm64/Packages
+ 9474ed37f2567aea3398cadaa2a55a0e8ed93dc2             598 main/binary-arm64/Packages.gz
+SHA256:
+ db09cf7f6c07eaa1c4d4275d7d16bd47e8f069cfadd136b9b565707e5b79c5d9            1202 main/binary-amd64/Packages
+ c81f26457394aab19ed3ce5f8c2f23317fc4c4209166fc4529b4c712f96be16e             601 main/binary-amd64/Packages.gz
+ 8c786a57a86f363853636fa845c6bbbdf4f9800da0fb34496c2b86b4229ffc3e            1202 main/binary-arm64/Packages
+ 7163b1185349503afcac243280d2faf08723c112536d7511144550f2cf203068             598 main/binary-arm64/Packages.gz

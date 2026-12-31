@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HeemalScan">
+  <defs>
+    <linearGradient id="bg" x1="40" y1="24" x2="472" y2="488" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#123f31"/>
+      <stop offset=".48" stop-color="#0a261e"/>
+      <stop offset="1" stop-color="#061a14"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(126 92) rotate(48) scale(390)">
+      <stop stop-color="#7bd894" stop-opacity=".38"/>
+      <stop offset=".52" stop-color="#3b9b74" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#3b9b74" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shield" x1="136" y1="116" x2="388" y2="416" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f2fff3"/>
+      <stop offset=".36" stop-color="#c1f4c9"/>
+      <stop offset=".76" stop-color="#96e5a8"/>
+      <stop offset="1" stop-color="#76d58e"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="160" y1="120" x2="360" y2="424" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#0a261e" stop-opacity=".16"/>
+    </linearGradient>
+    <filter id="blur" x="-30%" y="-30%" width="160%" height="170%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+    <mask id="hCut">
+      <path d="M256 104 384 148Q404 156 404 178V270C404 344 342 398 256 434 170 398 108 344 108 270V178Q108 156 128 148Z" fill="#fff"/>
+      <rect x="176" y="172" width="52" height="172" rx="18" fill="#000"/>
+      <rect x="284" y="172" width="52" height="172" rx="18" fill="#000"/>
+      <rect x="210" y="236" width="92" height="44" rx="14" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="118" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="118" fill="url(#glow)"/>
+  <rect x="10" y="10" width="492" height="492" rx="108" fill="none" stroke="#c5f4cd" stroke-opacity=".16" stroke-width="2"/>
+  <g fill="none" stroke="#b8efbf" stroke-opacity=".38" stroke-width="12" stroke-linecap="round">
+    <path d="M104 150v-36a26 26 0 0 1 26-26h36"/>
+    <path d="M346 88h36a26 26 0 0 1 26 26v36"/>
+    <path d="M408 362v36a26 26 0 0 1-26 26h-36"/>
+    <path d="M166 424h-36a26 26 0 0 1-26-26v-36"/>
+  </g>
+  <path d="M256 104 384 148Q404 156 404 178V270C404 344 342 398 256 434 170 398 108 344 108 270V178Q108 156 128 148Z" fill="#03110d" opacity=".5" filter="url(#blur)" transform="translate(0 18)"/>
+  <path d="M256 104 384 148Q404 156 404 178V270C404 344 342 398 256 434 170 398 108 344 108 270V178Q108 156 128 148Z" fill="url(#shield)" mask="url(#hCut)"/>
+  <path d="M256 104 384 148Q404 156 404 178V270C404 344 342 398 256 434 170 398 108 344 108 270V178Q108 156 128 148Z" fill="none" stroke="url(#edge)" stroke-width="5" mask="url(#hCut)"/>
+</svg>

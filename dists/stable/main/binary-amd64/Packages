@@ -1,0 +1,29 @@
+Package: heemalscan-agent
+Version: 0.17.0
+Architecture: amd64
+Section: admin
+Priority: optional
+Maintainer: HeemalScan <49826694+herayafpm@users.noreply.github.com>
+Depends: adduser, systemd (>= 254), util-linux, ca-certificates, git, openssh-client
+Installed-Size: 53352
+Description: HeemalScan Linux agent, isolated worker and quarantine helper
+Filename: pool/main/h/heemalscan-agent/heemalscan-agent_0.17.0_amd64.deb
+Size: 17231556
+MD5sum: 9a39100c3bcb9a15eb871324b9921d93
+SHA1: dd4bdd9db63a75e63cd0eb383dd6707b05e46ccb
+SHA256: 53671664a0d7f099a8bc59b4207965d0d4c35d085e517c35c02f59f0214fcb58
+
+Package: heemalscan-server
+Version: 0.17.0
+Architecture: amd64
+Section: admin
+Priority: optional
+Maintainer: HeemalScan <49826694+herayafpm@users.noreply.github.com>
+Depends: adduser, systemd (>= 254), util-linux, ca-certificates, openssl, postgresql-client
+Installed-Size: 57636
+Description: HeemalScan central dashboard, API and isolated upload worker
+Filename: pool/main/h/heemalscan-server/heemalscan-server_0.17.0_amd64.deb
+Size: 18269836
+MD5sum: ff2e13d23c1e7e62910dc63d9daf59db
+SHA1: 14af4e821205006e63b13bd56b57f13b8f3e2d10
+SHA256: 4a37adf98f573e1bdd6e529cccba31f331fcf773aa0789a53eedf7ca7c2bff89
